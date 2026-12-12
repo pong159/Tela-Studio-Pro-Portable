@@ -5,7 +5,7 @@
 
 <p>
   <a href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest">
-    <img src="https://img.shields.io/badge/%E2%AC%87%20%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94%20v1.1.0-Tela__studio__pro__portable__v1.1.0.zip-2563eb?style=flat-square" height="88" alt="ดาวน์โหลด Tela_studio_pro_portable_v1.1.0.zip">
+    <img src="https://img.shields.io/badge/%E2%AC%87%20%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94%20v1.1.0-Tela__studio__pro__portable__v1.1.0.zip-2563eb?style=flat-square" height="44" alt="ดาวน์โหลด Tela_studio_pro_portable_v1.1.0.zip">
   </a>
 </p>
 <p>

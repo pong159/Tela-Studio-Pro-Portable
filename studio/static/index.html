@@ -1,0 +1,2385 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const serverScheme = document.documentElement.dataset.theme || "";
+      const rawSaved = serverScheme || localStorage.getItem("color-scheme") || "";
+      const savedScheme = rawSaved === "comfort" ? "dark" : rawSaved;
+      if (savedScheme === "dark" || savedScheme === "light") {
+        document.documentElement.dataset.theme = savedScheme;
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme === "light" ? "light" : "dark";
+        if (localStorage.getItem("color-scheme") !== savedScheme) {
+          localStorage.setItem("color-scheme", savedScheme);
+        }
+      }
+      if ((document.documentElement.lang === "en") || (localStorage.getItem("ui-lang") === "en")) {
+        document.documentElement.lang = "en";
+      }
+      const savedFontScale = parseFloat(localStorage.getItem("ui-font-scale") || "");
+      if (!document.documentElement.style.getPropertyValue("--ui-font-scale") && Number.isFinite(savedFontScale) && savedFontScale >= 0.7 && savedFontScale <= 1.65) {
+        document.documentElement.style.setProperty("--ui-font-scale", String(savedFontScale));
+      }
+    } catch {}
+  </script>
+  <title>Tela Studio Pro v1.3.0 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
+  <link rel="icon" type="image/png" href="/favicon.png?v=2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=1.3.0">
+</head>
+<body class="widescreen-fit">
+  <!-- ================= TOP HEADER BAR ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <picture class="brand-logo">
+        <source type="image/webp" srcset="/brand-logo-38.webp?v=2 1x, /brand-logo-76.webp?v=2 2x, /brand-logo-114.webp?v=2 3x">
+        <img
+          src="/brand-logo-76.png?v=2"
+          srcset="/brand-logo-38.png?v=2 1x, /brand-logo-76.png?v=2 2x, /brand-logo-114.png?v=2 3x"
+          alt=""
+          width="38"
+          height="38"
+          decoding="async"
+        >
+      </picture>
+      <div class="brand-copy">
+        <div class="brand-title-row">
+          <h1 class="brand-title">Tela Studio Pro <span class="brand-title-sep">|</span> <span class="brand-title-model">Minimax H3</span></h1>
+        </div>
+        <p class="brand-sub" id="brand-sub">Modified by: Khumsub Reel (@khumsubreel)</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" aria-label="โหมดการสร้างผลงาน">
+      <button type="button" class="mode-tab is-active" data-tab="ref2va">
+        <span aria-hidden="true">✨</span> Ref2VA
+      </button>
+      <button type="button" class="mode-tab" data-tab="t2v">
+        <span aria-hidden="true">🎞️</span> FL2VA,T2V
+      </button>
+      <button type="button" class="mode-tab" data-tab="image">
+        <span aria-hidden="true">🖼️</span> Image
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="warm-control-cluster" role="group" aria-label="โหมดค้างโมเดลในหน่วยความจำ (Warm Engine)">
+        <button
+          type="button"
+          class="ghost-btn warm-toggle-btn"
+          id="btn-warm-toggle"
+          popovertarget="warm-menu-popover"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          data-warm-active="false"
+        >
+          <span class="warm-led" id="warm-led" aria-hidden="true"></span>
+          <span id="warm-btn-label">🔥 Warm: ปิด</span>
+          <span class="warm-caret" aria-hidden="true">▾</span>
+        </button>
+        <button
+          type="button"
+          class="ghost-btn warm-free-btn"
+          id="btn-warm-free"
+          title="คืนพื้นที่แรมการ์ดจอ (VRAM) ชั่วคราวโดยไม่ต้องปิดโหมด Warm"
+          hidden
+        >
+          🧹 คืน VRAM
+        </button>
+        <div id="warm-menu-popover" popover="auto" class="sys-menu-popover warm-menu-popover">
+          <div class="warm-pop-head">
+            <div class="warm-pop-title">🔥 โหมด Warm คืออะไร?</div>
+            <p class="warm-pop-desc">ค้างโมเดลไว้ในแรมการ์ดจอ เพื่อเจนคลิปรอบถัดไปไวขึ้นโดยไม่ต้องรอโหลดโมเดลซ้ำ</p>
+          </div>
+          <div class="warm-pop-options">
+            <button type="button" class="warm-opt-card is-selected" id="btn-warm-opt-off" aria-pressed="true">
+              <div class="warm-opt-top">
+                <strong>🧊 ปิดไว้ (แนะนำทั่วไป)</strong>
+                <span class="warm-opt-check" aria-hidden="true">✓</span>
+              </div>
+              <span class="warm-opt-sub">คืนแรมการ์ดจอทุกครั้งหลังเจนเสร็จ เครื่องไม่หน่วง (เหมาะกับการ์ดจอ 8–12 GB)</span>
+            </button>
+            <button type="button" class="warm-opt-card" id="btn-warm-opt-on" aria-pressed="false">
+              <div class="warm-opt-top">
+                <strong>🔥 เปิดใช้งาน (เจนต่อเนื่องไว)</strong>
+                <span class="warm-opt-check" aria-hidden="true">✓</span>
+              </div>
+              <span class="warm-opt-sub">ประหยัดเวลาโหลด 15–40 วิ/รอบ (เหมาะตอนเจนหลายคลิปติดกัน · แรมการ์ดจอ 16 GB+)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="ghost-btn theme-toggle-btn" id="btn-theme-toggle">
+        <span class="theme-opt theme-opt-dark">
+          <svg class="theme-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="theme-label">มืด</span>
+        </span>
+        <span class="theme-opt theme-opt-light">
+          <svg class="theme-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4.1" fill="currentColor"/>
+            <path d="M12 1.75v2.75M12 19.5v2.75M1.75 12h2.75M19.5 12h2.75M4.75 4.75l1.95 1.95M17.3 17.3l1.95 1.95M19.25 4.75l-1.95 1.95M6.7 17.3l-1.95 1.95" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round"/>
+          </svg>
+          <span class="theme-label">สว่าง</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        class="ghost-btn sys-settings-btn"
+        id="btn-system-settings"
+        popovertarget="sys-menu-popover"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-label="เมนูระบบ (ตั้งค่าระบบ และ เช็คเวอร์ชั่น)"
+      >
+        <svg class="theme-icon sys-gear-svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+        <span class="sys-alert-dot" id="sys-alert-dot" aria-hidden="true" hidden></span>
+      </button>
+      <div id="sys-menu-popover" popover="auto" class="sys-menu-popover">
+        <div focusgroup="menu nomemory" aria-labelledby="btn-system-settings" class="sys-menu-group">
+          <button type="button" id="menu-item-sys-settings" class="sys-menu-item">
+            <span class="sys-menu-icon" aria-hidden="true">⚙</span>
+            <span class="sys-menu-label">ตั้งค่าระบบ/โมเดล</span>
+            <span class="sys-menu-badge is-warn" id="menu-badge-api-missing" hidden>ใส่คีย์</span>
+            <span class="sys-menu-badge is-warn" id="menu-badge-models-missing" hidden>ขาดไฟล์</span>
+          </button>
+          <button type="button" id="menu-item-welcome-wizard" class="sys-menu-item">
+            <span class="sys-menu-icon" aria-hidden="true">👋</span>
+            <span class="sys-menu-label">หน้าต้อนรับเริ่มต้น</span>
+          </button>
+          <button type="button" id="menu-item-check-version" class="sys-menu-item">
+            <span class="sys-menu-icon" aria-hidden="true">🔄</span>
+            <span class="sys-menu-label">เช็คเวอร์ชั่น</span>
+            <span class="sys-menu-badge is-new" id="menu-badge-update-avail" hidden>ใหม่</span>
+          </button>
+          <button type="button" id="menu-item-donate" class="sys-menu-item is-coffee-accent" hidden>
+            <span class="sys-menu-icon" aria-hidden="true">☕</span>
+            <span class="sys-menu-label">เลี้ยงกาแฟผู้พัฒนา</span>
+          </button>
+          <hr class="sys-menu-sep" aria-hidden="true">
+          <button type="button" id="menu-item-shutdown-server" class="sys-menu-item is-danger">
+            <span class="sys-menu-icon" aria-hidden="true">⏻</span>
+            <span class="sys-menu-label">ปิดโปรแกรม (คืน VRAM)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MANDATORY GEMINI API KEY ALERT BANNER ================= -->
+  <div id="gemini-missing-banner" class="gemini-missing-banner" role="alert" hidden>
+    <div class="gemini-banner-text">
+      <span class="gemini-banner-badge">⚠️ ข้อบังคับ</span>
+      <span>ยังไม่ได้ใส่ <strong>Gemini API Key</strong> สำหรับปุ่ม <strong>✨ แปลงไทย → H3 Prompt</strong> (จำเป็นเพื่อให้ Gemini AI อ่านสกิล <code>h3-prompt-writing</code> คิดบทสนทนาและแบ่งช็อตอัตโนมัติ)</span>
+    </div>
+    <div class="gemini-banner-actions">
+      <a class="gemini-key-link" href="https://gemini.google.com/customize/skills/d/1oZUONTITMh7NnEAUHVU3JkakX_WqvHPj?usp=sharing" target="_blank" rel="noopener noreferrer">✨ สกิล H3 บนเว็บ Gemini ↗</a>
+      <a class="gemini-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">🔗 รับคีย์ฟรี (Google AI Studio) ↗</a>
+      <button type="button" class="btn-amber-key" id="btn-banner-setup-gemini">🔑 เปิด System Settings เพื่อใส่ Google API Key</button>
+    </div>
+  </div>
+
+  <!-- ================= MAIN 3-COLUMN WORKSPACE ================= -->
+  <main class="workspace">
+    <!-- ========== LEFT COLUMN ========== -->
+    <section class="col col-left" aria-label="ตั้งค่าโมเดลและไฟล์อ้างอิง">
+      <!-- 1. Favorite Presets -->
+      <article class="card">
+        <div class="card-head preset-card-head">
+          <div class="preset-head-left">
+            <h2 class="card-title"><span class="dot"></span>⭐ Preset ค่าที่ชอบ</h2>
+            <button
+              type="button"
+              class="pill-count pill-count-btn"
+              id="preset-count"
+            >0 รายการ</button>
+          </div>
+          <button
+            type="button"
+            class="ghost-btn preset-import-meta-btn"
+            id="btn-import-meta-file"
+          >
+            <span aria-hidden="true">📥</span> โหลดการตั้งค่าจากภาพ/วิดีโอ
+          </button>
+        </div>
+        <div class="preset-row">
+          <div class="clearable-input">
+            <label for="preset-input" class="sr-only">ชื่อ Preset</label>
+            <input type="text" id="preset-input" name="preset_name" list="preset-datalist" autocomplete="off" value="" placeholder="เลือกหรือตั้งชื่อ Preset...">
+            <datalist id="preset-datalist"></datalist>
+            <button type="button" class="clear-x" id="btn-clear-preset" aria-label="ล้างช่องชื่อ" title="ล้างช่องชื่อ">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false">
+                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>
+              </svg>
+            </button>
+          </div>
+          <button type="button" class="btn-emerald" id="btn-save-preset" title="บันทึกค่าปัจจุบันเป็น Preset">💾 เซฟ</button>
+          <button type="button" class="btn-danger-icon" id="btn-delete-preset" title="ลบ Preset นี้">🗑️</button>
+        </div>
+        <input type="file" id="meta-file-input" accept=".mp4,.png,.mov,.mkv,.webm,video/*,image/png" hidden>
+      </article>
+
+      <!-- 2. Main Checkpoint + Precision + Fast DWD Preview + Image Engine Switcher -->
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>โมเดลหลัก (Checkpoint) <span class="pill-count" id="ckpt-count-badge">0 โมเดล</span></h2>
+        </div>
+
+        <!-- Image Tab Only: MiniMax H3-Image vs Ideogram 4.6 dev Engine Switcher -->
+        <div id="image-engine-bar" class="image-engine-bar" role="group" aria-label="เลือกตระกูลโมเดลภาพนิ่ง" hidden>
+          <button type="button" class="img-engine-btn is-active" data-img-engine="h3" aria-pressed="true">
+            🖼️ H3-Image (16.8 MP)
+          </button>
+          <button type="button" class="img-engine-btn" data-img-engine="ideogram" aria-pressed="false">
+            🎨 Ideogram 4.6 (ตัวอักษร/แก้ภาพ)
+          </button>
+        </div>
+        <div id="ideogram-missing-box" class="ideogram-missing-box" hidden>
+          <span>ยังไม่มีโมเดล <strong>Ideogram 4.6 dev</strong> ในเครื่อง</span>
+          <button type="button" class="btn-add-emerald" id="btn-goto-dl-ideogram">⬇ ดาวน์โหลด Ideogram 4.6</button>
+        </div>
+
+        <input type="hidden" id="checkpoint-select" name="checkpoint" value="">
+        <button
+          type="button"
+          id="ckpt-picker-trigger"
+          class="lora-picker-trigger ckpt-picker-trigger"
+          aria-label="เลือกและค้นหาโมเดลหลัก (Checkpoint)"
+          aria-expanded="false"
+          aria-controls="ckpt-picker-popover"
+        >
+          <span class="lora-trigger-text" id="ckpt-trigger-text">กำลังโหลดรายการโมเดล...</span>
+          <span class="lora-trigger-caret" aria-hidden="true">▼</span>
+        </button>
+        <div id="dwd-field-wrap" class="sub-field-row">
+          <label for="dwd-adapter-select" class="mini-label">พรีวิวด่วน pi-H3 DWD</label>
+          <select id="dwd-adapter-select" name="dwd_adapter" class="studio-select compact" title="ข้ามการถอดรหัส Video VAE เพื่อพรีวิววิดีโอ+เสียงใน 2–4 สเต็ปอย่างรวดเร็ว">
+            <option value="" selected>ปิด — Video VAE ปกติ</option>
+          </select>
+        </div>
+        <div id="ideogram-snapback-box" class="sys-check-row compact-check-row top-subcard-gap" hidden>
+          <input type="checkbox" id="chk-ideogram-snapback" name="snapback" checked>
+          <label for="chk-ideogram-snapback">🔒 <strong>ล็อกฉากหลังภาพต้นฉบับเป๊ะ 100% (--snapback)</strong> · แก้เฉพาะชุด/วัตถุเมื่อใส่ภาพอ้างอิง</label>
+        </div>
+      </article>
+
+      <!-- 3. LoRA Stack -->
+      <article class="card" id="card-lora">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>รายการ LoRA <span class="pill-count" id="lora-count-badge">0 ไฟล์</span></h2>
+          <div class="inline-btns">
+            <button type="button" class="btn-add-emerald" id="btn-add-lora">+ เพิ่ม LoRA</button>
+          </div>
+        </div>
+        <div id="lora-smart-banner" class="lora-smart-banner" role="status" aria-live="polite" hidden></div>
+        <div class="table-head lora-grid" id="lora-table-head">
+          <span>ไฟล์ LoRA</span>
+          <span>ความแรง</span>
+          <span></span>
+        </div>
+        <div id="lora-list" class="stack-list"></div>
+        <datalist id="lora-datalist"></datalist>
+      </article>
+
+      <!-- 4. Reference Media Dropzones -->
+      <article class="card" id="card-refs">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>ไฟล์อ้างอิง (ลากวาง / คลิกเลือก)</h2>
+          <div class="inline-btns">
+            <button type="button" class="btn-add-emerald" id="btn-add-pic">+ ภาพ</button>
+            <button type="button" class="btn-add-emerald" id="btn-add-vid">+ วิดีโอ</button>
+            <button type="button" class="btn-add-emerald" id="btn-add-aud">+ เสียง</button>
+          </div>
+        </div>
+
+        <!-- FL2VA First/Last Keyframes + Seamless Loop -->
+        <div id="fl2va-keyframes-box" class="ref-group" hidden>
+          <div class="ref-group-head">
+            <span>🎞️ คีย์เฟรมเปิด-ปิด (FL2VA First / Last Frame)</span>
+            <span class="mini-muted">เว้นว่างได้หากทำ T2V ล้วน</span>
+          </div>
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-seamless-loop" name="seamless_loop">
+            <label for="chk-seamless-loop">🔁 ทำคลิปวนลูปเนียน (Seamless Loop — ใช้เฟรมเริ่มต้นเป็นเฟรมสุดท้ายอัตโนมัติ)</label>
+          </div>
+          <div class="pic-slots-grid">
+            <div class="drop-slot" id="slot-first-frame" data-kind="first_frame"></div>
+            <div class="drop-slot" id="slot-last-frame" data-kind="last_frame"></div>
+          </div>
+        </div>
+
+        <!-- Images (<Picture 1..N>) -->
+        <div id="ref-pics-group" class="ref-group">
+          <div class="ref-group-head">
+            <span>🖼️ ภาพอ้างอิง (&lt;Picture 1..N&gt;)</span>
+            <span class="mini-muted" id="pic-slot-count">2 ช่อง</span>
+          </div>
+          <div id="pic-slots" class="pic-slots-grid"></div>
+        </div>
+
+        <!-- Videos (<Video 1..N>) -->
+        <details id="ref-vids-group" class="ref-group collapsible-card collapsible-subcard">
+          <summary class="collapsible-card-summary ref-group-head">
+            <span>🎬 วิดีโออ้างอิง (&lt;Video 1..N&gt;)</span>
+            <span class="collapsible-summary-right">
+              <span class="pill-count" id="vid-active-pill" hidden></span>
+              <span class="mini-muted" id="vid-slot-count" hidden>1 ช่อง</span>
+              <span class="mini-btn expand-toggle-chip">
+                <span class="lbl-expand">▾ ขยาย</span>
+                <span class="lbl-collapse">▴ ย่อเก็บ</span>
+              </span>
+            </span>
+          </summary>
+          <div id="vid-slots" class="single-slots-list top-subcard-gap"></div>
+        </details>
+
+        <!-- Audios (<Audio 1..N>) -->
+        <div id="ref-auds-group" class="ref-group">
+          <div class="ref-group-head">
+            <span>🔊 เสียงอ้างอิง (&lt;Audio 1..N&gt;)</span>
+            <span class="mini-muted" id="aud-slot-count">1 ช่อง</span>
+          </div>
+          <div id="aud-slots" class="single-slots-list"></div>
+        </div>
+      </article>
+
+      <!-- 5. RefMod Stack -->
+      <details class="card collapsible-card" id="card-refmod">
+        <summary class="collapsible-card-summary">
+          <span class="card-title"><span class="dot"></span>RefMod ตัวละคร</span>
+          <span class="collapsible-summary-right">
+            <span class="pill-count" id="refmod-active-pill" hidden></span>
+            <span class="mini-btn expand-toggle-chip">
+              <span class="lbl-expand">▾ ขยาย</span>
+              <span class="lbl-collapse">▴ ย่อเก็บ</span>
+            </span>
+          </span>
+        </summary>
+
+        <div class="collapsible-card-body">
+          <div class="collapsible-toolbar">
+            <span class="mini-label">เลือกหรือเพิ่มไฟล์ RefMod ตัวละคร</span>
+            <button type="button" class="btn-add-emerald" id="btn-add-refmod">+ เพิ่ม RefMod</button>
+          </div>
+          <div class="table-head refmod-grid" id="refmod-table-head">
+            <span>ชื่อ RefMod</span>
+            <span>Strength (0–1)</span>
+            <span>Copies</span>
+            <span></span>
+          </div>
+          <div id="refmod-list" class="stack-list"></div>
+          <datalist id="refmod-datalist"></datalist>
+
+          <details class="refmod-builder">
+            <summary>+ สร้าง RefMod ใหม่ (ปรับ Concept / Retention / Dtype ได้)</summary>
+            <div class="builder-body">
+              <div class="builder-row">
+                <div>
+                  <label for="rm-new-name" class="mini-label">ชื่อไฟล์ RefMod ใหม่</label>
+                  <input type="text" id="rm-new-name" name="rm_new_name" placeholder="เช่น Hero_Character">
+                </div>
+                <div>
+                  <label for="rm-new-file" class="mini-label">ไฟล์ต้นฉบับ (ภาพ/วิดีโอ/เสียง)</label>
+                  <input type="file" id="rm-new-file" name="rm_new_file" accept="image/*,video/*,audio/*">
+                </div>
+              </div>
+              <div class="builder-row three">
+                <div>
+                  <label for="rm-concept" class="mini-label">Concept</label>
+                  <select id="rm-concept" name="rm_concept" class="studio-select compact">
+                    <option value="character">character</option>
+                    <option value="style">style</option>
+                    <option value="object">object</option>
+                    <option value="scene">scene</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="rm-retention" class="mini-label">Retention</label>
+                  <select id="rm-retention" name="rm_retention" class="studio-select compact">
+                    <option value="fully_preserved">fully_preserved</option>
+                    <option value="partially_preserved">partially_preserved</option>
+                    <option value="attribute_transfer">attribute_transfer</option>
+                    <option value="weak_reference">weak_reference</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="rm-dtype" class="mini-label">Dtype</label>
+                  <select id="rm-dtype" name="rm_dtype" class="studio-select compact">
+                    <option value="f32">f32</option>
+                    <option value="bf16">bf16</option>
+                    <option value="f16">f16</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="rm-desc" class="mini-label">คำอธิบายตัวละคร (Description)</label>
+                <input type="text" id="rm-desc" name="rm_desc" placeholder="เช่น Young woman with dark hair...">
+              </div>
+              <button type="button" class="btn-emerald full" id="btn-create-refmod">✨ สร้างและบันทึก RefMod</button>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <!-- 5b. Seamless Video Continuation (--extend) & Lossless Audio Dubbing (--dub) (New in Tela v0.5.21+) -->
+      <details class="card collapsible-card" id="card-extend-dub">
+        <summary class="collapsible-card-summary">
+          <span class="card-title"><span class="dot"></span>⏩ ต่อความยาวคลิป (--extend) &amp; พากย์เสียงทับ (--dub)</span>
+          <span class="collapsible-summary-right">
+            <span class="pill-count" id="extend-dub-active-pill" hidden></span>
+            <span class="mini-btn expand-toggle-chip">
+              <span class="lbl-expand">▾ ขยาย</span>
+              <span class="lbl-collapse">▴ ย่อเก็บ</span>
+            </span>
+          </span>
+        </summary>
+        <div class="collapsible-card-body">
+          <div>
+            <label for="video-tool-mode-select" class="mini-label">โหมดทำงานกับคลิปวิดีโอเดิม (ใหม่ v0.5.25)</label>
+            <select id="video-tool-mode-select" name="video_tool_mode" class="studio-select compact">
+              <option value="off" selected>ปิด — สร้างวิดีโอใหม่ตามปกติ</option>
+              <option value="extend">⏩ ต่อความยาววิดีโอและเสียงจากคลิปเดิม (--extend)</option>
+              <option value="dub">🎙️ พากย์เสียง/ใส่ซาวด์ใหม่ทับคลิปเดิม (--dub · ภาพไม่เสียคุณภาพ 100%)</option>
+            </select>
+          </div>
+          <div id="video-tool-body" class="video-tool-body" hidden>
+            <div class="inline-btns wrap-btns">
+              <button type="button" class="btn-add-emerald" id="btn-use-stage-video-tool" title="นำวิดีโอล่าสุดบนจอ Output Stage มาใช้ต่อความยาวหรือพากย์เสียงทันที">📌 ใช้คลิปบนจอเป็นต้นฉบับ</button>
+            </div>
+            <div class="single-slots-list">
+              <div class="drop-slot" id="slot-video-tool-src"></div>
+            </div>
+            <div id="extend-options-box" class="extend-options-box">
+              <div class="two-col-fields">
+                <div>
+                  <label for="extend-anchor-input" class="mini-label">เฟรมเชื่อมรอยต่อ (Anchor Frames)</label>
+                  <input type="number" id="extend-anchor-input" name="extend_anchor_frames" class="mono" min="0" max="240" step="1" value="39" title="จำนวนเฟรมท้ายคลิปเดิมที่ใช้ล็อกเชื่อมรอยต่อ (แนะนำ 39 เฟรม ≈ 1.6 วินาที, 0 = อัตโนมัติ)">
+                </div>
+                <div class="extend-checks-col">
+                  <div class="sys-check-row compact-check-row">
+                    <input type="checkbox" id="chk-extend-inherit-size" name="extend_inherit_size" checked>
+                    <label for="chk-extend-inherit-size">ใช้ขนาดภาพตามคลิปเดิมอัตโนมัติ</label>
+                  </div>
+                  <div class="sys-check-row compact-check-row">
+                    <input type="checkbox" id="chk-extend-soft" name="extend_soft">
+                    <label for="chk-extend-soft">เชื่อมรอยต่อนุ่มนวล (:soft)</label>
+                  </div>
+                </div>
+              </div>
+              <div class="sys-check-row compact-check-row">
+                <input type="checkbox" id="chk-extend-no-audio" name="extend_no_audio">
+                <label for="chk-extend-no-audio">🔇 ไม่ล็อกเสียงเดิมในช่วงรอยต่อ (:no-audio — ให้ AI สร้างเสียงใหม่ทั้งหมด)</label>
+              </div>
+            </div>
+            <span class="mini-muted" id="video-tool-hint">พิมพ์ในช่อง Prompt ด้านขวาว่าต้องการให้ฉากดำเนินต่อไปอย่างไร (หรือต้องการเสียงพูด/ซาวด์บรรยากาศแบบไหนในโหมด --dub)</span>
+          </div>
+        </div>
+      </details>
+
+      <!-- 6. Localized Inpainting & High-Detail FaceFix -->
+      <details class="card collapsible-card" id="card-inpaint">
+        <summary class="collapsible-card-summary">
+          <span class="card-title"><span class="dot"></span>🖌️ แก้เฉพาะจุด Inpaint &amp; ซ่อมใบหน้า (FaceFix)</span>
+          <span class="collapsible-summary-right">
+            <span class="pill-count" id="inpaint-active-pill" hidden></span>
+            <span class="mini-btn expand-toggle-chip">
+              <span class="lbl-expand">▾ ขยาย</span>
+              <span class="lbl-collapse">▴ ย่อเก็บ</span>
+            </span>
+          </span>
+        </summary>
+        <div class="collapsible-card-body">
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-inpaint-enabled" name="inpaint_enabled">
+            <label for="chk-inpaint-enabled"><strong>เปิดใช้งานโหมดแก้ไขเฉพาะจุด (--canvas + --mask)</strong></label>
+          </div>
+          <div class="inline-btns wrap-btns">
+            <button type="button" class="btn-add-emerald" id="btn-use-stage-canvas" title="นำวิดีโอหรือภาพที่แสดงอยู่บนจอผลลัพธ์ล่าสุดมาเป็นไฟล์ต้นฉบับทันที">📌 ใช้ผลลัพธ์บนจอเป็นต้นฉบับ</button>
+            <button type="button" class="btn-convert-h3" id="btn-open-mask-painter" title="เปิดกระดานระบายสีขาวทับบริเวณใบหน้าหรือวัตถุที่ต้องการแก้ไข">🖌️ วาดมาสก์บนหน้าจอ</button>
+          </div>
+          <div class="pic-slots-grid">
+            <div class="drop-slot" id="slot-inpaint-canvas"></div>
+            <div class="drop-slot" id="slot-inpaint-mask"></div>
+          </div>
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-facefix" name="facefix">
+            <label for="chk-facefix">🔍 <strong>ซ่อมใบหน้าระยะไกลคมชัดสูง (--facefix)</strong> · ครอปเฉพาะมาสก์ เร็วขึ้น 3–7×</label>
+          </div>
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-keep-canvas-audio" name="keep_canvas_audio" checked>
+            <label for="chk-keep-canvas-audio">🔊 รักษาเสียงพูด/เพลงเดิมจากคลิปต้นฉบับ</label>
+          </div>
+          <div class="builder-row three">
+            <div>
+              <label for="inpaint-denoise-input" class="mini-label">Denoise (0.1–1)</label>
+              <input type="number" id="inpaint-denoise-input" name="denoise" class="mono" min="0.05" max="1.0" step="0.05" value="0.85">
+            </div>
+            <div>
+              <label for="mask-feather-input" class="mini-label">Feather ขอบ (px)</label>
+              <input type="number" id="mask-feather-input" name="mask_feather" class="mono" min="0" max="128" step="2" value="12">
+            </div>
+            <div>
+              <label for="mask-grow-input" class="mini-label">Grow ขยาย (px)</label>
+              <input type="number" id="mask-grow-input" name="mask_grow" class="mono" min="0" max="128" step="2" value="8">
+            </div>
+          </div>
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-mask-invert" name="mask_invert">
+            <label for="chk-mask-invert">สลับสีมาสก์ ขาว↔ดำ (:invert)</label>
+          </div>
+        </div>
+      </details>
+
+      <!-- 7. Viggle Remake Character Swap & Frame Pins -->
+      <details class="card collapsible-card" id="card-viggle">
+        <summary class="collapsible-card-summary">
+          <span class="card-title"><span class="dot"></span>🎭 สลับตัวละครตามคลิป (Viggle Remake)</span>
+          <span class="collapsible-summary-right">
+            <span class="pill-count" id="viggle-active-pill" hidden></span>
+            <span class="mini-btn expand-toggle-chip">
+              <span class="lbl-expand">▾ ขยาย</span>
+              <span class="lbl-collapse">▴ ย่อเก็บ</span>
+            </span>
+          </span>
+        </summary>
+        <div class="collapsible-card-body">
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-remake-mode" name="remake_mode">
+            <label for="chk-remake-mode"><strong>เปิดโหมดสลับคนในคลิปเป็นตัวละครของเรา (6 สเต็ป)</strong></label>
+          </div>
+
+          <div id="viggle-missing-box" class="ideogram-missing-box viggle-missing-box" hidden>
+            <span>ยังไม่มีโมเดล <strong>Viggle Remake Swap</strong> ในเครื่อง</span>
+            <button type="button" class="btn-add-emerald" id="btn-goto-dl-viggle">⬇ ดาวน์โหลด Viggle Remake</button>
+          </div>
+
+          <div class="inline-btns wrap-btns">
+            <button
+              type="button"
+              class="btn-add-emerald"
+              id="btn-use-stage-viggle-video"
+              title="นำคลิปวิดีโอล่าสุดบนจอ Output Stage มาใส่ในช่องคลิปท่าทางต้นแบบทันที"
+            >📌 ใช้คลิปบนจอเป็นท่าต้นแบบ</button>
+            <button
+              type="button"
+              class="btn-convert-h3"
+              id="btn-fill-viggle-prompt"
+              title="ใส่ประโยคคำสั่งมาตรฐานสำหรับสลับตัวละครจากภาพเข้าสู่คลิปท่าทางให้อัตโนมัติในคลิกเดียว"
+            >✨ ใส่ Prompt สลับตัวละครอัตโนมัติ</button>
+          </div>
+
+          <div class="pic-slots-grid viggle-slots-grid">
+            <div class="drop-slot" id="slot-viggle-video"></div>
+            <div class="drop-slot" id="slot-viggle-char"></div>
+          </div>
+
+          <span class="mini-muted" id="viggle-guide-hint">ใส่ครบ 2 ช่อง (คลิปท่าทาง + ภาพตัวละคร) แล้วกด ✨ ใส่ Prompt สลับตัวละครอัตโนมัติ จากนั้นกด 🚀 เรนเดอร์ ได้เลย</span>
+
+          <details class="adv-params viggle-pins-details">
+            <summary>ตั้งค่าขั้นสูง (ปักหมุดเลขเฟรม --pins)</summary>
+            <div class="two-col-fields top-gap">
+              <div>
+                <label for="pins-input" class="mini-label">Frame Pins (--pins)</label>
+                <input type="text" id="pins-input" name="pins" class="mono" placeholder="เช่น none,0 หรือ 12,184" spellcheck="false" autocomplete="off">
+              </div>
+              <div>
+                <label for="keyframe-until-input" class="mini-label">Keyframe Until (0–1)</label>
+                <input type="number" id="keyframe-until-input" name="keyframe_until" class="mono" min="0" max="1" step="0.05" value="0.90">
+              </div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </section>
+
+    <!-- ========== CENTER COLUMN ========== -->
+    <section class="col col-center" aria-label="เวทีแสดงผลลัพธ์และคำสั่งบรรยาย">
+      <!-- 1. Output Stage -->
+      <article class="card stage-card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>แสดงผลลัพธ์ล่าสุด (Output Stage)</h2>
+          <div class="inline-btns">
+            <button
+              type="button"
+              class="mini-btn live-preview-toggle-btn is-on"
+              id="btn-toggle-live-preview"
+              aria-pressed="true"
+            >
+              <svg class="live-eye-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3.1" fill="currentColor" stroke="none"/>
+              </svg>
+              <span>พรีวิวสด</span>
+            </button>
+            <label for="history-select" class="sr-only">ประวัติผลงานล่าสุด</label>
+            <select id="history-select" name="history_output" class="studio-select compact history-picker" title="เลือกดูผลงานที่เรนเดอร์ไว้ก่อนหน้า" hidden></select>
+            <span class="pill-count mono" id="stage-res-badge">1312 × 736</span>
+          </div>
+        </div>
+
+        <div class="stage-viewport" id="stage-viewport">
+          <span id="live-preview-badge" class="live-preview-badge mono" hidden>🔴 LIVE PREVIEW</span>
+          <button
+            type="button"
+            class="stage-exit-fs-btn"
+            id="btn-exit-stage-fullscreen"
+            aria-label="ออกจากโหมดเต็มสกรีน (Esc)"
+            hidden
+          >✕ ออกเต็มสกรีน (Esc)</button>
+          <img id="stage-live-preview" class="stage-live-preview" alt="ภาพพรีวิวสดขณะเรนเดอร์ (TAEH3 Live Preview)" hidden>
+          <div class="stage-empty" id="stage-empty">
+            <div class="empty-icon" aria-hidden="true">✨</div>
+            <p>พร้อมสร้างสรรค์วิดีโอ เสียง และภาพนิ่งความละเอียดสูง</p>
+            <span>เลือกโมเดล ใส่ Prompt ด้านล่าง แล้วกดปุ่ม <strong>เริ่มเรนเดอร์</strong> ได้เลย</span>
+          </div>
+          <video id="stage-video" controls loop playsinline preload="metadata" hidden></video>
+          <img id="stage-image" alt="ผลลัพธ์ภาพนิ่งจาก Tela" hidden>
+        </div>
+
+        <div class="stage-path-bar">
+          <code class="output-path-text" id="output-path-text">outputs\</code>
+          <div class="inline-btns">
+            <button
+              type="button"
+              class="btn-add-emerald"
+              id="btn-upscale-stage"
+              hidden
+            >⚡ อัพสเกล ×2</button>
+            <button type="button" class="mini-btn" id="btn-reveal-file">โฟลเดอร์</button>
+            <button
+              type="button"
+              class="mini-btn stage-fs-btn"
+              id="btn-stage-fullframe"
+              aria-pressed="false"
+            >
+              <svg class="stage-fs-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="2.5" y="4.5" width="19" height="15" rx="2.2"/>
+                <path d="M6.5 10V8.2h2.2M17.5 10V8.2h-2.2M6.5 14v1.8h2.2M17.5 14v1.8h-2.2"/>
+              </svg>
+              <span>เปิดเต็มเฟรม</span>
+            </button>
+            <button type="button" class="mini-btn stage-fs-btn" id="btn-stage-fullscreen">
+              <svg class="stage-fs-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>
+              </svg>
+              <span>เปิดเต็มสกรีน</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="progress-box">
+          <div class="progress-top">
+            <span class="progress-phase" id="progress-phase-label" role="status" aria-live="polite">
+              <span class="status-led" id="status-led"></span>
+              <span id="phase-text">พร้อมเรนเดอร์</span>
+            </span>
+            <div class="progress-actions">
+              <span class="progress-pct mono" id="progress-pct">0%</span>
+              <button type="button" class="btn-render-primary" id="btn-start-render">
+                🚀 เรนเดอร์
+              </button>
+              <button type="button" class="btn-stop-render" id="btn-stop-render" disabled hidden>
+                ■ หยุด
+              </button>
+            </div>
+          </div>
+          <progress id="render-progress" max="100" value="0" aria-labelledby="progress-phase-label"></progress>
+          <div class="progress-meta mono">
+            <span>⏱ ใช้ไปแล้ว <strong id="meta-elapsed">00:00</strong></span>
+            <span class="meta-right">⚡ <strong id="meta-speed">--</strong> วิ/สเต็ป</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Prompt Editor & Multi-Shot Storyboard -->
+      <article class="card prompt-card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span><label for="prompt-textarea" id="prompt-card-heading">คำสั่งบรรยาย (Prompt)</label></h2>
+          <div class="inline-btns wrap-btns">
+            <button
+              type="button"
+              class="mini-btn storyboard-toggle-btn"
+              id="btn-toggle-storyboard"
+              aria-pressed="false"
+            >
+              🎬 หลายช็อต (Storyboard)
+            </button>
+            <button
+              type="button"
+              class="mini-btn"
+              id="btn-insert-beat"
+            >
+              ➕ คั่นจังหวะ ||
+            </button>
+            <button type="button" class="btn-convert-h3" id="btn-convert-thai">
+              ✨ แปลงไทย → H3 Prompt
+            </button>
+            <button type="button" class="mini-btn" id="btn-clear-prompt">ล้าง</button>
+          </div>
+        </div>
+
+        <!-- Panel 1: Standard Single / Multi-Beat Prompt -->
+        <div id="single-prompt-panel" class="prompt-panel-body">
+          <textarea id="prompt-textarea" name="prompt" rows="20" placeholder="พิมพ์บรรยายฉากเป็นภาษาไทย (เช่น หญิงสาวจากรูป 1 นั่งในร้านกาแฟ พูดว่า &quot;สวัสดีค่ะ&quot;) แล้วกดปุ่ม '✨ แปลงไทย → H3 Prompt' ด้านบน... (หากทำคลิปลองเทคยาว 20–120 วิ กดปุ่ม '➕ คั่นจังหวะ ||' เพื่อแบ่งบทพูดแต่ละช่วง)"></textarea>
+        </div>
+
+        <!-- Panel 2: Multi-Shot Storyboard Director (--shots @storyboard.json) -->
+        <div id="storyboard-panel" class="storyboard-panel" hidden>
+          <div class="storyboard-toolbar">
+            <span class="mini-muted">เรนเดอร์หลายคัตต่อเนื่องในไฟล์เดียว (0 โหลดโมเดลซ้ำ · ล็อกตัวละครจากภาพเรฟ/RefMod)</span>
+            <div class="inline-btns">
+              <span class="pill-count mono" id="storyboard-total-badge">2 ช็อต · ~10s</span>
+              <button type="button" class="btn-add-emerald" id="btn-add-shot">+ เพิ่มช็อต</button>
+            </div>
+          </div>
+          <div id="storyboard-shots-list" class="storyboard-shots-list"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========== RIGHT COLUMN ========== -->
+    <section class="col col-right" aria-label="ความละเอียด พารามิเตอร์ และบันทึกการทำงาน">
+      <!-- 1. Aspect Ratio & Resolution -->
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>แนวภาพ &amp; ความละเอียด</h2>
+          <button
+            type="button"
+            class="res-help-btn aspect-edit-btn"
+            id="btn-edit-aspects"
+            aria-label="ปรับแต่งปุ่มสัดส่วนภาพ (เพิ่มหรือลบปุ่มแนวภาพ)"
+          >✎ ปรับปุ่ม</button>
+        </div>
+        <div class="aspect-grid" id="aspect-grid" role="group" aria-label="สัดส่วนภาพ">
+          <button type="button" class="aspect-btn" data-aspect="9:16" aria-pressed="false" title="Portrait 9:16">
+            <span class="aspect-icon portrait" aria-hidden="true"></span>
+            <span class="aspect-ratio-txt mono">9:16</span>
+            <span class="aspect-name-txt">Portrait</span>
+          </button>
+          <button type="button" class="aspect-btn is-active" data-aspect="16:9" aria-pressed="true" title="Landscape 16:9">
+            <span class="aspect-icon landscape" aria-hidden="true"></span>
+            <span class="aspect-ratio-txt mono">16:9</span>
+            <span class="aspect-name-txt">Landscape</span>
+          </button>
+          <button type="button" class="aspect-btn" data-aspect="21:9" aria-pressed="false" title="Ultrawide 21:9">
+            <span class="aspect-icon ultrawide" aria-hidden="true"></span>
+            <span class="aspect-ratio-txt mono">21:9</span>
+            <span class="aspect-name-txt">Ultrawide</span>
+          </button>
+        </div>
+
+        <!-- Resolution + Native C++ Upscaler (Tela v0.5.25) -->
+        <div class="stage1-wrap" id="stage1-res-panel">
+          <div class="res-fullwidth-field">
+            <div class="param-label-bar">
+              <label for="res-preset-select" class="mini-label">ขนาดความละเอียดแนะนำ (★)</label>
+              <button
+                type="button"
+                class="param-info-btn"
+                id="btn-res-info"
+                data-help-key="res_preset"
+                aria-label="ข้อมูลพารามิเตอร์: ขนาดความละเอียดแนะนำ"
+              >
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <circle cx="10" cy="10" r="8"/>
+                  <line x1="10" y1="9" x2="10" y2="14"/>
+                  <circle cx="10" cy="6.1" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+              </button>
+            </div>
+            <select id="res-preset-select" name="res_preset" class="studio-select"></select>
+          </div>
+          <div class="custom-size-wrap" id="custom-size-wrap" hidden>
+            <label for="size-input" class="mini-label">พิมพ์ขนาดกำหนดเอง (กว้างxสูง · ต้องหาร 32 ลงตัว)</label>
+            <input type="text" id="size-input" name="size" class="mono" value="1312x736" pattern="\d+\s*[xX×]\s*\d+" placeholder="เช่น 1312x736">
+          </div>
+          <div class="native-upscaler-row">
+            <label for="native-upscaler-select" class="mini-label">⚡ อัพสเกลความคมชัดอัตโนมัติ</label>
+            <select
+              id="native-upscaler-select"
+              name="native_upscaler"
+              class="studio-select compact"
+              title="อัพสเกลวิดีโอและภาพนิ่งด้วยเอ็นจิน C++/CUDA ในตัว Tela v0.5.25 (ไม่ต้องพึ่ง ComfyUI · รองรับ RelayVSR, TaoMate-RefVSR 2K และ SeedVR2 พร้อมคงเสียงพูดเดิม 100%)"
+            >
+              <option value="off" selected>ปิด — เรนเดอร์ขนาดปกติ</option>
+              <option value="relayvsr:x2">⚡ RelayVSR ×2 (C++ เร็วพิเศษ ~3–5 วิ · แนะนำ ★)</option>
+              <option value="taomate:x2">🎬 TaoMate-RefVSR 2K ×2 (ขยายวิดีโอ 2K คมกริบ · ใหม่ v0.5.24 ★)</option>
+              <option value="relayvsr:x4">⚡ RelayVSR ×4 (ขยาย 4 เท่าความเร็วสูง)</option>
+              <option value="seedvr2:x2">🔍 SeedVR2 3B ×2 (C++ รายละเอียดผิวและเส้นผมคมชัดสูง)</option>
+              <option value="seedvr2-7b:x2">💎 SeedVR2 7B Sharp ×2 (รายละเอียดระดับสตูดิโอ · ใหม่)</option>
+            </select>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Video Duration (Standard 3–15s + Long-Take 20–120s) -->
+      <article class="card" id="card-duration">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>ความยาววิดีโอ (3s – 120s)</h2>
+          <span class="duration-badge mono" id="duration-info">6 s → 141 frames (5.88s)</span>
+        </div>
+        <div class="duration-grid" id="duration-grid" role="group" aria-label="ความยาววิดีโอมาตรฐาน 3 ถึง 15 วินาที"></div>
+        <div class="longtake-section" id="longtake-section">
+          <div class="longtake-label" id="longtake-heading">🎞️ คลิปลองเทคยาวพิเศษ (20s – 120s · กิน VRAM เท่าเดิม · แบ่งบทพูดด้วย ||)</div>
+          <div class="longtake-grid" id="longtake-grid" role="group" aria-labelledby="longtake-heading"></div>
+          <div class="custom-duration-wrap" id="custom-duration-wrap" hidden>
+            <div class="custom-duration-row">
+              <label for="custom-duration-input" class="mini-label custom-dur-lbl">ระบุความยาวเอง:</label>
+              <input
+                type="number"
+                id="custom-duration-input"
+                name="custom_duration_s"
+                class="mono custom-dur-input"
+                min="1"
+                max="120"
+                step="1"
+                value="90"
+                placeholder="1–120"
+              >
+              <span class="custom-dur-unit">วินาที (สูงสุด 120s)</span>
+            </div>
+            <span class="custom-dur-hint" id="custom-duration-hint" hidden>💡 คลิปยาวเกิน 60s ใช้เวลาเรนเดอร์นานขึ้น แนะนำคั่นบทพูดแต่ละช่วงด้วย ||</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Audio & Sampler Parameters -->
+      <article class="card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>เสียง &amp; พารามิเตอร์เรนเดอร์</h2>
+        </div>
+
+        <div class="two-col-fields">
+          <div>
+            <label for="audio-mode-select" class="mini-label">โหมดเสียง (Audio Mode)</label>
+            <select id="audio-mode-select" name="audio_mode" class="studio-select compact">
+              <option value="generate">generate — AI สร้างเสียง</option>
+              <option value="forced">forced — ใช้เสียงจากเรฟ</option>
+              <option value="none">none — ปิดเสียง (เงียบ)</option>
+            </select>
+          </div>
+          <div>
+            <span class="mini-label" id="spark-param-label">Spark Attention</span>
+            <div class="spark-toggle" role="group" aria-label="Spark Sparse Attention">
+              <button type="button" class="spark-btn is-active" data-spark="on">⚡ ON (เร็ว)</button>
+              <button type="button" class="spark-btn" data-spark="off">🎯 OFF (ชัด)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="audio-lock-range-wrap" class="audio-lock-row" hidden>
+          <label for="audio-lock-range-input" class="mini-label">🔒 ล็อกช่วงเวลาเสียงพูดจากเรฟ (วินาที · ไม่บังคับ)</label>
+          <input
+            type="text"
+            id="audio-lock-range-input"
+            name="audio_lock_range"
+            class="mono"
+            placeholder="เช่น 0-5.5 (เว้นว่าง = ล็อกเสียงเรฟทั้งคลิป)"
+            pattern="^\s*(\d+(\.\d+)?-\d+(\.\d+)?)?\s*$"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            title="ฟีเจอร์ใหม่ Tela 0.5.19 (--audio forced:start-end): ล็อกเสียงจากเรฟเฉพาะช่วงวินาทีที่ระบุ แล้วให้ AI สร้างเสียงช่วงที่เหลือ"
+          >
+        </div>
+
+        <div>
+          <div class="two-col-fields">
+            <div>
+              <label for="sampler-select" class="mini-label">Sampler</label>
+              <select id="sampler-select" name="sampler" class="studio-select compact">
+                <option value="lcm">lcm (Pika 6-Step ★)</option>
+                <option value="euler">euler (Base / Image / AnyFlow2)</option>
+                <option value="res_2s">res_2s (RES4LYF คมชัดสูง · ใหม่ ★)</option>
+                <option value="piflow">piflow (pi-H3 DWD เร็วพิเศษ)</option>
+                <option value="er_sde">er_sde (รายละเอียดพื้นผิวสูง)</option>
+              </select>
+            </div>
+            <div>
+              <label for="cfg-input" class="mini-label">CFG Scale</label>
+              <input type="number" id="cfg-input" name="cfg" class="mono" step="0.1" min="0" max="15" value="1.0">
+            </div>
+          </div>
+        </div>
+
+        <div class="three-col-fields">
+          <div>
+            <label for="steps-input" class="mini-label">Steps</label>
+            <input type="number" id="steps-input" name="steps" class="mono" min="1" max="60" value="6">
+          </div>
+          <div>
+            <label for="shift-input" class="mini-label">Shift</label>
+            <input type="text" id="shift-input" name="shift" class="mono" value="12/3">
+          </div>
+          <div>
+            <label for="seed-input" class="mini-label">Seed (-1=สุ่ม)</label>
+            <div class="seed-row">
+              <input type="number" id="seed-input" name="seed" class="mono" min="-1" value="-1">
+              <button type="button" class="mini-btn seed-action-btn seed-dice-btn" id="btn-random-seed" aria-label="สุ่มเลข Seed ใหม่" title="สุ่มเลข Seed ใหม่ทันที">
+                <svg class="dice-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="dice3d-top" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#ffffff"/>
+                      <stop offset="100%" stop-color="#eef2ff"/>
+                    </linearGradient>
+                    <linearGradient id="dice3d-left" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#e0e7ff"/>
+                      <stop offset="100%" stop-color="#c7d2fe"/>
+                    </linearGradient>
+                    <linearGradient id="dice3d-right" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#a5b4fc"/>
+                      <stop offset="100%" stop-color="#6366f1"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Top Face (1 Red Pip) -->
+                  <polygon points="12,1.8 21.2,6.8 12,11.8 2.8,6.8" fill="url(#dice3d-top)" stroke="#312e81" stroke-width="1.15" stroke-linejoin="round"/>
+                  <ellipse cx="12" cy="6.8" rx="2.1" ry="1.35" fill="#e11d48"/>
+                  <!-- Left Face (2 Dark Pips) -->
+                  <polygon points="2.8,6.8 12,11.8 12,22.2 2.8,17.2" fill="url(#dice3d-left)" stroke="#312e81" stroke-width="1.15" stroke-linejoin="round"/>
+                  <ellipse cx="5.7" cy="11.3" rx="1.15" ry="1.5" transform="rotate(-24 5.7 11.3)" fill="#1e1b4b"/>
+                  <ellipse cx="9.1" cy="17.1" rx="1.15" ry="1.5" transform="rotate(-24 9.1 17.1)" fill="#1e1b4b"/>
+                  <!-- Right Shaded Face (3 Pips) -->
+                  <polygon points="12,11.8 21.2,6.8 21.2,17.2 12,22.2" fill="url(#dice3d-right)" stroke="#312e81" stroke-width="1.15" stroke-linejoin="round"/>
+                  <ellipse cx="14.5" cy="17.6" rx="1.08" ry="1.42" transform="rotate(24 14.5 17.6)" fill="#ffffff"/>
+                  <ellipse cx="16.6" cy="14.5" rx="1.08" ry="1.42" transform="rotate(24 16.6 14.5)" fill="#ffffff"/>
+                  <ellipse cx="18.7" cy="11.4" rx="1.08" ry="1.42" transform="rotate(24 18.7 11.4)" fill="#ffffff"/>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="mini-btn seed-action-btn seed-lock-btn"
+                id="btn-lock-seed"
+                aria-pressed="false"
+                aria-label="ล็อค Seed"
+                title="ปลดล็อคอยู่: จะสุ่มเลข Seed ใหม่ทุกครั้งหลังเรนเดอร์เสร็จ (คลิกเพื่อล็อค Seed)"
+              >
+                <svg class="theme-icon lock-icon-open" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="lock-gold-open" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fde047"/>
+                      <stop offset="55%" stop-color="#f59e0b"/>
+                      <stop offset="100%" stop-color="#d97706"/>
+                    </linearGradient>
+                    <linearGradient id="shackle-sky-open" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#38bdf8"/>
+                      <stop offset="100%" stop-color="#0284c7"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M8 11V6.7a4.1 4.1 0 0 1 7.8-1.75" stroke="url(#shackle-sky-open)" stroke-width="2.55" stroke-linecap="round"/>
+                  <rect x="4.2" y="10.6" width="15.6" height="10.8" rx="2.7" fill="url(#lock-gold-open)" stroke="#b45309" stroke-width="1.25"/>
+                  <path d="M6.3 12.4H17.7" stroke="rgba(255,255,255,0.55)" stroke-width="1.1" stroke-linecap="round"/>
+                  <circle cx="12" cy="15.1" r="1.45" fill="#451a03"/>
+                  <path d="M11.3 15.7L10.9 18.6H13.1L12.7 15.7Z" fill="#451a03"/>
+                </svg>
+                <svg class="theme-icon lock-icon-closed" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="lock-ruby-closed" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fb923c"/>
+                      <stop offset="50%" stop-color="#f97316"/>
+                      <stop offset="100%" stop-color="#dc2626"/>
+                    </linearGradient>
+                    <linearGradient id="shackle-gold-closed" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fbbf24"/>
+                      <stop offset="100%" stop-color="#d97706"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M7.9 11V6.8a4.1 4.1 0 0 1 8.2 0V11" stroke="url(#shackle-gold-closed)" stroke-width="2.65" stroke-linecap="round"/>
+                  <rect x="4.2" y="10.6" width="15.6" height="10.8" rx="2.7" fill="url(#lock-ruby-closed)" stroke="#9a3412" stroke-width="1.25"/>
+                  <path d="M6.3 12.4H17.7" stroke="rgba(255,255,255,0.45)" stroke-width="1.1" stroke-linecap="round"/>
+                  <circle cx="12" cy="15.1" r="1.45" fill="#fff7ed"/>
+                  <path d="M11.3 15.7L10.9 18.6H13.1L12.7 15.7Z" fill="#fff7ed"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <details class="adv-params">
+          <summary>ตั้งค่าขั้นสูง (ตัวเร่งความเร็ว · VRAM/RAM · คุณภาพไฟล์ MP4)</summary>
+          <div class="two-col-fields top-gap">
+            <div>
+              <label for="quant-select" class="mini-label">ความแม่นยำ (Precision)</label>
+              <select id="quant-select" name="quant_preset" class="studio-select compact">
+                <option value="auto" selected>auto — เลือกตามไฟล์</option>
+                <option value="nvfp4a8">dit=nvfp4a8 (ชัดสูงสุด ★)</option>
+                <option value="nvfp4a8_fp4attn">nvfp4a8 + attn=fp4</option>
+                <option value="nvfp4">dit=nvfp4 (4-bit เร็ว)</option>
+                <option value="nvfp4_fp4attn">nvfp4 + attn=fp4 (เร็วสุด)</option>
+                <option value="w4a8">dit=w4a8 (สำหรับ INT4)</option>
+                <option value="int8">dit=int8 (สำหรับ INT8)</option>
+                <option value="bf16">dit=bf16 (16-bit เต็มพิกัด)</option>
+              </select>
+            </div>
+            <div>
+              <label for="ref-cache-select" class="mini-label">ตัวเร่งความเร็วภาพ/วิดีโอเรฟ (Ref Cache · DnA)</label>
+              <select id="ref-cache-select" name="ref_cache" class="studio-select compact" title="Divide and Accelerate (DnA): แคชค่า Reference KV ข้ามสเต็ป ช่วยให้โหมด Ref2VA เร็วขึ้น 20%–45%">
+                <option value="auto" selected>auto — เร่งความเร็วอัตโนมัติเมื่อมีเรฟ (★ แนะนำ)</option>
+                <option value="dna">dna — แคชเต็มสปีด (Ref2VA เร็วขึ้น 20–45%)</option>
+                <option value="dna:0,2">dna:0,2 — แคชสมดุลรีเฟรชกลางทาง (คมชัดพิเศษ)</option>
+                <option value="off">off — ปิดการแคชเรฟ</option>
+              </select>
+            </div>
+          </div>
+          <div class="two-col-fields top-gap">
+            <div>
+              <label for="step-cache-select" class="mini-label">ตัวเร่งสเต็ป LiteCa (ใหม่ v0.5.24)</label>
+              <select id="step-cache-select" name="step_cache" class="studio-select compact" title="แคชการคำนวณ DiT ข้ามสเต็ป — โหมด LiteCa ช่วยให้การเรนเดอร์ 10+ สเต็ป (เช่น euler) เร็วขึ้น 1.7–1.8 เท่าโดยไม่ต้องจูนค่าเพิ่ม">
+                <option value="off" selected>off — ปิด (มาตรฐาน ★)</option>
+                <option value="liteca">⚡ liteca — เร็วขึ้น 1.8× (10+ สเต็ป)</option>
+                <option value="tea">tea — TeaCache</option>
+                <option value="taylor">taylor — Taylor Cache</option>
+                <option value="reuse">reuse — Reuse Cache</option>
+              </select>
+            </div>
+            <div>
+              <label for="spectral-select" class="mini-label">เร่งสปีด Spectral (ใหม่ v0.5.24)</label>
+              <select id="spectral-select" name="spectral" class="studio-select compact" title="Spectral Tracing (DCT Diffusion จากหยาบไปละเอียด) ช่วยเร่งความเร็วการเรนเดอร์">
+                <option value="off" selected>off — ปิด (คมชัดสุด ★)</option>
+                <option value="on">🚀 on — เร่งสปีด (คงเรฟชัดเต็ม)</option>
+                <option value="speed">⚡ speed — เร็วสูงสุด</option>
+              </select>
+            </div>
+          </div>
+          <div class="two-col-fields top-gap">
+            <div>
+              <label for="vram-select" class="mini-label">VRAM Budget (การ์ดจอ)</label>
+              <select id="vram-select" name="vram_budget" class="studio-select compact">
+                <option value="auto">auto (ปรับอัตโนมัติ ★)</option>
+                <option value="50%">50% ของ VRAM การ์ดจอ</option>
+                <option value="60%">60% ของ VRAM การ์ดจอ</option>
+                <option value="75%">75% ของ VRAM การ์ดจอ</option>
+                <option value="85%">85% ของ VRAM การ์ดจอ</option>
+                <option value="24gb">24 GB</option>
+                <option value="16gb">16 GB</option>
+                <option value="14gb">14 GB</option>
+                <option value="12gb">12 GB</option>
+                <option value="10gb">10 GB</option>
+                <option value="8gb">8 GB</option>
+                <option value="6gb">6 GB (ประหยัด VRAM)</option>
+                <option value="4gb">4 GB (การ์ดจอเล็ก)</option>
+                <option value="3gb">3 GB (ประหยัดสุด / Upscaler)</option>
+              </select>
+            </div>
+            <div>
+              <label for="ram-budget-select" class="mini-label">RAM Budget (แรมเครื่อง)</label>
+              <select id="ram-budget-select" name="ram_budget" class="studio-select compact" title="จำกัดเพดานใช้แรมเครื่อง (Host RAM) และสลับลง SSD NVMe อัตโนมัติสำหรับเครื่องแรม 16–32 GB">
+                <option value="auto" selected>auto (ปรับอัตโนมัติ ★)</option>
+                <option value="32gb">32 GB</option>
+                <option value="24gb">24 GB</option>
+                <option value="16gb">16 GB (สำหรับโน้ตบุ๊ก/PC 16GB)</option>
+                <option value="12gb">12 GB</option>
+              </select>
+            </div>
+          </div>
+          <div class="two-col-fields top-gap">
+            <div>
+              <label for="window-select" class="mini-label">Window Mode</label>
+              <select id="window-select" name="window_blend" class="studio-select compact">
+                <option value="auto">auto — รันรวดเดียว ★</option>
+                <option value="single">single — บังคับรวดเดียว</option>
+                <option value="warmup:4:5">warmup:4:5 (เชื่อมเนียน)</option>
+                <option value="pin">pin (ล็อกเฟรมรอยต่อ)</option>
+                <option value="average">average (เฉลี่ยรอยต่อ)</option>
+              </select>
+            </div>
+            <div>
+              <label for="swiglu-quant-select" class="mini-label">SwiGLU Quant (v0.5.19)</label>
+              <select id="swiglu-quant-select" name="swiglu_quant" class="studio-select compact" title="ปิด (--swiglu-quant off) เพื่อเพิ่มความละเอียดอ่อนของ LoRA บางตัวเมื่อรัน 4-bit/8-bit">
+                <option value="auto" selected>auto (มาตรฐาน ★)</option>
+                <option value="on">on (เปิดเร่งความเร็ว)</option>
+                <option value="off">off (เนียนพิเศษสำหรับ LoRA)</option>
+              </select>
+            </div>
+          </div>
+          <div class="builder-row three top-gap">
+            <div>
+              <label for="crf-input" class="mini-label">คุณภาพ MP4 (CRF)</label>
+              <input type="number" id="crf-input" name="crf" class="mono" min="0" max="51" step="1" value="16" title="0 = Lossless ชัดสุดไฟล์ใหญ่ · 16 = คมชัดสูงมาตรฐาน ★ · 23 = ไฟล์ประหยัดพื้นที่">
+            </div>
+            <div>
+              <label for="pix-fmt-select" class="mini-label">Pixel Format</label>
+              <select id="pix-fmt-select" name="pix_fmt" class="studio-select compact">
+                <option value="yuv420p" selected>yuv420p (รองรับทุกแอป ★)</option>
+                <option value="yuv444p">yuv444p (สีเต็ม Master)</option>
+              </select>
+            </div>
+            <div>
+              <label for="cuda-graph-select" class="mini-label">CUDA Graph</label>
+              <select id="cuda-graph-select" name="cuda_graph" class="studio-select compact">
+                <option value="off" selected>off (มาตรฐาน)</option>
+                <option value="auto">auto (เร่งคลิปสั้น)</option>
+                <option value="on">on (บังคับเปิด)</option>
+              </select>
+            </div>
+          </div>
+          <div class="builder-row three top-gap">
+            <div>
+              <label for="video-codec-select" class="mini-label">ตัวเข้ารหัส MP4 (v0.5.24)</label>
+              <select id="video-codec-select" name="video_codec" class="studio-select compact" title="เลือกเข้ารหัสไฟล์วิดีโอ MP4 ด้วย CPU มาตรฐาน (libx264) หรือเร่งด้วยชิปการ์ดจอ NVIDIA (h264_nvenc)">
+                <option value="libx264" selected>libx264 (CPU มาตรฐาน ★)</option>
+                <option value="h264_nvenc">⚡ h264_nvenc (การ์ดจอ NVENC)</option>
+                <option value="auto">auto (เลือกอัตโนมัติ)</option>
+              </select>
+            </div>
+            <div>
+              <label for="vae-video-dec-select" class="mini-label">Video VAE (v0.5.22)</label>
+              <select id="vae-video-dec-select" name="vae_video_dec" class="studio-select compact" title="ความแม่นยำตอนถอดรหัสภาพวิดีโอ (fp16 ให้สีเนียนพิเศษหากโหลดไฟล์ Video VAE FP16 ไว้ หรือ int4 ประหยัด VRAM สุด)">
+                <option value="auto" selected>auto (int8 มาตรฐาน ★)</option>
+                <option value="fp16">fp16 (สีเนียนพิเศษ)</option>
+                <option value="int4">int4 (ประหยัด VRAM สุด)</option>
+              </select>
+            </div>
+            <div>
+              <label for="text-quant-select" class="mini-label">Qwen3-VL Quant</label>
+              <select id="text-quant-select" name="text_quant" class="studio-select compact" title="ความแม่นยำของ Text Encoder (auto จะเลือกตามไฟล์ที่มีในเครื่องอัตโนมัติ)">
+                <option value="auto" selected>auto (ตามไฟล์ ★)</option>
+                <option value="int8">int8 (เต็มความละเอียด)</option>
+                <option value="int4">int4 (W4A8 ประหยัดแรม)</option>
+                <option value="w4a16">w4a16</option>
+              </select>
+            </div>
+          </div>
+          <div class="two-col-fields top-gap">
+            <div>
+              <label for="guidance-select" class="mini-label">Composable Guidance (--guidance)</label>
+              <select id="guidance-select" name="guidance" class="studio-select compact" title="ระบบควบคุม CFG ขั้นสูงใน Tela v0.5.21+ (ใช้เมื่อตั้งค่า CFG > 1.0)">
+                <option value="linear" selected>linear (มาตรฐาน ★)</option>
+                <option value="apg">apg (Adaptive Projected)</option>
+                <option value="zero-star">zero-star (CFG-Zero*)</option>
+                <option value="tcfg">tcfg (Tangential CFG)</option>
+              </select>
+            </div>
+            <div>
+              <label for="slg-input" class="mini-label">Skip-Layer Guidance (--slg)</label>
+              <input type="text" id="slg-input" name="slg" class="mono" value="off" placeholder="off หรือ 7..9" spellcheck="false" autocomplete="off" title="ระบุช่วงบล็อก DiT สำหรับทำ Skip-Layer Guidance เช่น 7..9 (เว้น off = ปิด)">
+            </div>
+          </div>
+        </details>
+      </article>
+
+      <!-- 4. Live Log Terminal -->
+      <article class="card log-card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="dot"></span>บันทึกการทำงาน (Live Log)</h2>
+          <div class="inline-btns">
+            <button type="button" class="mini-btn" id="btn-copy-cmd" title="คัดลอกคำสั่ง CLI ล่าสุด">📋</button>
+            <button type="button" class="mini-btn" id="btn-clear-log" title="ล้างหน้าต่างบันทึก">🗑️</button>
+          </div>
+        </div>
+        <pre class="live-log mono" id="live-log">> พร้อมใช้งาน Tela Studio Pro — เลือกโมเดลและกดเริ่มเรนเดอร์ได้เลยครับ</pre>
+      </article>
+    </section>
+  </main>
+
+  <!-- ================= BOTTOM HARDWARE MONITOR BAR ================= -->
+  <footer class="hw-bar">
+    <div class="hw-meters">
+      <div class="hw-item">
+        <span class="hw-dot cpu"></span>
+        <span class="hw-lbl">CPU</span>
+        <div class="hw-track"><div class="hw-fill cpu" id="hw-cpu-bar"></div></div>
+        <span class="hw-val mono" id="hw-cpu-txt">0%</span>
+      </div>
+
+      <span class="hw-sep" aria-hidden="true">|</span>
+
+      <div class="hw-item">
+        <span class="hw-dot ram"></span>
+        <span class="hw-lbl">RAM</span>
+        <div class="hw-track"><div class="hw-fill ram" id="hw-ram-bar"></div></div>
+        <span class="hw-val mono" id="hw-ram-txt">0.0/64.0GB (0%)</span>
+      </div>
+
+      <span class="hw-sep" aria-hidden="true">|</span>
+
+      <div class="hw-item">
+        <span class="hw-dot vram"></span>
+        <span class="hw-lbl">VRAM</span>
+        <div class="hw-track"><div class="hw-fill vram" id="hw-vram-bar"></div></div>
+        <span class="hw-val mono" id="hw-vram-txt">0.0/16.0GB (0%)</span>
+      </div>
+
+      <span class="hw-sep" aria-hidden="true">|</span>
+
+      <div class="hw-item">
+        <span class="hw-lbl">⚡ GPU</span>
+        <span class="hw-val mono" id="hw-gpu-txt">0% · --°C</span>
+      </div>
+    </div>
+
+    <div class="hw-right-group">
+      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.0</span> · <span id="hw-version-txt">Tela 0.5.25</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
+    </div>
+  </footer>
+
+  <!-- ================= SIMPLIFIED SYSTEM SETTINGS DIALOG (3 CLEAN TABS) ================= -->
+  <dialog id="system-settings-dialog" class="studio-dialog system-settings-dialog" closedby="any" aria-labelledby="system-settings-title">
+    <div class="dialog-head">
+      <h1 id="system-settings-title" class="dialog-title">⚙ ตั้งค่าระบบ</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างตั้งค่าระบบ">✕</button>
+      </form>
+    </div>
+
+    <div class="sys-top-bars">
+      <fieldset class="sys-lang-bar">
+        <legend class="sys-lang-legend">🌐 ภาษาหน้าจอ</legend>
+        <div class="sys-lang-radios">
+          <div class="sys-lang-choice">
+            <input type="radio" id="sys-lang-th" name="ui_language" value="th" class="visually-hidden" checked>
+            <label for="sys-lang-th" class="sys-lang-pill">ภาษาไทย</label>
+          </div>
+          <div class="sys-lang-choice">
+            <input type="radio" id="sys-lang-en" name="ui_language" value="en" class="visually-hidden">
+            <label for="sys-lang-en" class="sys-lang-pill">English</label>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="sys-font-bar">
+        <div class="sys-font-head">
+          <label for="sys-font-scale-range" class="sys-lang-legend">🔠 ขนาดฟอนต์หน้าจอ</label>
+          <div class="inline-btns">
+            <span class="pill-count mono" id="sys-font-scale-badge">100% · 13.0px</span>
+            <button type="button" class="res-help-btn" id="btn-reset-font-scale" title="รีเซ็ตขนาดฟอนต์เป็นค่ามาตรฐาน 100%">↺ รีเซ็ต</button>
+          </div>
+        </div>
+        <div class="sys-font-controls">
+          <input
+            type="range"
+            id="sys-font-scale-range"
+            min="75"
+            max="150"
+            step="1"
+            value="100"
+            aria-valuetext="100%"
+          >
+        </div>
+      </div>
+
+      <div class="sys-tips-bar">
+        <div class="sys-lang-legend">💡 คำแนะนำบนปุ่ม</div>
+        <div class="sys-check-row compact-check-row">
+          <input type="checkbox" id="sys-show-hover-tips" checked>
+          <label for="sys-show-hover-tips">แสดงเมื่อวางเมาส์</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="sys-tabs" role="tablist" aria-label="หมวดการตั้งค่าระบบ">
+      <button type="button" role="tab" class="sys-tab is-active" id="sys-tab-btn-api" aria-selected="true" data-sys-tab="api">🔑 Gemini API</button>
+      <button type="button" role="tab" class="sys-tab" id="sys-tab-btn-downloads" aria-selected="false" data-sys-tab="downloads">⬇ ดาวน์โหลดโมเดล</button>
+      <button type="button" role="tab" class="sys-tab" id="sys-tab-btn-paths" aria-selected="false" data-sys-tab="paths">📁 โฟลเดอร์ &amp; ระบบ</button>
+      <button type="button" role="tab" class="sys-tab" id="sys-tab-btn-quant" aria-selected="false" data-sys-tab="quant">⚡ แปลงโมเดล 4-Bit</button>
+    </div>
+
+    <form id="system-settings-form" action="/api/settings" method="POST" aria-labelledby="system-settings-title" class="sys-settings-form">
+      <!-- TAB 1: GEMINI API -->
+      <section id="sys-tab-panel-api" role="tabpanel" aria-labelledby="sys-tab-btn-api" class="sys-tab-panel">
+        <div class="gemini-req-callout" id="sys-gemini-missing-notice" hidden>
+          <strong>⚠️ ยังไม่ได้ใส่คีย์:</strong> วางรหัส <strong>Google API Key</strong> (<code>AQ....</code> หรือ <code>AIzaSy...</code>) จาก Google AI Studio แล้วกด <strong>💾 บันทึก</strong> เพื่อใช้ปุ่ม <strong>✨ แปลงไทย → H3 Prompt</strong>
+        </div>
+
+        <div class="gemini-why-banner">
+          <span>💡</span>
+          <span><strong>ควรใช้คีย์ Gemini API:</strong> แปลงภาษาไทยเป็น H3 Prompt ได้สมบูรณ์แม่นยำกว่าโหมดออฟไลน์มาก วิเคราะห์ภาพอ้างอิงได้ และรองรับการทำคลิปหลายช็อต (Multi-Shot) เต็มรูปแบบ · 🔒 คีย์ของคุณเก็บไว้ในเครื่องเท่านั้น ไม่ถูกแชร์ให้ใคร ปลอดภัย 100%</span>
+        </div>
+
+        <div class="sys-field-group">
+          <div class="sys-label-row">
+            <label for="sys-gemini-api-key" class="mini-label gemini-rec-label">Google API Key (<span class="gemini-rec-highlight">แนะนำที่สุด ★</span>)</label>
+            <span class="lora-stat-pill mono" id="sys-stat-gemini">📴 โหมด Offline H3 Builder</span>
+          </div>
+          <div class="sys-path-row gemini-key-row">
+            <input
+              type="password"
+              id="sys-gemini-api-key"
+              name="gemini_api_key"
+              class="mono"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              aria-describedby="sys-gemini-key-help"
+              placeholder="วางคีย์ AQ.... หรือ AIzaSy... (เว้นว่างเพื่อใช้ Offline H3 Builder)"
+            >
+            <button type="button" class="mini-btn" id="btn-toggle-sys-gemini-key" aria-pressed="false" aria-label="แสดงรหัส Gemini API Key">👁 แสดง</button>
+            <button type="button" class="btn-add-emerald" id="btn-test-sys-gemini-key">🧪 ทดสอบคีย์</button>
+            <button type="button" class="mini-btn" id="btn-clear-sys-gemini-key" title="ล้างคีย์ที่บันทึกไว้" hidden>ล้างคีย์</button>
+          </div>
+          <div id="sys-gemini-test-result" class="gemini-test-result" role="status" aria-live="polite" hidden></div>
+          <div class="sys-help-text sys-links-inline" id="sys-gemini-key-help">
+            <a class="gemini-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">🔑 รับคีย์ฟรีที่ Google AI Studio ↗</a>
+            <span>·</span>
+            <a class="gemini-key-link" href="https://gemini.google.com/customize/skills/d/1oZUONTITMh7NnEAUHVU3JkakX_WqvHPj?usp=sharing" target="_blank" rel="noopener noreferrer">✨ สกิล H3 Prompt บนเว็บ Gemini ↗</a>
+          </div>
+        </div>
+
+        <div class="sys-field-group">
+          <div class="sys-label-row">
+            <label for="sys-gemini-model" class="mini-label">รุ่นโมเดล Gemini (รองรับ Flash หลายเวอร์ชัน + สลับอัตโนมัติ)</label>
+            <button type="button" class="res-help-btn" id="btn-refresh-gemini-models" title="ดึงรายชื่อโมเดล Gemini ล่าสุดทั้งหมดที่คีย์ของคุณรองรับจากเซิร์ฟเวอร์ Google">↻ ดึงรุ่นจากคีย์</button>
+          </div>
+          <select id="sys-gemini-model" name="gemini_model" class="studio-select compact">
+            <optgroup label="Gemini 3.x Flash (แนะนำ · รองรับทั้งบัญชีเก่าและใหม่)">
+              <option value="gemini-3.5-flash" selected>gemini-3.5-flash (★ แนะนำ — ฉลาด+เร็ว · โควตาฟรี)</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash (ซีรีส์ 3.8 ล่าสุด · แม่นยำสูง)</option>
+              <option value="gemini-3.7-flash">gemini-3.7-flash (ซีรีส์ 3.7 Flash)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash (ซีรีส์ 3.6 Flash)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (เร็วพิเศษ · โควตาฟรีเยอะสุด)</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (3.1 Flash Lite ประหยัดโควตา)</option>
+              <option value="gemini-3-flash-preview">gemini-3-flash-preview (3.0 Flash)</option>
+            </optgroup>
+            <optgroup label="Gemini Pro &amp; รุ่นเดิม 2.5 (สำหรับบัญชีเก่า/โควตา Pro)">
+              <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (3.1 Pro งานซับซ้อน)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (รุ่น 2.5 เดิม · เฉพาะบัญชีเก่า)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (รุ่น 2.5 Lite · เฉพาะบัญชีเก่า)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (รุ่น 2.5 Pro · เฉพาะบัญชีเก่า)</option>
+            </optgroup>
+          </select>
+          <span class="sys-help-text">หากรุ่นที่เลือกถูกจำกัดสิทธิ์สำหรับบัญชีใหม่ ระบบจะสลับไปใช้รุ่น Gemini 3.x Flash ที่พร้อมใช้งานให้อัตโนมัติ</span>
+        </div>
+      </section>
+
+      <!-- TAB 2: DIRECTORIES & SYSTEM -->
+      <section id="sys-tab-panel-paths" role="tabpanel" aria-labelledby="sys-tab-btn-paths" class="sys-tab-panel" hidden>
+        <div class="sys-field-group">
+          <div class="sys-label-row">
+            <label for="sys-comfy-models-dir" class="mini-label">โฟลเดอร์ <code>models</code> ของ ComfyUI <span aria-hidden="true">*</span></label>
+            <span class="lora-stat-pill is-ok mono" id="sys-stat-comfy">กำลังตรวจสอบ...</span>
+          </div>
+          <div class="sys-path-row">
+            <input type="text" id="sys-comfy-models-dir" name="comfy_models_dir" class="mono" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="D:\ComfyUI_windows_portable\ComfyUI\models">
+            <button type="button" class="btn-add-emerald sys-browse-btn" data-target="sys-comfy-models-dir" data-desc="เลือกโฟลเดอร์ models ของ ComfyUI">📁 เลือก</button>
+            <button type="button" class="mini-btn sys-open-btn" data-target="sys-comfy-models-dir" title="เปิดโฟลเดอร์ใน Windows Explorer">เปิด</button>
+          </div>
+        </div>
+
+        <div class="sys-field-group">
+          <div class="sys-label-row">
+            <label for="sys-tela-models-dir" class="mini-label">โฟลเดอร์ <code>models</code> ของ Tela (NVFP4 / INT4) <span aria-hidden="true">*</span></label>
+            <span class="lora-stat-pill is-ok mono" id="sys-stat-tela">กำลังตรวจสอบ...</span>
+          </div>
+          <div class="sys-path-row">
+            <input type="text" id="sys-tela-models-dir" name="tela_models_dir" class="mono" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="D:\Tela_studio_pro_portable\models">
+            <button type="button" class="btn-add-emerald sys-browse-btn" data-target="sys-tela-models-dir" data-desc="เลือกโฟลเดอร์ models ของ Tela">📁 เลือก</button>
+            <button type="button" class="mini-btn sys-open-btn" data-target="sys-tela-models-dir" title="เปิดโฟลเดอร์ใน Windows Explorer">เปิด</button>
+          </div>
+        </div>
+
+        <div class="sys-field-group">
+          <div class="sys-label-row">
+            <label for="sys-output-dir" class="mini-label">โฟลเดอร์เก็บผลลัพธ์ (Outputs) <span aria-hidden="true">*</span></label>
+            <span class="lora-stat-pill is-ok mono" id="sys-stat-output">กำลังตรวจสอบ...</span>
+          </div>
+          <div class="sys-path-row">
+            <input type="text" id="sys-output-dir" name="output_dir" class="mono" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="D:\Tela_studio_pro_portable\outputs">
+            <button type="button" class="btn-add-emerald sys-browse-btn" data-target="sys-output-dir" data-desc="เลือกโฟลเดอร์บันทึกผลลัพธ์วิดีโอและภาพ">📁 เลือก</button>
+            <button type="button" class="mini-btn sys-open-btn" data-target="sys-output-dir" title="เปิดโฟลเดอร์ใน Windows Explorer">เปิด</button>
+          </div>
+        </div>
+
+        <div class="sys-field-group">
+          <div class="sys-label-row">
+            <label for="sys-vram-limit" class="mini-label">เพดานการใช้ VRAM ของการ์ดจอ (System VRAM Limit)</label>
+            <span class="lora-stat-pill is-ok mono" id="sys-stat-vram">ปรับอัตโนมัติ</span>
+          </div>
+          <select id="sys-vram-limit" name="vram_limit" class="studio-select compact">
+            <option value="auto" selected>auto (ไม่จำกัดเพดานระบบ · ปรับตามหน้าหลัก ★)</option>
+            <option value="50%">50% ของ VRAM การ์ดจอ (ครึ่งหนึ่ง · เผื่อโปรแกรมอื่น)</option>
+            <option value="60%">60% ของ VRAM การ์ดจอ</option>
+            <option value="75%">75% ของ VRAM การ์ดจอ (สมดุลความเร็ว + ประหยัด)</option>
+            <option value="85%">85% ของ VRAM การ์ดจอ</option>
+            <option value="24gb">24 GB</option>
+            <option value="16gb">16 GB</option>
+            <option value="14gb">14 GB</option>
+            <option value="12gb">12 GB</option>
+            <option value="10gb">10 GB</option>
+            <option value="8gb">8 GB</option>
+            <option value="6gb">6 GB (ประหยัด VRAM)</option>
+            <option value="4gb">4 GB (การ์ดจอเล็ก)</option>
+            <option value="3gb">3 GB (ประหยัดสุด · Roofline Streaming)</option>
+          </select>
+          <span class="sys-help-text">กำหนดเพดาน VRAM ถาวรให้ทั้งโหมดเรนเดอร์, Upscaler และ Warm Engine (ส่วนที่เกินเพดานจะสตรีมผ่าน RAM/SSD อัตโนมัติ)</span>
+        </div>
+
+        <div class="sys-checks-box">
+          <div class="sys-check-row">
+            <input type="checkbox" id="sys-auto-free-vram" name="auto_free_comfy_vram" checked>
+            <label for="sys-auto-free-vram">คืนพื้นที่ VRAM ที่ค้างใน ComfyUI อัตโนมัติก่อนเรนเดอร์ (เมื่อ ComfyUI ว่าง)</label>
+          </div>
+          <div class="sys-check-row">
+            <input type="checkbox" id="sys-warm-default" name="warm_engine_default">
+            <label for="sys-warm-default">🔥 เปิดโหมดค้างโมเดลในแรม (Warm Engine) เป็นค่าเริ่มต้นเมื่อเปิดโปรแกรม</label>
+          </div>
+        </div>
+
+        <details class="adv-params">
+          <summary>ตั้งค่าเพิ่มเติม (โฟลเดอร์ LoRA เสริม · Skills · ComfyUI URL)</summary>
+          <div class="sys-adv-inner top-gap">
+            <div class="dialog-tool-row">
+              <button type="button" class="mini-btn" id="btn-open-lora-from-sys">⚙ จัดการโฟลเดอร์ LoRA เพิ่มเติม (หลายโฟลเดอร์)...</button>
+            </div>
+            <div class="sys-field-group">
+              <div class="sys-label-row">
+                <label for="sys-skills-dir" class="mini-label">โฟลเดอร์ชุดสกิล AI (Skills Hub)</label>
+                <span class="lora-stat-pill is-ok mono" id="sys-stat-skills">กำลังตรวจสอบ...</span>
+              </div>
+              <div class="sys-path-row">
+                <input type="text" id="sys-skills-dir" name="skills_dir" class="mono" required autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="D:\Tela_studio_pro_portable\skills">
+                <button type="button" class="btn-add-emerald sys-browse-btn" data-target="sys-skills-dir" data-desc="เลือกโฟลเดอร์เก็บชุดสกิล AI (skills/)">📁 เลือก</button>
+                <button type="button" class="mini-btn sys-open-btn" data-target="sys-skills-dir" title="เปิดโฟลเดอร์ใน Windows Explorer">เปิด</button>
+              </div>
+            </div>
+            <div class="sys-field-group">
+              <label for="sys-comfy-api-url" class="mini-label">ComfyUI Server URL</label>
+              <input type="url" id="sys-comfy-api-url" name="comfy_api_url" class="mono" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="http://127.0.0.1:8188">
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <div id="sys-settings-feedback" class="sys-feedback" role="status" aria-live="polite"></div>
+
+      <div class="dialog-actions sys-dialog-actions" id="sys-form-footer">
+        <button type="button" class="mini-btn" id="btn-reset-sys-settings">↺ คืนค่าเริ่มต้น</button>
+        <div class="sys-actions-right">
+          <button type="button" class="mini-btn" id="btn-cancel-sys-settings">ปิด</button>
+          <button type="submit" class="btn-emerald" id="btn-save-sys-settings">💾 บันทึก</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- TAB 2B: MODEL DOWNLOAD CENTER (REQUIRED & OPTIONAL) -->
+    <section id="sys-tab-panel-downloads" role="tabpanel" aria-labelledby="sys-tab-btn-downloads" class="sys-tab-panel" hidden>
+      <div class="dl-top-toolbar">
+        <div>
+          <label for="sys-dl-profile-select" class="mini-label">ชุดขนาดโมเดลที่ต้องการดาวน์โหลด (เลือกให้เหมาะกับการ์ดจอ)</label>
+          <select id="sys-dl-profile-select" class="studio-select compact">
+            <option value="int4">⚡ ชุด 4-Bit INT4 ประหยัดพื้นที่ &amp; แรม 45% (แนะนำ · ใช้ได้ทุกการ์ด RTX 30/40/50 ★)</option>
+            <option value="nvfp4">🚀 ชุด 4-Bit NVFP4 เร็วสูงสุด (เฉพาะการ์ดจอ RTX 50 Blackwell)</option>
+            <option value="int8">💎 ชุดมาตรฐาน INT8 เต็มความละเอียด (ไฟล์ใหญ่ ~21–27 GB/ไฟล์)</option>
+          </select>
+        </div>
+        <div class="dl-toolbar-actions">
+          <button type="button" class="mini-btn" id="btn-sys-refresh-catalog">↻ เช็กไฟล์ในเครื่องใหม่</button>
+          <button type="button" class="btn-emerald" id="btn-sys-download-required">⬇ โหลดโมเดลจำเป็นที่ยังขาด</button>
+        </div>
+      </div>
+
+      <!-- Live Download Progress Box -->
+      <div id="sys-dl-progress-box" class="dl-live-progress-box" hidden>
+        <div class="dl-prog-header">
+          <div class="dl-prog-title-wrap">
+            <strong id="sys-dl-prog-title" role="status" aria-live="polite">กำลังเตรียมดาวน์โหลด...</strong>
+            <span class="mono mini-muted" id="sys-dl-prog-file">-</span>
+          </div>
+          <div class="inline-btns">
+            <span class="progress-pct mono" id="sys-dl-prog-pct">0%</span>
+            <button type="button" class="btn-stop-render" id="btn-sys-stop-dl">■ หยุดพัก</button>
+          </div>
+        </div>
+        <progress id="sys-dl-progress-bar" max="100" value="0" aria-labelledby="sys-dl-prog-title"></progress>
+        <div class="dl-prog-meta mono">
+          <span id="sys-dl-prog-bytes">0.00 / 0.00 GB</span>
+          <span id="sys-dl-prog-speed">-- MB/s</span>
+          <span id="sys-dl-prog-eta">คาดว่าจะเสร็จ: กำลังคำนวณ...</span>
+        </div>
+      </div>
+
+      <!-- Optional HuggingFace Token for Gated Models (Ideogram 4.6) -->
+      <details class="adv-params dl-hf-token-details">
+        <summary>🔑 ตั้งค่า HuggingFace Token (เฉพาะผู้ที่ต้องการโหลดโมเดลจำกัดสิทธิ์ เช่น Ideogram 4.6 dev)</summary>
+        <div class="sys-field-group top-gap">
+          <div class="sys-path-row">
+            <input type="password" id="sys-hf-token-input" class="mono" placeholder="วางรหัส hf_... จาก huggingface.co/settings/tokens" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn-add-emerald" id="btn-save-hf-token">💾 บันทึก Token</button>
+            <button type="button" class="mini-btn" id="btn-clear-hf-token" hidden>ล้าง</button>
+          </div>
+          <div class="sys-help-text sys-links-inline">
+            <a class="gemini-key-link" href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">1. กดยอมรับสิทธิ์ Ideogram 4.6 ↗</a>
+            <span>·</span>
+            <a class="gemini-key-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">2. สร้างรหัส Access Token (Read) ฟรี ↗</a>
+          </div>
+        </div>
+      </details>
+
+      <!-- Category 1: Required Models -->
+      <div class="dl-category-block">
+        <div class="dl-category-head">
+          <span class="dl-cat-title">📦 1. โมเดลที่จะต้องดาวน์โหลด (จำเป็นต้องมี — บังคับสำหรับการทำงานหลัก)</span>
+          <span class="pill-count mono" id="sys-dl-req-badge">0 / 6 พร้อมใช้</span>
+        </div>
+        <div id="sys-dl-required-list" class="dl-items-list"></div>
+      </div>
+
+      <!-- Category 2: Optional Add-on Models -->
+      <div class="dl-category-block">
+        <div class="dl-category-head">
+          <span class="dl-cat-title">✨ 2. โมเดลทางเลือก / เสริม (ไม่บังคับ — เลือกโหลดเพิ่มเฉพาะฟีเจอร์ที่อยากใช้)</span>
+          <button type="button" class="btn-add-emerald" id="btn-sys-download-selected">⬇ ดาวน์โหลดรายการที่ติ๊กเลือก</button>
+        </div>
+        <div id="sys-dl-optional-list" class="dl-items-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 1-CLICK MODEL QUANTIZER (NVFP4 / INT4) -->
+    <section id="sys-tab-panel-quant" role="tabpanel" aria-labelledby="sys-tab-btn-quant" class="sys-tab-panel" hidden>
+      <div class="quant-auto-card">
+        <div class="quant-auto-copy">
+          <div class="quant-auto-title">✨ แปลงโมเดล 4-Bit อัตโนมัติ (เลือกตามรุ่นการ์ดจอของคุณ)</div>
+          <div class="quant-auto-sub" id="quant-auto-summary">กำลังตรวจสอบรุ่นการ์ดจอและโมเดล INT8 ในเครื่อง...</div>
+        </div>
+        <button type="button" class="btn-orange-update quant-auto-btn" id="btn-auto-quantize">✨ แปลงโมเดลอัตโนมัติ</button>
+      </div>
+
+      <span class="sys-help-text">
+        หรือเลือกปรับแต่งเองด้านล่าง — แปลงโมเดล <code>INT8</code> (~21 GB) ให้เป็น <strong>NVFP4 (~12.8 GB สำหรับ RTX 50 เร็วขึ้น ~2×)</strong> หรือ <strong>INT4 (~11.8 GB สำหรับ RTX 30/40/50 ประหยัด VRAM)</strong> เก็บใน <code>models\diffusion_models\</code>
+      </span>
+
+      <div class="sys-field-group">
+        <label for="quant-src-select" class="mini-label">1. เลือกโมเดลต้นฉบับ (INT8 จาก ComfyUI)</label>
+        <select id="quant-src-select" name="quant_src" class="studio-select compact"></select>
+      </div>
+
+      <div class="two-col-fields">
+        <div>
+          <div class="sys-label-row">
+            <label for="quant-fmt-select" class="mini-label">2. รูปแบบความเร็วสูง</label>
+            <span class="lora-stat-pill is-ok mono" id="quant-gpu-rec-pill">Auto GPU</span>
+          </div>
+          <select id="quant-fmt-select" name="quant_fmt" class="studio-select compact">
+            <option value="nvfp4">NVFP4 (~12.8 GB · RTX 50 ★)</option>
+            <option value="int4">INT4 (~11.8 GB · RTX 30 / 40 / 50)</option>
+          </select>
+        </div>
+        <div>
+          <label for="quant-bake-lora" class="mini-label">3. ฝัง LoRA ถาวร (ไม่บังคับ)</label>
+          <select id="quant-bake-lora" name="quant_bake_lora" class="studio-select compact">
+            <option value="" selected>ไม่ฝัง LoRA (แนะนำ)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sys-path-row quant-action-row">
+        <div class="quant-out-wrap">
+          <label for="quant-out-name" class="mini-label">ชื่อไฟล์ผลลัพธ์</label>
+          <input type="text" id="quant-out-name" name="quant_out_name" class="mono" spellcheck="false" autocomplete="off">
+        </div>
+        <button type="button" class="btn-emerald quant-start-btn" id="btn-start-quantize">⚡ เริ่มแปลงโมเดล</button>
+        <button type="button" class="btn-stop-render quant-stop-btn" id="btn-stop-quantize" hidden>■ หยุด</button>
+      </div>
+
+      <div id="quant-progress-wrap" class="quant-progress-wrap" hidden>
+        <div class="progress-top">
+          <span id="quant-status-msg" role="status" aria-live="polite">กำลังเตรียมแปลงโมเดล...</span>
+          <span class="progress-pct mono" id="quant-pct">0%</span>
+        </div>
+        <progress id="quant-progress" max="100" value="0" aria-labelledby="quant-status-msg"></progress>
+        <pre id="quant-log" class="live-log quant-log mono"></pre>
+      </div>
+    </section>
+  </dialog>
+
+  <!-- ================= VERSION CHECK & ENGINE UPDATER MODAL DIALOG ================= -->
+  <dialog id="version-check-dialog" class="studio-dialog version-dialog" closedby="any" aria-labelledby="version-dialog-title">
+    <div class="dialog-head">
+      <h1 id="version-dialog-title" class="dialog-title">🔄 เช็คเวอร์ชั่น &amp; อัปเดตระบบ</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างเช็คเวอร์ชั่น">✕</button>
+      </form>
+    </div>
+
+    <div class="version-cards">
+      <!-- 1. Tela Core Engine -->
+      <div class="version-card">
+        <div class="version-card-head">
+          <div>
+            <div class="version-card-title">⚡ Tela Core Engine (C++/CUDA)</div>
+            <div class="version-card-sub">เอ็นจินประมวลผลหลักจาก <code>sfumato-ai/tela</code></div>
+          </div>
+        </div>
+
+        <div class="version-status-row">
+          <span class="update-status-pill mono" id="ver-tela-status" role="status" aria-live="polite">กดปุ่มเช็กอัปเดตเพื่อตรวจสอบเวอร์ชันล่าสุด</span>
+        </div>
+
+        <div id="ver-update-progress-wrap" class="ver-progress-wrap" hidden>
+          <progress id="ver-update-progress" max="100" value="0" aria-labelledby="ver-tela-status"></progress>
+        </div>
+
+        <div id="ver-highlights-wrap" class="ver-highlights-box">
+          <div class="ver-highlights-title" id="ver-highlights-heading">✨ สรุปอัปเดตล่าสุด (v0.5.25):</div>
+          <ul class="ver-highlights-list" id="ver-highlights-list">
+            <li>⚡ เรนเดอร์วิดีโอเร็วขึ้นเกือบเท่าตัว พร้อมภาพและผิวตัวละครคมชัดขึ้น</li>
+            <li>🎨 สร้างภาพนิ่งและตัวหนังสือบนภาพได้สวยคมชัด (รองรับ Ideogram 4.6)</li>
+            <li>🎬 ขยายวิดีโอชัดระดับ 2K ในตัว พร้อมโหมดต่อความยาวคลิปและพากย์เสียงทับ</li>
+            <li>🔊 แก้ปัญหาเสียงซ่า/เสียงรบกวน และใช้แรมการ์ดจอน้อยลง เสถียรขึ้น</li>
+          </ul>
+        </div>
+
+        <div class="version-card-actions">
+          <button type="button" class="btn-orange-update" id="btn-check-update" autofocus>↻ เช็กเวอร์ชันล่าสุด</button>
+          <button type="button" class="btn-emerald" id="btn-apply-update" hidden>⬆ อัปเดต Tela Engine</button>
+        </div>
+      </div>
+
+      <!-- 2. UI Version -->
+      <div class="version-card">
+        <div class="version-card-head">
+          <div>
+            <div class="version-card-title">🎨 UI Version (Tela Studio Pro)</div>
+            <div class="version-card-sub">Modified by: Khumsub Reel (<code>@khumsubreel</code>)</div>
+            <div class="creator-social-links">
+              <a class="creator-social-pill is-fb" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">📘 Facebook: Khumsub Reel ↗</a>
+              <a class="creator-social-pill is-yt" href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">▶ YouTube: @khumsubreel ↗</a>
+              <a class="creator-social-pill is-gh" href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases" target="_blank" rel="noopener noreferrer">📦 เปิดหน้า GitHub Releases (Tela Studio Pro) ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="version-status-row">
+          <span class="update-status-pill mono" id="ver-ui-status" role="status" aria-live="polite">กดปุ่มเช็กอัปเดต UI เพื่อตรวจสอบไฟล์แก้ไขล่าสุด</span>
+        </div>
+
+        <div id="ver-ui-progress-wrap" class="ver-progress-wrap" hidden>
+          <progress id="ver-ui-progress" max="100" value="0" aria-labelledby="ver-ui-status"></progress>
+        </div>
+
+        <div id="ver-ui-highlights-wrap" class="ver-highlights-box" hidden>
+          <div class="ver-highlights-title" id="ver-ui-highlights-heading">✨ รายการแก้ไข UI ล่าสุด:</div>
+          <ul class="ver-highlights-list" id="ver-ui-highlights-list"></ul>
+          <div class="sys-help-text mono" id="ver-ui-files-hint"></div>
+        </div>
+
+        <div class="version-card-actions">
+          <button type="button" class="btn-orange-update" id="btn-check-ui-update">↻ เช็กอัปเดต UI</button>
+          <button type="button" class="btn-emerald" id="btn-apply-ui-update" hidden>⬆ อัปเดต UI ตอนนี้</button>
+          <button type="button" class="mini-btn version-link-btn" id="btn-open-license">📜 สิทธิ์การใช้งาน (License)</button>
+          <button type="button" class="mini-btn btn-coffee-support" id="btn-ver-open-donate" hidden>☕ เลี้ยงกาแฟผู้พัฒนา</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn">ปิดหน้าต่าง</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ================= TELA ENGINE UPDATE CONFIRMATION & RELEASE NOTES DIALOG ================= -->
+  <dialog id="update-confirm-dialog" class="studio-dialog update-confirm-dialog" closedby="any" aria-labelledby="update-confirm-title">
+    <div class="dialog-head">
+      <h1 id="update-confirm-title" class="dialog-title">⬆ ยืนยันการอัปเดต Tela Core Engine</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างยืนยันการอัปเดต">✕</button>
+      </form>
+    </div>
+
+    <div class="upd-confirm-ver-banner">
+      <span id="upd-confirm-ver-label">อัปเกรดเอ็นจินเป็นเวอร์ชันใหม่</span>
+      <strong class="mono" id="upd-confirm-ver-badge">v0.5.19</strong>
+    </div>
+
+    <div class="ver-highlights-box">
+      <div class="ver-highlights-title" id="upd-confirm-highlights-title">✨ สรุปสิ่งที่อัปเดตในเวอร์ชันนี้:</div>
+      <ul class="ver-highlights-list" id="upd-confirm-highlights-list">
+        <li>⚡ เรนเดอร์วิดีโอเร็วขึ้นเกือบเท่าตัว พร้อมภาพและผิวตัวละครคมชัดขึ้น</li>
+        <li>🎨 สร้างภาพนิ่งและตัวหนังสือบนภาพได้สวยคมชัด (รองรับ Ideogram 4.6)</li>
+        <li>🎬 ขยายวิดีโอชัดระดับ 2K ในตัว พร้อมโหมดต่อความยาวคลิปและพากย์เสียงทับ</li>
+        <li>🔊 แก้ปัญหาเสียงซ่า/เสียงรบกวน และใช้แรมการ์ดจอน้อยลง เสถียรขึ้น</li>
+      </ul>
+    </div>
+
+    <div class="upd-safe-callout" id="upd-safe-callout">
+      🛡️ <strong>ปลอดภัยต่อ UI 100%:</strong> อัปเดตเฉพาะไฟล์เอ็นจินใน <code>bin\</code> — หน้าเว็บ UI, โลโก้, โมเดล, ผลงาน และ API Key อยู่ครบเหมือนเดิม
+    </div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" autofocus>ยกเลิก</button>
+      </form>
+      <button type="button" class="btn-emerald" id="btn-confirm-start-update">⬆ ยืนยันและเริ่มอัปเดตตอนนี้</button>
+    </div>
+  </dialog>
+
+  <!-- ================= 4-BIT MODEL QUANTIZATION CONFIRMATION DIALOG ================= -->
+  <dialog id="quant-confirm-dialog" class="studio-dialog update-confirm-dialog" closedby="any" aria-labelledby="quant-confirm-title">
+    <div class="dialog-head">
+      <h1 id="quant-confirm-title" class="dialog-title">⚡ ยืนยันการแปลงโมเดล 4-Bit</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างยืนยันการแปลงโมเดล">✕</button>
+      </form>
+    </div>
+
+    <div class="ver-highlights-box quant-confirm-summary">
+      <div class="quant-summary-row">
+        <span class="mini-muted">โมเดลต้นฉบับ:</span>
+        <strong class="mono" id="quant-confirm-src">-</strong>
+      </div>
+      <div class="quant-summary-row">
+        <span class="mini-muted">รูปแบบความเร็วสูง:</span>
+        <strong class="mono" id="quant-confirm-fmt">NVFP4</strong>
+      </div>
+      <div class="quant-summary-row">
+        <span class="mini-muted">ฝัง LoRA:</span>
+        <span class="mono" id="quant-confirm-lora">ไม่ฝัง LoRA</span>
+      </div>
+      <div class="quant-summary-row">
+        <span class="mini-muted">ไฟล์ผลลัพธ์:</span>
+        <code id="quant-confirm-out">-</code>
+      </div>
+    </div>
+
+    <div class="upd-safe-callout">
+      ⏱ <strong>โปรดยืนยันก่อนเริ่มแปลง:</strong> การแปลงใช้เวลาประมาณ 2–6 นาที และใช้พื้นที่ว่าง ~12–13 GB (ไฟล์ <code>INT8</code> ต้นฉบับจะไม่ถูกลบ)
+    </div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" autofocus>ยกเลิก</button>
+      </form>
+      <button type="button" class="btn-emerald" id="btn-confirm-start-quantize">⚡ ยืนยันและเริ่มแปลงโมเดล</button>
+    </div>
+  </dialog>
+
+  <!-- ================= UNCONVERTED THAI PROMPT WARNING DIALOG ================= -->
+  <dialog id="lora-pairing-warn-dialog" class="studio-dialog update-confirm-dialog" closedby="any" aria-labelledby="lora-pairing-warn-title">
+    <div class="dialog-head">
+      <h1 id="lora-pairing-warn-title" class="dialog-title">💡 คำแนะนำการจับคู่โมเดล &amp; LoRA</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างคำแนะนำการจับคู่ LoRA">✕</button>
+      </form>
+    </div>
+
+    <div class="upd-safe-callout thai-warn-callout" id="lora-warn-desc">-</div>
+
+    <div class="ver-highlights-box quant-confirm-summary">
+      <div class="quant-summary-row">
+        <span class="mini-muted">โมเดลที่เลือก:</span>
+        <strong class="mono" id="lora-warn-ckpt">-</strong>
+      </div>
+      <div class="quant-summary-row">
+        <span class="mini-muted">วิธีแก้ไขแนะนำ:</span>
+        <strong id="lora-warn-fix-summary">-</strong>
+      </div>
+    </div>
+
+    <div class="dialog-actions sys-dialog-actions">
+      <button type="button" class="mini-btn" id="btn-lora-warn-ignore">เรนเดอร์ต่อตามค่าเดิม</button>
+      <div class="sys-actions-right">
+        <form method="dialog">
+          <button type="submit" value="cancel" class="mini-btn">ยกเลิก</button>
+        </form>
+        <button type="button" class="btn-emerald" id="btn-lora-warn-autofix" autofocus>✨ ตั้งค่าคู่แนะนำ + เรนเดอร์เลย</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="thai-prompt-warn-dialog" class="studio-dialog update-confirm-dialog" closedby="any" aria-labelledby="thai-prompt-warn-title">
+    <div class="dialog-head">
+      <h1 id="thai-prompt-warn-title" class="dialog-title">⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3 Prompt)</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างแจ้งเตือน Prompt ภาษาไทย">✕</button>
+      </form>
+    </div>
+
+    <div class="upd-safe-callout thai-warn-callout">
+      💡 <strong>ลืมกดแปลง Prompt หรือเปล่าครับ?</strong> ตรวจพบคำบรรยายฉากภาษาไทยที่ยังไม่ได้แปลงเป็นโครงสร้าง <strong>H3 Prompt ภาษาอังกฤษ</strong> — แนะนำให้กดปุ่มแปลงก่อนเรนเดอร์เพื่อให้โมเดลเข้าใจฉาก มุมกล้อง และเสียงพูดได้แม่นยำที่สุด
+    </div>
+
+    <div class="ver-highlights-box quant-confirm-summary">
+      <div class="quant-summary-row">
+        <span class="mini-muted">ตำแหน่งที่พบ:</span>
+        <strong id="thai-warn-location">ช่อง Prompt หลัก</strong>
+      </div>
+      <div class="thai-warn-snippet" id="thai-warn-snippet">-</div>
+    </div>
+
+    <div class="dialog-actions sys-dialog-actions">
+      <button type="button" class="mini-btn" id="btn-force-render-thai" title="ข้ามคำเตือนและสั่งเรนเดอร์ข้อความปัจจุบันทันที">เรนเดอร์ต่อโดยไม่แปลง</button>
+      <div class="sys-actions-right">
+        <form method="dialog">
+          <button type="submit" value="cancel" class="mini-btn" id="btn-cancel-thai-warn">กลับไปแก้ไข</button>
+        </form>
+        <button type="button" class="btn-convert-h3" id="btn-warn-convert-now" autofocus>✨ แปลงไทย → H3 Prompt ตอนนี้</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ================= INTERACTIVE CANVAS MASK PAINTER DIALOG ================= -->
+  <dialog id="mask-painter-dialog" class="studio-dialog mask-painter-dialog" closedby="any" aria-labelledby="mask-painter-title">
+    <div class="dialog-head">
+      <h1 id="mask-painter-title" class="dialog-title">🖌️ วาดมาสก์ขาว-ดำ สำหรับแก้ไขเฉพาะจุด / ซ่อมใบหน้า (FaceFix)</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างวาดมาสก์">✕</button>
+      </form>
+    </div>
+
+    <p class="dialog-desc">
+      ระบาย <strong>สีขาว</strong> ทับบริเวณที่ต้องการให้ AI วาดใหม่หรือซ่อมใบหน้าให้คมชัด ส่วนที่เป็นพื้นที่มืดจะถูกล็อกภาพเดิมไว้ 100%
+    </p>
+
+    <div class="mask-toolbar">
+      <div class="inline-btns">
+        <button type="button" class="btn-emerald is-tool-active" id="btn-mask-brush">🖌️ พู่กันระบาย (จุดที่จะแก้)</button>
+        <button type="button" class="mini-btn" id="btn-mask-eraser">🧽 ยางลบ (ล็อกภาพเดิม)</button>
+      </div>
+      <div class="mask-slider-group">
+        <label for="mask-brush-size" class="mini-label">ขนาดหัวแปรง: <strong id="mask-brush-val" class="mono">42</strong> px</label>
+        <input type="range" id="mask-brush-size" name="mask_brush_size" min="6" max="180" value="42">
+      </div>
+      <div class="inline-btns">
+        <button type="button" class="mini-btn" id="btn-mask-clear">🗑️ ล้างทั้งหมด</button>
+        <button type="button" class="mini-btn" id="btn-mask-fill">⬜ ระบายเต็มจอ</button>
+      </div>
+    </div>
+
+    <div class="mask-stage-wrap" id="mask-stage-wrap">
+      <canvas id="mask-bg-canvas"></canvas>
+      <canvas id="mask-draw-canvas"></canvas>
+    </div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn">ยกเลิก</button>
+      </form>
+      <button type="button" class="btn-emerald" id="btn-save-painted-mask">💾 บันทึกและใช้มาสก์นี้ทันที</button>
+    </div>
+  </dialog>
+
+  <!-- ================= CUSTOMIZABLE ASPECT RATIO BUTTONS DIALOG ================= -->
+  <dialog id="aspect-settings-dialog" class="studio-dialog aspect-settings-dialog" closedby="any" aria-labelledby="aspect-settings-title">
+    <div class="dialog-head">
+      <h1 id="aspect-settings-title" class="dialog-title">✎ ปรับแต่งปุ่มสัดส่วนภาพ (Aspect Ratio)</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างปรับแต่งปุ่มสัดส่วนภาพ">✕</button>
+      </form>
+    </div>
+
+    <p class="dialog-desc">
+      เพิ่ม ลบ หรือจัดลำดับปุ่มสัดส่วนภาพที่ใช้บ่อยได้ตามต้องการ (สูงสุด 12 ปุ่ม) ระบบจะคำนวณชุดความละเอียดที่หาร <code>32</code> ลงตัวทั้งโหมดวิดีโอ (<code>~0.97 MP ★</code>), โหมด <code>2 ขั้นตอน - อัพสเกล</code> และภาพนิ่ง (<code>16.8 MP</code>) ให้อัตโนมัติ
+    </p>
+
+    <div>
+      <div class="label-row-inline">
+        <span class="mini-label" id="aspect-active-heading">ปุ่มที่แสดงอยู่บนหน้าหลัก</span>
+        <span class="pill-count mono" id="aspect-active-count">4 ปุ่ม</span>
+      </div>
+      <div id="aspect-active-list" class="aspect-active-list" role="list" aria-labelledby="aspect-active-heading"></div>
+    </div>
+
+    <fieldset class="sys-fieldset aspect-quick-fieldset">
+      <legend class="sys-legend">⚡ จิ้มเพิ่มด่วนจากสัดส่วนยอดนิยม</legend>
+      <div id="aspect-quick-chips" class="aspect-quick-chips"></div>
+    </fieldset>
+
+    <fieldset class="sys-fieldset aspect-custom-fieldset">
+      <legend class="sys-legend">+ เพิ่มสัดส่วนกำหนดเอง (คำนวณพิกเซล ÷32 อัตโนมัติ)</legend>
+      <form id="aspect-custom-form" class="aspect-custom-form" novalidate>
+        <div class="aspect-custom-grid">
+          <div>
+            <label for="aspect-custom-ratio" class="mini-label">สัดส่วน กว้าง:สูง <span aria-hidden="true">*</span></label>
+            <input
+              type="text"
+              id="aspect-custom-ratio"
+              name="custom_ratio"
+              class="mono"
+              placeholder="เช่น 4:5 หรือ 1.85:1"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              required
+              aria-describedby="aspect-custom-preview aspect-custom-error"
+            >
+          </div>
+          <div>
+            <label for="aspect-custom-name" class="mini-label">ชื่อปุ่ม (ไม่บังคับ)</label>
+            <input
+              type="text"
+              id="aspect-custom-name"
+              name="custom_name"
+              maxlength="20"
+              placeholder="เช่น IG Feed, Cinema"
+              enterkeyhint="done"
+            >
+          </div>
+          <div class="aspect-custom-btn-col">
+            <button type="submit" class="btn-add-emerald full" id="btn-add-custom-aspect">+ เพิ่ม</button>
+          </div>
+        </div>
+        <div class="mini-muted mono" id="aspect-custom-preview">พิมพ์อัตราส่วน เช่น 4:5 เพื่อดูขนาดพิกเซลแนะนำอัตโนมัติ</div>
+        <div class="mp-error-hint" id="aspect-custom-error" role="alert" hidden></div>
+      </form>
+    </fieldset>
+
+    <div class="dialog-actions sys-dialog-actions">
+      <button type="button" class="mini-btn" id="btn-reset-aspects">↺ คืนค่าเริ่มต้น (3 ปุ่มหลัก)</button>
+      <div class="inline-btns">
+        <form method="dialog">
+          <button type="submit" value="cancel" class="mini-btn">ยกเลิก</button>
+        </form>
+        <button type="button" class="btn-emerald" id="btn-save-aspects">💾 บันทึกปุ่มสัดส่วน</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ================= RECOMMENDED RESOLUTION EXPLANATION DIALOG ================= -->
+  <dialog id="res-info-dialog" class="studio-dialog res-info-dialog" closedby="any" aria-labelledby="res-info-title">
+    <div class="dialog-head">
+      <h1 id="res-info-title" class="dialog-title">💡 ทำไมจึงแนะนำความละเอียด ~0.97 MP?</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างคำอธิบายความละเอียด">✕</button>
+      </form>
+    </div>
+
+    <div class="res-info-current">
+      <span>ค่าแนะนำปัจจุบัน:</span>
+      <code id="res-info-current-badge">1312 × 736 (0.97 MP ★ แนะนำ)</code>
+    </div>
+
+    <ol class="res-info-list">
+      <li>
+        <strong>ตรงกับขนาดที่โมเดลถูกฝึกมา (~1.0 MP):</strong>
+        โมเดลวิดีโอ MiniMax-H3 ถูกเทรนที่งบพิกเซล ~0.95–1.00 MP ทำให้สัดส่วนร่างกายไม่เพี้ยน ใบหน้าไม่ซ้อน การเคลื่อนไหวเป็นธรรมชาติ และปากลิปซิงค์แม่นยำที่สุด (การฝืนเรนเดอร์ 1 ขั้นตอนไปที่ Full HD โดยตรงอาจเกิดภาพซ้อนและช้าลงทวีคูณ)
+      </li>
+      <li>
+        <strong>หารด้วย <code>32</code> ลงตัว &amp; สัดส่วนแม่นยำที่สุด:</strong>
+        โครงสร้าง Video VAE + DiT บังคับให้กว้างและสูงต้องหารด้วย <code>32</code> ลงตัว ขนาด <code>1312 × 736</code> (<code>16:9</code>) หรือ <code>736 × 1312</code> (<code>9:16</code>) จึงได้พิกเซล <code>0.97 MP</code> ที่ตรงอัตราส่วนที่สุดและคมชัดกว่า <code>720p</code> มาตรฐาน (<code>0.92 MP</code>)
+      </li>
+      <li>
+        <strong>สมดุลความเร็ว &amp; VRAM ดีที่สุด (การ์ดจอ 16 GB):</strong>
+        เรนเดอร์พร้อมใส่ภาพ/เสียงเรฟหลายไฟล์ได้ลื่นไหลโดยแรมการ์ดจอไม่ล้น
+      </li>
+    </ol>
+
+    <div class="res-info-tip">
+      <strong>เคล็ดลับ:</strong> หากต้องการพรีวิวไวขึ้นให้เลือก <code>0.59 MP</code> แต่หากต้องการความละเอียดสูงระดับ <strong><code>1.50 MP+</code> (ใกล้เคียง Full HD)</strong> แนะนำให้สลับไปใช้โหมด <strong><code>2 ขั้นตอน - อัพสเกล</code></strong> เพื่อให้ <code>Latent Upscaler 3D</code> ขยายภาพโดยสัดส่วนตัวละครไม่เพี้ยนครับ <em>(ส่วนโหมดภาพนิ่ง <code>Image</code> รองรับสูงสุดถึง <code>16.82 MP</code>)</em>
+    </div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="ok" class="btn-emerald" autofocus>เข้าใจแล้ว</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ================= LORA FOLDER SETTINGS MODAL DIALOG ================= -->
+  <dialog id="lora-settings-dialog" class="studio-dialog" closedby="any" aria-labelledby="lora-settings-title">
+    <div class="dialog-head">
+      <h1 id="lora-settings-title" class="dialog-title">⚙ ตั้งค่าโฟลเดอร์ LoRA</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างตั้งค่าโฟลเดอร์ LoRA">✕</button>
+      </form>
+    </div>
+
+    <p class="dialog-desc">
+      กำหนดโฟลเดอร์ที่เก็บไฟล์ LoRA (<code>.safetensors</code>) ได้หลายโฟลเดอร์ (บรรทัดละ 1 โฟลเดอร์) ระบบจะสแกนรวมถึงโฟลเดอร์ย่อยทั้งหมดให้อัตโนมัติ
+    </p>
+
+    <div class="lora-stats-list" id="lora-dir-stats-list" aria-live="polite"></div>
+
+    <div>
+      <label for="lora-dirs-textarea" class="mini-label">รายการพาธโฟลเดอร์ LoRA (บรรทัดละ 1 โฟลเดอร์)</label>
+      <textarea id="lora-dirs-textarea" name="lora_dirs_text" class="mono" rows="4" autofocus spellcheck="false" placeholder="D:\ComfyUI_windows_portable\ComfyUI\models\loras"></textarea>
+    </div>
+
+    <div class="dialog-tool-row">
+      <button type="button" class="btn-add-emerald" id="btn-browse-lora-dir">📁 เลือกโฟลเดอร์เพิ่ม...</button>
+      <button type="button" class="mini-btn" id="btn-open-lora-explorer">เปิดโฟลเดอร์ใน Explorer</button>
+      <button type="button" class="mini-btn" id="btn-reset-lora-dirs">↺ คืนค่าเริ่มต้น (ComfyUI)</button>
+    </div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn">ยกเลิก</button>
+      </form>
+      <button type="button" class="btn-emerald" id="btn-save-lora-dirs">💾 บันทึกและสแกน LoRA ใหม่</button>
+    </div>
+  </dialog>
+
+  <!-- ================= SEARCHABLE CHECKPOINT DROPDOWN POPOVER ================= -->
+  <div id="ckpt-picker-popover" popover="auto" class="lora-picker-popover ckpt-picker-popover">
+    <search class="lora-picker-search-bar">
+      <label for="ckpt-picker-search" class="visually-hidden">พิมพ์คีย์เวิร์ดค้นหาโมเดลหลัก (Checkpoint)</label>
+      <input
+        type="search"
+        id="ckpt-picker-search"
+        name="ckpt_search"
+        placeholder="🔍 พิมพ์คีย์เวิร์ดค้นหาโมเดลหลัก (เช่น nvfp4, int4, singularity, denomix, fl2va, image)..."
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        autocomplete="off"
+        enterkeyhint="done"
+      >
+      <span class="pill-count mono" id="ckpt-picker-match-count" role="status" aria-live="polite">0 โมเดล</span>
+    </search>
+    <div class="lora-picker-options" id="ckpt-picker-options"></div>
+  </div>
+
+  <!-- ================= SEARCHABLE LORA DROPDOWN POPOVER ================= -->
+  <div id="lora-picker-popover" popover="auto" class="lora-picker-popover">
+    <search class="lora-picker-search-bar">
+      <label for="lora-picker-search" class="visually-hidden">พิมพ์คีย์เวิร์ดค้นหาไฟล์ LoRA</label>
+      <input
+        type="search"
+        id="lora-picker-search"
+        name="lora_search"
+        placeholder="🔍 พิมพ์คีย์เวิร์ดค้นหา LoRA (เช่น anyflow2, pika, turbo, realism, fl2v)..."
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        autocomplete="off"
+        enterkeyhint="done"
+      >
+      <span class="pill-count mono" id="lora-picker-match-count" role="status" aria-live="polite">0 ไฟล์</span>
+    </search>
+    <div class="lora-picker-options" id="lora-picker-options"></div>
+  </div>
+
+  <!-- ================= COMFYUI-STYLE GLOBAL DRAG & DROP METADATA OVERLAY ================= -->
+  <div id="global-meta-dropzone" class="global-meta-dropzone" hidden aria-hidden="true">
+    <div class="meta-drop-card">
+      <div class="meta-drop-icon">📥</div>
+      <div class="meta-drop-title">ปล่อยคลิป (.mp4) หรือภาพ (.png) เพื่อโหลดการตั้งค่าทั้งหมด</div>
+      <div class="meta-drop-sub">ดึงโมเดลหลัก · LoRA · Prompt · Seed · ความละเอียด กลับเข้าสู่ Tela Studio Pro ทันที (เหมือน ComfyUI Canvas)</div>
+    </div>
+  </div>
+
+  <!-- ================= WELCOME SPLASH SCREEN & BEGINNER MODEL ONBOARDING WIZARD ================= -->
+  <dialog id="welcome-splash-dialog" class="studio-dialog welcome-splash-dialog" aria-labelledby="welcome-splash-title">
+    <div class="splash-hero">
+      <div class="splash-brand-lockup">
+        <img src="/brand-logo-114.png?v=2" alt="Khumsub Reel Logo" width="60" height="60" class="splash-logo">
+        <div>
+          <h1 id="welcome-splash-title" class="splash-title">ยินดีต้อนรับสู่ Tela Studio Pro</h1>
+          <p class="splash-sub">Modified by: <strong>Khumsub Reel</strong> (<code>@khumsubreel</code>) · สร้างวิดีโอพร้อมเสียงพูด &amp; ภาพนิ่ง AI ระดับสตูดิโอ</p>
+        </div>
+      </div>
+      <button type="button" class="mini-btn" id="btn-close-splash-top" aria-label="ปิดหน้าต่างต้อนรับ">✕</button>
+    </div>
+
+    <!-- STEP 1: ASK COMFYUI INSTALLATION -->
+    <div id="splash-step-1" class="splash-step-body">
+      <div class="splash-question-title">1. เครื่องคอมพิวเตอร์ของคุณเคยติดตั้ง <strong>ComfyUI</strong> มาก่อนหรือไม่?</div>
+      <p class="splash-question-desc">เลือกตัวเลือกที่ตรงกับเครื่องของคุณ ระบบจะตั้งค่าโฟลเดอร์เก็บโมเดลให้อัตโนมัติ ไม่ต้องจัดวางไฟล์เองให้ยุ่งยากครับ</p>
+
+      <div class="splash-choice-grid" role="radiogroup" aria-label="เลือกสถานะการติดตั้ง ComfyUI">
+        <label class="splash-choice-card is-selected" id="splash-card-comfy">
+          <input type="radio" name="splash_comfy_choice" id="radio-splash-has-comfy" value="comfy" checked>
+          <span class="splash-choice-icon" aria-hidden="true">✅</span>
+          <span class="splash-choice-head">มี ComfyUI อยู่ในเครื่องแล้ว</span>
+          <span class="splash-choice-desc">เชื่อมใช้โมเดลและ LoRA จากโฟลเดอร์ <code>ComfyUI\models</code> ที่มีอยู่แล้วร่วมกันได้ทันที ไม่ต้องดาวน์โหลดซ้ำ</span>
+        </label>
+
+        <label class="splash-choice-card" id="splash-card-standalone">
+          <input type="radio" name="splash_comfy_choice" id="radio-splash-no-comfy" value="standalone">
+          <span class="splash-choice-icon" aria-hidden="true">🆕</span>
+          <span class="splash-choice-head">ไม่มี ComfyUI (มือใหม่ / ใช้งานเดี่ยว)</span>
+          <span class="splash-choice-desc">ใช้งานแบบ Stand-alone ครบจบในตัว ระบบจะดาวน์โหลดและจัดเก็บโมเดลไว้ในโฟลเดอร์โปรแกรมให้อัตโนมัติ</span>
+        </label>
+      </div>
+
+      <div id="splash-comfy-path-box" class="splash-comfy-path-box">
+        <label for="splash-comfy-dir-input" class="mini-label">โฟลเดอร์ <code>ComfyUI\models</code> ที่ตรวจพบ (เปลี่ยนได้หากเก็บไว้ไดรฟ์อื่น เช่น <code>D:\my_model</code>)</label>
+        <div class="sys-path-row">
+          <input type="text" id="splash-comfy-dir-input" class="mono" placeholder="D:\ComfyUI_windows_portable\ComfyUI\models" spellcheck="false">
+          <button type="button" class="btn-add-emerald" id="btn-splash-browse-comfy">📁 เลือกโฟลเดอร์</button>
+        </div>
+      </div>
+
+      <div class="splash-footer">
+        <label class="sys-check-row splash-dont-show">
+          <input type="checkbox" id="chk-splash-dont-show">
+          <span>ไม่ต้องแสดงหน้าจอต้อนรับนี้อีก (ในการเปิดโปรแกรมครั้งถัดไป)</span>
+        </label>
+        <div class="inline-btns">
+          <button type="button" class="mini-btn" id="btn-splash-skip-step1">ข้ามเข้าสู่โปรแกรม</button>
+          <button type="button" class="btn-emerald splash-primary-btn" id="btn-splash-next-step2" autofocus>ถัดไป: ตรวจสอบ &amp; ดาวน์โหลดโมเดล →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: AUTOMATIC REQUIRED & OPTIONAL MODEL DOWNLOADER -->
+    <div id="splash-step-2" class="splash-step-body" hidden>
+      <div class="splash-step2-head">
+        <div>
+          <div class="splash-question-title">2. ตรวจสอบและดาวน์โหลดโมเดลอัตโนมัติ</div>
+          <p class="splash-question-desc" id="splash-gpu-summary">ระบบกำลังตรวจสอบการ์ดจอและโมเดลในเครื่อง...</p>
+        </div>
+        <div class="splash-profile-wrap">
+          <label for="splash-dl-profile-select" class="mini-label">ชุดโมเดลแนะนำ</label>
+          <select id="splash-dl-profile-select" class="studio-select compact">
+            <option value="int4">⚡ 4-Bit INT4 (ประหยัดพื้นที่ · ทุกการ์ด RTX ★)</option>
+            <option value="nvfp4">🚀 4-Bit NVFP4 (เร็วสุด · เฉพาะ RTX 50)</option>
+            <option value="int8">💎 INT8 มาตรฐาน (ไฟล์ใหญ่เต็มพิกัด)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Live Progression Card -->
+      <div id="splash-dl-progress-box" class="dl-live-progress-box is-splash" hidden>
+        <div class="dl-prog-header">
+          <div class="dl-prog-title-wrap">
+            <strong id="splash-dl-prog-title" role="status" aria-live="polite">กำลังดาวน์โหลดโมเดลอัตโนมัติ...</strong>
+            <span class="mono mini-muted" id="splash-dl-prog-file">-</span>
+          </div>
+          <div class="inline-btns">
+            <span class="progress-pct mono" id="splash-dl-prog-pct">0%</span>
+            <button type="button" class="btn-stop-render" id="btn-splash-stop-dl">■ หยุดพัก</button>
+          </div>
+        </div>
+        <progress id="splash-dl-progress-bar" max="100" value="0" aria-labelledby="splash-dl-prog-title"></progress>
+        <div class="dl-prog-meta mono">
+          <span id="splash-dl-prog-bytes">0.00 / 0.00 GB</span>
+          <span id="splash-dl-prog-speed">-- MB/s</span>
+          <span id="splash-dl-prog-eta">คาดว่าจะเสร็จ: กำลังคำนวณ...</span>
+        </div>
+      </div>
+
+      <!-- Required Models List -->
+      <div class="dl-category-block">
+        <div class="dl-category-head">
+          <span class="dl-cat-title">📦 โมเดลที่จะต้องดาวน์โหลด (บังคับ — จำเป็นต้องมีเพื่อเริ่มใช้งาน)</span>
+          <span class="pill-count mono" id="splash-dl-req-badge">กำลังเช็ก...</span>
+        </div>
+        <div id="splash-dl-required-list" class="dl-items-list is-compact"></div>
+      </div>
+
+      <!-- Optional Models Collapsible -->
+      <details class="adv-params splash-opt-details">
+        <summary>✨ เลือกดาวน์โหลดโมเดลทางเลือก / เสริม เพิ่มเติมพร้อมกัน (ไม่บังคับ · โหลดทีหลังใน ⚙ ตั้งค่าระบบ ได้)</summary>
+        <div id="splash-dl-optional-list" class="dl-items-list is-compact top-gap"></div>
+      </details>
+
+      <div class="splash-footer">
+        <label class="sys-check-row splash-dont-show">
+          <input type="checkbox" id="chk-splash-dont-show-2">
+          <span>ไม่ต้องแสดงหน้าจอต้อนรับนี้อีก (ในการเปิดโปรแกรมครั้งถัดไป)</span>
+        </label>
+        <div class="inline-btns">
+          <button type="button" class="mini-btn" id="btn-splash-back-step1">← ย้อนกลับ</button>
+          <button type="button" class="mini-btn" id="btn-splash-finish-later">เข้าหน้าหลัก (โหลดทีหลัง)</button>
+          <button type="button" class="btn-emerald splash-primary-btn" id="btn-splash-start-dl">⬇ ดาวน์โหลดโมเดลจำเป็นอัตโนมัติ</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ================= SOFTWARE LICENSE & ATTRIBUTION DIALOG ================= -->
+  <dialog id="license-dialog" class="studio-dialog license-dialog" closedby="any" aria-labelledby="license-dialog-title">
+    <div class="dialog-head">
+      <h1 id="license-dialog-title" class="dialog-title">📜 สิทธิ์การใช้งานและเครดิตผู้พัฒนา (Software License)</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างสิทธิ์การใช้งาน">✕</button>
+      </form>
+    </div>
+
+    <div class="license-credits-banner">
+      <div class="license-credit-col">
+        <div class="license-credit-role">🎨 Web UI &amp; Portable Studio</div>
+        <div class="license-credit-name">Khumsub Reel (<code>@khumsubreel</code>) · MIT License</div>
+        <div class="creator-social-links">
+          <a class="creator-social-pill is-fb" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">📘 Facebook Page ↗</a>
+          <a class="creator-social-pill is-yt" href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">▶ YouTube Channel ↗</a>
+          <a class="creator-social-pill" href="https://github.com/pong159/Tela-Studio-Pro-Portable" target="_blank" rel="noopener noreferrer">📦 GitHub Repo ↗</a>
+        </div>
+      </div>
+      <div class="license-credit-col">
+        <div class="license-credit-role">🚀 Core C++/CUDA Inference Engine</div>
+        <div class="license-credit-name">Sfumato AI — Tela · Business Source License 1.1</div>
+        <div class="creator-social-links">
+          <a class="creator-social-pill" href="https://github.com/sfumato-ai/tela" target="_blank" rel="noopener noreferrer">⚡ sfumato-ai/tela (GitHub) ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="license-filter-bar" role="group" aria-label="เลือกดูส่วนของสัญญาอนุญาต">
+      <button type="button" class="license-tab-btn is-active" data-lic-part="combined" aria-pressed="true">📄 ฉบับเต็มรวมทั้งหมด</button>
+      <button type="button" class="license-tab-btn" data-lic-part="ui" aria-pressed="false">🎨 สิทธิ์หน้าเว็บ UI (Khumsub Reel)</button>
+      <button type="button" class="license-tab-btn" data-lic-part="engine" aria-pressed="false">🚀 สิทธิ์เอ็นจินหลัก (Sfumato AI)</button>
+    </div>
+
+    <pre class="license-text-box mono" id="license-text-box" tabindex="0">กำลังโหลดข้อมูลสิทธิ์การใช้งาน...</pre>
+
+    <div class="dialog-actions sys-dialog-actions">
+      <button type="button" class="mini-btn" id="btn-copy-license">📋 คัดลอกข้อความ</button>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn-emerald" autofocus>ปิดหน้าต่าง</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ================= VOLUNTARY SUPPORT / BUY ME A COFFEE DIALOG ================= -->
+  <dialog id="donate-dialog" class="studio-dialog donate-dialog" closedby="any" aria-labelledby="donate-dialog-title">
+    <form method="dialog" class="donate-close-top">
+      <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างเลี้ยงกาแฟผู้พัฒนา" autofocus>✕</button>
+    </form>
+
+    <div class="donate-cup-wrap" aria-hidden="true">
+      <svg class="donate-cup-svg" viewBox="0 0 120 112" width="96" height="90" fill="none">
+        <defs>
+          <linearGradient id="cupBodyGrad" x1="24" y1="42" x2="84" y2="92" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FFFBEB"/>
+            <stop offset="55%" stop-color="#FDE68A"/>
+            <stop offset="100%" stop-color="#F59E0B"/>
+          </linearGradient>
+          <linearGradient id="coffeeLiquidGrad" x1="30" y1="44" x2="78" y2="54" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#78350F"/>
+            <stop offset="100%" stop-color="#B45309"/>
+          </linearGradient>
+          <linearGradient id="steamGrad" x1="60" y1="8" x2="60" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.15"/>
+            <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.85"/>
+          </linearGradient>
+        </defs>
+        <!-- Soft Glow -->
+        <ellipse cx="56" cy="96" rx="40" ry="7" fill="#F59E0B" opacity="0.22"/>
+        <!-- Rising Steam -->
+        <path class="cup-steam s1" d="M43 33C40 27 46 22 43 15" stroke="url(#steamGrad)" stroke-width="3" stroke-linecap="round"/>
+        <path class="cup-steam s2" d="M56 31C53 24 60 18 56 10" stroke="url(#steamGrad)" stroke-width="3.2" stroke-linecap="round"/>
+        <path class="cup-steam s3" d="M69 33C66 27 72 22 69 15" stroke="url(#steamGrad)" stroke-width="3" stroke-linecap="round"/>
+        <!-- Cup Handle -->
+        <path d="M82 52H88C95.5 52 100 57 100 63.5C100 70.5 94.5 75.5 87 75.5H80" stroke="#F59E0B" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M82 52H88C95.5 52 100 57 100 63.5C100 70.5 94.5 75.5 87 75.5H80" stroke="#FEF3C7" stroke-width="2.5" stroke-linecap="round"/>
+        <!-- Saucer -->
+        <path d="M18 89C18 86.8 20 85 22.5 85H89.5C92 85 94 86.8 94 89C94 92.8 80 96 56 96C32 96 18 92.8 18 89Z" fill="#FDE68A" stroke="#D97706" stroke-width="2"/>
+        <!-- Cup Body -->
+        <path d="M27 47H85V63C85 77.9 72.9 88 58 88H54C39.1 88 27 77.9 27 63V47Z" fill="url(#cupBodyGrad)" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round"/>
+        <!-- Coffee Surface & Latte Rim -->
+        <ellipse cx="56" cy="47" rx="29" ry="7.5" fill="#FFFBEB" stroke="#D97706" stroke-width="2"/>
+        <ellipse cx="56" cy="47.4" rx="24.5" ry="5.2" fill="url(#coffeeLiquidGrad)"/>
+        <!-- Tiny Latte Heart -->
+        <path d="M56 69.5C56 69.5 48.5 64.6 48.5 59.8C48.5 57.5 50.3 55.8 52.4 55.8C54 55.8 55.3 56.7 56 58C56.7 56.7 58 55.8 59.6 55.8C61.7 55.8 63.5 57.5 63.5 59.8C63.5 64.6 56 69.5 56 69.5Z" fill="#F43F5E" opacity="0.9"/>
+      </svg>
+    </div>
+
+    <div class="donate-header-minimal">
+      <h1 id="donate-dialog-title" class="donate-title">เลี้ยงกาแฟผู้พัฒนา</h1>
+      <div class="donate-sub">สนับสนุนตามอัธยาศัย</div>
+    </div>
+
+    <!-- Active QR Section (Hidden automatically until truemoney_qr / promptpay_qr image is placed) -->
+    <div id="donate-qr-active-wrap" class="donate-qr-active-wrap" hidden>
+      <div id="donate-method-tabs" class="donate-method-tabs" role="group" aria-label="เลือกช่องทางสแกน QR Code"></div>
+      <div class="donate-qr-frame">
+        <div class="donate-qr-channel-badge" id="donate-qr-channel-badge">🟠 TrueMoney Wallet</div>
+        <img id="donate-qr-img" class="donate-qr-img" alt="QR Code สำหรับร่วมสนับสนุนผู้พัฒนา">
+        <div class="donate-qr-hint" id="donate-qr-hint">สแกนด้วยแอป TrueMoney หรือแอปธนาคาร</div>
+      </div>
+    </div>
+
+    <!-- Minimal Standby (Shown while waiting for QR Code — no QR displayed yet) -->
+    <div id="donate-qr-standby-box" class="donate-qr-standby-box">
+      <div class="donate-standby-chips">
+        <span class="donate-upcoming-chip is-tm">TrueMoney Wallet</span>
+        <span class="donate-upcoming-chip is-pp">PromptPay</span>
+      </div>
+      <span class="donate-soon-tag">QR Code เร็วๆ นี้</span>
+    </div>
+
+    <div class="donate-social-grid">
+      <a class="donate-social-btn is-fb" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer" aria-label="Facebook Khumsub Reel">
+        <svg class="donate-brand-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#1877F2"/>
+          <path d="M15.12 15.2l.42-2.75h-2.64v-1.78c0-.75.37-1.48 1.55-1.48h1.2V6.85S14.56 6.66 13.52 6.66c-2.17 0-3.59 1.32-3.59 3.7v2.09H7.51v2.75h2.42v6.65a11.1 11.1 0 0 0 2.97 0V15.2h2.22z" fill="#FFFFFF"/>
+        </svg>
+        <strong>Khumsub Reel</strong>
+      </a>
+      <a class="donate-social-btn is-yt" href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer" aria-label="YouTube Khumsub Reel">
+        <svg class="donate-brand-svg" viewBox="0 0 24 24" width="22" height="20" aria-hidden="true">
+          <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" fill="#FF0000"/>
+          <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#FFFFFF"/>
+        </svg>
+        <strong>Khumsub Reel</strong>
+      </a>
+    </div>
+
+    <div class="donate-engage-bar" aria-label="Like, Share, Follow">
+      <span class="donate-engage-item is-like">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 10v12"/>
+          <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>
+        </svg>
+        <span>Like</span>
+      </span>
+      <span class="donate-engage-dot" aria-hidden="true">·</span>
+      <span class="donate-engage-item is-share">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"/>
+          <circle cx="6" cy="12" r="3"/>
+          <circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+        <span>Share</span>
+      </span>
+      <span class="donate-engage-dot" aria-hidden="true">·</span>
+      <span class="donate-engage-item is-follow">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <line x1="19" y1="8" x2="19" y2="14"/>
+          <line x1="22" y1="11" x2="16" y2="11"/>
+        </svg>
+        <span>Follow</span>
+      </span>
+    </div>
+  </dialog>
+
+  <!-- ================= PRESET MANAGER DIALOG (LIST / SELECT / RENAME / DELETE) ================= -->
+  <dialog id="preset-manager-dialog" class="studio-dialog preset-manager-dialog" closedby="any" aria-labelledby="preset-manager-title">
+    <div class="dialog-head">
+      <div class="preset-mgr-head-left">
+        <h1 id="preset-manager-title" class="dialog-title">⭐ รายการ Preset ทั้งหมด</h1>
+        <span class="pill-count mono" id="preset-mgr-badge">0 รายการ</span>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างรายการ Preset">✕</button>
+      </form>
+    </div>
+
+    <div class="preset-mgr-search-wrap">
+      <label for="preset-mgr-search" class="visually-hidden">ค้นหาชื่อ Preset</label>
+      <input
+        type="search"
+        id="preset-mgr-search"
+        placeholder="🔍 ค้นหาชื่อ Preset..."
+        autocomplete="off"
+        spellcheck="false"
+      >
+    </div>
+
+    <div id="preset-mgr-list" class="preset-mgr-list" role="list"></div>
+
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn">ปิดหน้าต่าง</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ================= SHARED CONCISE PARAMETER HELP POPOVER ================= -->
+  <div id="param-help-popover" popover="auto" role="tooltip" class="param-help-popover">
+    <div class="param-help-title" id="param-help-title"></div>
+    <p class="param-help-desc" id="param-help-desc"></p>
+    <div class="param-help-rec" id="param-help-rec"></div>
+  </div>
+
+  <script src="/i18n.js?v=1.3.0" defer></script>
+  <script src="/app.js?v=1.3.0" defer></script>
+</body>
+</html>

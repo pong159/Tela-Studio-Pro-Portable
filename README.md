@@ -1,70 +1,76 @@
-Tela Studio Pro | Minimax H3 (Portable Edition)
+# Tela Studio Pro | Minimax H3 & Ideogram 4.6 (Portable Edition v1.3.0)
 
-Web UI สตูดิโอ 2 ภาษา (🇹🇭 ไทย / 🇬🇧 English 100%) แบบพกพาครบวงจร สำหรับสร้างวิดีโอพร้อมเสียงพูด (Ref2VA · FL2VA,T2V · Storyboard · Inpaint & FaceFix · Native C++ Upscaler) และภาพนิ่งความละเอียดสูง 16.8 MP บน Windows + NVIDIA RTX — ทำงานแบบ Stand-alone 100% ได้ทันทีแม้ไม่เคยลง ComfyUI หรือ Python
-Modified by: Khumsub Reel (@khumsubreel)
+**Web UI สตูดิโอ 2 ภาษา (`ภาษาไทย` / `English` 100%) แบบพกพาครบวงจร** สำหรับสร้างวิดีโอพร้อมเสียงพูด (`Ref2VA` · `FL2VA,T2V` · `Storyboard` · `Viggle Remake` · `Extend & Dub` · `Inpaint & FaceFix` · `Native C++ 2K Upscaler`) และภาพนิ่งความละเอียดสูง (`MiniMax H3-Image 16.8 MP` & `Ideogram 4.6 dev`) บน **Windows + NVIDIA RTX** — ทำงานแบบ **Stand-alone 100%** พร้อมศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว แม้ไม่เคยลง ComfyUI หรือ Python มาก่อน
 
-   
+**Modified by: Khumsub Reel (`@khumsubreel`)** · Core Engine: **Tela `v0.5.26`**
+- 📘 **Facebook:** [https://www.facebook.com/KhumsubReel](https://www.facebook.com/KhumsubReel)
+- ▶️ **YouTube:** [https://www.youtube.com/@khumsubreel](https://www.youtube.com/@khumsubreel)
+- 📦 **ดาวน์โหลดเวอร์ชันล่าสุด (Releases):** [https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
 
-🚀 มีอะไรใหม่ในเวอร์ชัน v1.2.0 (What's New)
-🔄 อัปเดตหน้าเว็บ UI ย่อยในคลิกเดียว (Lightweight OTA UI Updater): กด ⚙ → เช็คเวอร์ชั่น เพื่ออัปเดตได้ทั้ง Tela Core Engine (bin\) และ Tela Studio Pro Web UI (studio\) โดยดึงเฉพาะไฟล์ย่อยที่แก้ไขจาก GitHub ไม่ต้องเสียเวลาโหลดไฟล์ .zip ใหญ่ซ้ำในอนาคต
-👻 โหมดทำงานเบื้องหลังไร้หน้าต่างสีดำ (pythonw.exe): เปิดโปรแกรมผ่าน Start_Tela_Studio_Pro.bat แล้วหน้าต่าง CMD สีดำจะปิดตัวเองอัตโนมัติ เซิร์ฟเวอร์รันเงียบในพื้นหลัง และเมื่อเลิกใช้งานสามารถกด ⚙ → ⏻ ปิดโปรแกรม (คืน VRAM) บนหน้าเว็บได้ทันที
-🎛️ ตั้งค่าเพดานการใช้ VRAM ใน System Settings (รองรับ % และ GB): กำหนดเพดาน VRAM ถาวรได้ทั้งแบบเปอร์เซ็นต์ (50%, 60%, 75%, 85% ของ VRAM การ์ดจอ) และแบบ GB ครอบคลุมทั้งโหมดเรนเดอร์, Upscaler และ Warm Engine
-🔒 จดจำ API Key, โทนมืด/สบายตา/สว่าง และภาษาถาวร (%APPDATA%): สำรองค่าสำคัญไว้นอกโฟลเดอร์โปรแกรมอัตโนมัติ ต่อให้แตกไฟล์ .zip เวอร์ชันใหม่วางทับโฟลเดอร์เดิม คีย์และโทนหน้าจอที่เลือกไว้ก็ไม่หาย
-⚡ มาพร้อมเอ็นจิน Tela Core v0.5.20 ล่าสุด: รองรับการ์ดจอตระกูล Turing (RTX 20 Series), ขยายภาพ/วิดีโอ RelayVSR ×4, ControlNet-Union v2, --dial Steering Vectors และปรับปรุงการเล่นคลิปหลังเรนเดอร์
-จุดเด่นหลักจาก v1.1.0 ที่รวมอยู่ในชุดนี้ครบถ้วน
-📦 Stand-alone 100% (python_embeded ในตัว): แนบ Python 3.12 มาให้ในชุดเดียว เปิดรันได้ทันทีแม้เครื่องไม่เคยติดตั้ง ComfyUI หรือ Python มาก่อน (หรือใครมี ComfyUI / เก็บโมเดลแยกไดรฟ์ เช่น D:\My_model ก็เชื่อมแชร์โฟลเดอร์โมเดลได้ทันทีไม่ต้องโหลดซ้ำ)
-🧠 ระบบแปลงพร้อมต์สลับอัตโนมัติ (Hybrid Prompt Compiler): กดปุ่ม ✨ แปลงไทย → H3 Prompt ใช้งานได้ทันทีทั้ง Online (Gemini AI) และ Offline (Offline H3 Builder ในตัวโปรแกรม)
-🌐 รองรับ 2 ภาษา (🇹🇭 ไทย / 🇬🇧 English 100%) และ 3 โหมดสี (🌙 มืด · 🌿 สบายตา · ☀️ สว่าง)
-🖥️ ตัวอย่างหน้าจอโปรแกรม (User Interface)
+---
 
-รองรับการสลับธีม 3 โหมดสี (🌙 มืด · 🌿 สบายตา · ☀️ สว่าง) และสลับภาษา ไทย / English ได้ทันทีจากมุมบนขวา
+## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.0 (Tela Engine v0.5.26)
 
-🌙 โทนมืด (Dark Mode)
+- 👋 **หน้าต้อนรับเริ่มต้น & ศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว:** เลือกได้ทั้งโหมดเชื่อม **ComfyUI** (เช่น `D:\my_model`) หรือ **Stand-alone 100%** แยกหมวดชัดเจนระหว่าง **โมเดลจำเป็นบังคับ (6 รายการหลัก)** และ **โมเดลทางเลือกเสริม** จัดวางเข้าโฟลเดอร์ให้เองและโหลดต่อจากจุดเดิมอัตโนมัติ (`Resume .part`) โดยไม่ต้องหาลิงก์โหลดเอง
+- 🧠 **ระบบจับคู่โมเดล–LoRA อัตโนมัติ (Smart Model–LoRA Auto-Pairing):** ตรวจสอบและสลับ LoRA เร่งสปีดให้ตรงตระกูลโมเดลอัตโนมัติ (`Ref2VA` / `FL2VA`) ถอด Speed LoRA ซ้ำซ้อนเมื่อเลือกโมเดลที่มีสปีดในตัว (`FastH3`, `Viggle`, `H3-Image`, `Ideogram`) พร้อมระบบแจ้งเตือนป้องกันก่อนเรนเดอร์
+- 🎨 **รองรับโมเดลภาพนิ่ง & ตัวอักษรคมกริบ `Ideogram 4.6 dev` + อัพสเกลวิดีโอ 2K แท้ (`TaoMate-RefVSR 2K`):** สลับสร้างภาพนิ่งในแท็บ `Image` ได้ทั้ง `MiniMax H3-Image (16.8 MP)` และ `Ideogram 4.6` (รองรับ `--snapback` แก้ชุด/วัตถุโดยล็อกฉากหลังเดิม 100%) พร้อมตัวอัพสเกลวิดีโอ C++ ความเร็วสูง `RelayVSR ×2/×4`, `TaoMate-RefVSR 2K` และ `SeedVR2 3B/7B`
+- ⏩ **ต่อความยาวคลิป (`--extend`), พากย์เสียงทับ (`--dub`) & สลับตัวละคร (`Viggle Remake`):** ต่อฉากวิดีโอเดิมให้ยาวขึ้นแบบไร้รอยต่อ พากย์เสียงพูด/ซาวด์ใหม่ทับคลิปเดิมโดยภาพไม่เสียคุณภาพ และสลับคนในคลิปต้นแบบเสร็จไวใน 6 สเต็ป
+- 👁️ **พรีวิวสด `TAEH3 Live Preview` & ขยายเต็มเฟรมอัตโนมัติ:** เห็นโครงสร้างภาพสดแบบสเต็ปต่อสเต็ประหว่างรอเรนเดอร์ พร้อมขยายผลลัพธ์ **`เปิดเต็มเฟรม`** อัตโนมัติเมื่อเรนเดอร์ครบ 100% และโหมด **`เปิดเต็มสกรีน`**
+- 🎞️ **กำหนดความยาวคลิปลองเทคเองได้สูงสุด `120 วินาที` (`✎ กำหนดเอง`):** เลือกความยาวมาตรฐาน `3s – 15s` หรือลองเทค `20s / 30s / 45s / 60s` และระบุตัวเลขเองได้สูงสุดถึง **120 วินาที** (กิน VRAM เท่าคลิปสั้น)
+- ✨ **ปุ่มสลับ `แปลงไทย → H3 Prompt` ↔ `↩ คืนพร้อมต์ไทย` & ปรับแต่ง UI เป็นมิตรกับผู้ใช้ใหม่:** ปุ่มคำแนะนำ `ⓘ` ทุกพารามิเตอร์ (ตั้งค่าซ่อนได้เมื่อใช้งานคล่อง), แถบเลื่อนปรับขนาดฟอนต์อิสระ (`75% – 150%`), ปุ่มแปลงโมเดล 4-Bit อัตโนมัติตามการ์ดจอ และอัปเดตเอ็นจิน `Tela Core v0.5.26` ล่าสุด
 
-Preview unavailable
+### จุดเด่นหลักที่รวมอยู่ในชุดครบถ้วน
+- 🔄 **อัปเดตเอ็นจิน (`bin\`) และหน้าเว็บ UI (`studio\`) ในคลิกเดียว:** กด `⚙ → 🔄 เช็คเวอร์ชั่น` เพื่ออัปเดตความสามารถใหม่ได้ทันทีโดยไม่ต้องโหลดไฟล์ `.zip` ใหญ่ซ้ำ
+- 👻 **รันเบื้องหลังไร้หน้าต่าง CMD สีดำ (`pythonw.exe`):** เปิดผ่าน `Start_Tela_Studio_Pro.bat` และสั่ง `⏻ ปิดโปรแกรม (คืน VRAM)` จากเมนู `⚙` บนหน้าเว็บได้ทันที
+- 🔒 **จดจำทุกการตั้งค่าถาวรข้ามการอัปเดต (`%APPDATA%`):** สำรอง Google API Key (เก็บปลอดภัยในเครื่อง 100% ไม่แชร์ให้ใคร), โทนสี, ขนาดฟอนต์, เพดาน VRAM และรายการ Preset ที่จัดการไว้ ต่อให้แตกไฟล์ `.zip` ทับโฟลเดอร์เดิมก็ไม่หาย
 
-☀️ โทนสว่าง (Light Mode)
+---
 
-Preview unavailable
+## 🖥️ ตัวอย่างหน้าจอโปรแกรม (User Interface)
 
-💻 สเปกคอมพิวเตอร์ขั้นต่ำและสเปกแนะนำ (System Requirements)
-หมวดหมู่	ขั้นต่ำสุด — คอมตั้งโต๊ะ (Desktop)	ขั้นต่ำสุด — โน้ตบุ๊ก (Laptop)*	สเปกแนะนำ (ทำงานลื่นไหลเต็มสปีด)
-การ์ดจอ (NVIDIA RTX)	RTX 2060 / 3050 (8 GB) (หรือ 6 GB แบบเค้นสุด)	RTX 3060 Laptop (6 GB) / RTX 4050 (6 GB)	RTX 3060 12GB / RTX 4070+ หรือ RTX 5070 Ti / 5080 / 5090 (NVFP4)
-แรมเครื่อง (System RAM)	16 GB (ต้องตั้ง Pagefile บน SSD 32–48 GB)	16 GB (ต้องตั้ง Pagefile บน SSD 32–48 GB)	32 GB – 64 GB
-ซีพียู (CPU)	Core i3/i5 Gen 10+ หรือ Ryzen 5 3600+	Core i5-11400H+ หรือ Ryzen 5 5600H+	Core i5/i7 Gen 12+ หรือ Ryzen 7 5800X+
-พื้นที่เก็บข้อมูล (SSD)	SSD ว่าง 60 GB+ (ห้ามวางบน HDD จานหมุน)	NVMe SSD ว่าง 60 GB+	NVMe M.2 SSD ว่าง 100 GB+
-ระบบ & ไดรเวอร์	Windows 10/11 (64-bit) · Driver 570.xx+	Windows 10/11 (64-bit) · Driver 570.xx+	Windows 11 (64-bit) · Driver 572.xx+
+รองรับการสลับธีม 2 โหมดสี (**🌙 โทนมืด** / **☀️ โทนสว่าง**), ปรับขนาดฟอนต์ `75% – 150%` และสลับ **`ภาษาไทย` / `English`** ได้ทันที
 
-*โน้ตบุ๊กควรเสียบสายชาร์จไฟ (AC Adapter) ทุกครั้งขณะสั่งเรนเดอร์
+### 🌙 โทนมืด (Dark Mode)
+![Tela Studio Pro Dark Mode](./ui-dark.jpg)
 
-⛔ สเปกที่ไม่รองรับ: การ์ดจอ VRAM 4 GB ลงไป (เช่น Laptop RTX 3050 4GB / GTX 1650), การ์ดจอค่าย AMD Radeon / Intel Arc / ออนบอร์ด และเครื่อง Mac (เอ็นจินใช้ CUDA ของการ์ดจอ NVIDIA RTX 20 / 30 / 40 / 50 Series)
-💡 คำแนะนำสำหรับเครื่องสเปกขั้นต่ำ (VRAM 6–8 GB / RAM 16 GB):
-เลือกใช้ชุดโมเดลหลักและ Text Encoder รุ่น INT4 คู่กับ LoRA เร่งความเร็ว AnyFlow2 4-Step (ห้ามใช้ไฟล์ NVFP4 ซึ่งรองรับเฉพาะ RTX 50)
-เปิด ⚙ ตั้งค่าระบบ → 📁 โฟลเดอร์ & ระบบ → ตั้งเพดาน VRAM Limit = 50% หรือ 75% (หรือ 4 GB / 6 GB)
-เริ่มเรนเดอร์คลิปสั้น 3–6 วินาที ที่ความละเอียด 0.59 MP (1024×576) แล้วกดปุ่ม ⚡ อัพสเกล ×2 (RelayVSR) ขยายให้คมชัดภายหลัง
-📥 ดาวน์โหลด (Download)
+### ☀️ โทนสว่าง (Light Mode)
+![Tela Studio Pro Light Mode](./ui-light.jpg)
 
-👉 🔗 หน้า Release ล่าสุด: https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest
+---
 
-(ในหน้า Release มีไฟล์ Tela_studio_pro_portable.zip และคู่มือภาษาไทย Tela_Studio_Pro_User_Guide.pdf พร้อมลิงก์ดาวน์โหลดโมเดลครบทุกตัว)
+## 💻 สเปกคอมพิวเตอร์ขั้นต่ำและสเปกแนะนำ (System Requirements)
 
-✨ ความสามารถเด่นทั้งหมด (Key Features)
-3 แท็บโหมดสร้างผลงานหลัก:
-✨ Ref2VA — สร้างวิดีโอพร้อมเสียงพูดภาษาไทย/หลายภาษา อ้างอิงใบหน้า/ชุด/ฉาก <Picture 1..N>, ท่าทาง <Video 1..N> และโคลนน้ำเสียงพูด <Audio 1..N> หรือ RefMod
-🎞️ FL2VA,T2V — สร้างวิดีโอจากข้อความล้วน (T2V), กำหนดเฟรมเปิด-ปิด (I2VA / FL2VA) และทำคลิปวนลูปเนียน (Seamless Loop)
-🖼️ Image — สร้างภาพนิ่งความละเอียดสูงพิเศษ 16.8 MP พร้อม Ostris 2D Image VAE
-🔥 Warm Engine (tela serve) & พรีวิวด่วน pi-H3 DWD: ค้างโมเดลในหน่วยความจำ ลดเวลาโหลดซ้ำ 15–40 วินาที/รอบ และพรีวิวองค์ประกอบภาพ+เสียงใน 2–4 สเต็ป
-🎞️ คลิปลองเทคยาว 20s – 60s & 🎬 หลายช็อต (Storyboard): สร้างวิดีโอยาวต่อเนื่องโดยกิน VRAM เท่าคลิปสั้น พร้อมตัวคั่นจังหวะ ||
-🖌️ แก้เฉพาะจุด Inpaint, วาดมาสก์บนจอ & ซ่อมใบหน้า (--facefix): ครอปเฉพาะจุดหรือใบหน้าระยะไกลมาซ่อมให้คมชัดเร็วขึ้น 3–7× พร้อมคงเสียงพูดเดิม
-📥 ฝัง Dual Metadata & ComfyUI JSON Workflow ในไฟล์ .mp4 / .png อัตโนมัติ: ลากไฟล์ผลลัพธ์โยนกลับเข้า Tela Studio Pro เพื่อดึงการตั้งค่าทั้งหมดกลับมา หรือโยนเข้าหน้า ComfyUI Canvas เพื่อกางโหนดได้ทันที
-⚡ แปลงโมเดล 4-Bit (NVFP4 / INT4) ในคลิกเดียว: แปลงโมเดล INT8 เป็น NVFP4 (เฉพาะ RTX 50) หรือ INT4 (RTX 30 / 40 / 50) เร่งสปีด ~1.5–2× และประหยัด VRAM
-🛠️ วิธีติดตั้งและใช้งานใน 3 ขั้นตอน
-แตกไฟล์ Tela_studio_pro_portable.zip ลงไดรฟ์ใดก็ได้: เช่น D:\Tela_studio_pro_portable
-กรณีอัปเดตจากเวอร์ชันเดิม: แตกไฟล์วางทับโฟลเดอร์เดิมได้เลย โมเดล, ผลงาน, API Key และโทนสีหน้าจอเดิมจะอยู่ครบอัตโนมัติ (และตั้งแต่ v1.2.0 เป็นต้นไป สามารถกดอัปเดต UI ย่อยได้โดยตรงจากเมนู ⚙ → เช็คเวอร์ชั่น)
-กรณีมี ComfyUI อยู่แล้ว: วางไว้ไดรฟ์เดียวกัน (หรือชี้พาธไปโฟลเดอร์เก็บโมเดล เช่น D:\My_model ใน ⚙ ตั้งค่าระบบ) เพื่อแชร์โมเดลอัตโนมัติโดยไม่ต้องโหลดซ้ำ
-กรณี Stand-alone (ไม่มี ComfyUI): นำไฟล์โมเดลไปวางในโฟลเดอร์ย่อยของ Tela_studio_pro_portable\models\ (vae, text_encoders, diffusion_models, loras) ได้โดยตรง
-ดับเบิลคลิก Setup_and_Check_System.bat (ครั้งแรกครั้งเดียว): ตรวจสอบการ์ดจอ NVIDIA RTX เชื่อมโฟลเดอร์โมเดล เช็กรายการไฟล์โมเดลที่จำเป็น และสร้างทางลัดบนหน้าจอ Desktop
-ดับเบิลคลิก Start_Tela_Studio_Pro.bat: เซิร์ฟเวอร์จะรันเบื้องหลังเงียบๆ โดยไม่มีหน้าต่างดำค้าง และเปิดหน้าเว็บสตูดิโอขึ้นมาทันที (เมื่อเลิกใช้งานกด ⚙ → ⏻ ปิดโปรแกรม (คืน VRAM) บนหน้าเว็บได้เลย · ดูลิงก์ดาวน์โหลดโมเดลและวิธีใช้งานละเอียดได้ใน Tela_Studio_Pro_User_Guide.pdf)
-🙏 เครดิต (Credits)
-Modified & Bilingual Studio Web UI: Khumsub Reel (@khumsubreel)
-Core C++/CUDA Inference Engine (tela.exe): sfumato-ai/tela
+| หมวดหมู่ | ขั้นต่ำสุด — คอมตั้งโต๊ะ (Desktop) | ขั้นต่ำสุด — โน้ตบุ๊ก (Laptop)* | สเปกแนะนำ (ทำงานลื่นไหลเต็มสปีด) |
+| :--- | :--- | :--- | :--- |
+| **การ์ดจอ (NVIDIA RTX)** | RTX 2060 / 3050 (8 GB) *(หรือ 6 GB แบบตั้งเพดาน VRAM)* | RTX 3060 Laptop / RTX 4050 (6–8 GB) | RTX 3060 12GB / RTX 4070+ หรือ **RTX 5070 Ti / 5080 / 5090 (NVFP4)** |
+| **แรมเครื่อง (System RAM)** | 16 GB *(ตั้ง Pagefile บน SSD 32–48 GB)* | 16 GB *(ตั้ง Pagefile บน SSD 32–48 GB)* | **32 GB – 64 GB** |
+| **ซีพียู (CPU)** | Core i3/i5 Gen 10+ หรือ Ryzen 5 3600+ | Core i5-11400H+ หรือ Ryzen 5 5600H+ | Core i5/i7 Gen 12+ หรือ Ryzen 7 5800X+ |
+| **พื้นที่เก็บข้อมูล (SSD)** | SSD ว่าง 65 GB+ *(ห้ามวางบน HDD จานหมุน)* | NVMe SSD ว่าง 65 GB+ | **NVMe M.2 SSD ว่าง 100 GB+** |
+| **ระบบ & ไดรเวอร์** | Windows 10/11 (64-bit) · Driver 570.xx+ | Windows 10/11 (64-bit) · Driver 570.xx+ | **Windows 11 (64-bit) · Driver 572.xx+** |
+
+*\*โน้ตบุ๊กควรเสียบสายชาร์จไฟ (AC Adapter) ทุกครั้งขณะสั่งเรนเดอร์ · ไม่รองรับการ์ดจอ VRAM 4 GB ลงไป, ค่าย AMD / Intel Arc และเครื่อง Mac*
+
+---
+
+## 📥 ดาวน์โหลด (Download)
+
+👉 **หน้า Release ล่าสุด:** [https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
+
+*(ในหน้า Release มีไฟล์โปรแกรมชุดเต็ม `Tela_studio_pro_portable.zip` และไฟล์คู่มือภาษาไทยฉบับละเอียด `Tela_Studio_Pro_User_Guide.pdf`)*
+
+---
+
+## 🛠️ วิธีติดตั้งและอัปเกรดใน 3 ขั้นตอน
+
+1. **แตกไฟล์ (Unzip) `Tela_studio_pro_portable.zip`:**
+   - **ติดตั้งใหม่ครั้งแรก:** แตกไฟล์ลงไดรฟ์ที่มีพื้นที่ว่าง เช่น `D:\Tela_studio_pro_portable`
+   - **ผู้ที่มีเวอร์ชันเดิมอยู่แล้ว:** คลิกขวา **แตกไฟล์ (Unzip) ทับโฟลเดอร์เดิม `D:\Tela_studio_pro_portable` ได้เลยทันที** — โมเดลที่เคยโหลดไว้, ไฟล์ผลงาน, Preset, Google API Key และการตั้งค่าเดิมทั้งหมดจะอยู่ครบ 100% *(หลังจากนี้สามารถกดอัปเดตผ่านเมนู `⚙ → 🔄 เช็คเวอร์ชั่น` ในแอปได้เลยโดยไม่ต้องโหลดไฟล์ `.zip` ใหม่อีก)*
+2. **ดับเบิลคลิก `Setup_and_Check_System.bat` (ครั้งแรกครั้งเดียว):** ตรวจสอบการ์ดจอ เชื่อมโฟลเดอร์โมเดล และสร้างไอคอนทางลัดบนหน้าจอ Desktop
+3. **ดับเบิลคลิก `Start_Tela_Studio_Pro.bat`:** เลือกโหมดในหน้าต้อนรับเริ่มต้น (`มี ComfyUI` หรือ `ไม่มี ComfyUI`) แล้วกดดาวน์โหลดโมเดลที่จำเป็นในคลิกเดียว พร้อมเริ่มสร้างผลงานได้ทันที!
+
+---
+
+## 🙏 เครดิตและสิทธิ์การใช้งาน (Credits & License)
+
+- **Web UI, Portable Studio & Auto-Downloader (MIT License):** Modified by **Khumsub Reel (`@khumsubreel`)** — [Facebook](https://www.facebook.com/KhumsubReel) · [YouTube](https://www.youtube.com/@khumsubreel)
+- **Core C++/CUDA Inference Engine (`tela.exe` · Business Source License 1.1):** [sfumato-ai/tela](https://github.com/sfumato-ai/tela)

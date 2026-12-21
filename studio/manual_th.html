@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <title>คู่มือการติดตั้งและใช้งาน v1.3.0 | Tela Studio Pro — Minimax H3 &amp; Ideogram 4.6</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 13mm 14mm 13mm 14mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: "Leelawadee UI", "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", "Tahoma", sans-serif;
+      font-size: 10.8pt;
+      line-height: 1.68;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    a {
+      color: #1d4ed8;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+    .hero {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0f766e 100%);
+      color: #ffffff;
+      padding: 17px 22px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+    }
+    .hero-badge {
+      display: inline-block;
+      font-size: 9.1pt;
+      font-weight: 700;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.6);
+      color: #a7f3d0;
+      margin-bottom: 7px;
+    }
+    .hero h1 {
+      margin: 0 0 6px 0;
+      font-size: 19.5pt;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      text-wrap: balance;
+    }
+    .hero h1 .hero-model {
+      font-weight: 400;
+      color: #fdba74;
+    }
+    .hero h1 .hero-ver {
+      display: inline-block;
+      vertical-align: middle;
+      font-size: 11.2pt;
+      font-weight: 700;
+      color: #fef3c7;
+      background: rgba(251, 146, 60, 0.24);
+      border: 1px solid rgba(253, 186, 116, 0.65);
+      padding: 1px 10px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .hero p {
+      margin: 0;
+      font-size: 10.4pt;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    h2 {
+      font-size: 13.5pt;
+      line-height: 1.4;
+      color: #1e3a8a;
+      border-left: 5px solid #2563eb;
+      padding-left: 11px;
+      margin: 16px 0 9px 0;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 11.4pt;
+      line-height: 1.45;
+      color: #1e3a8a;
+      margin: 0 0 7px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .zone-tag {
+      display: inline-block;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 8.9pt;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .zone-tag.is-teal { background: #0f766e; }
+    .zone-tag.is-orange { background: #c2410c; }
+    .zone-tag.is-violet { background: #5b21b6; }
+    .zone-tag.is-slate { background: #334155; }
+
+    .step-card, .box, tr, li {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    p {
+      margin: 4px 0 9px 0;
+      text-wrap: pretty;
+    }
+    ul, ol {
+      margin: 4px 0 6px 0;
+      padding-left: 21px;
+    }
+    li {
+      margin-bottom: 6px;
+      text-wrap: pretty;
+    }
+    li ul {
+      margin-top: 4px;
+    }
+    li ul li {
+      margin-bottom: 4px;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 9.4pt;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+      overflow-wrap: anywhere;
+    }
+    .ui-chip {
+      display: inline-block;
+      font-size: 9.3pt;
+      font-weight: 700;
+      line-height: 1.38;
+      background: #f8fafc;
+      border: 1px solid #94a3b8;
+      color: #0f172a;
+      padding: 1px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .ui-chip.is-orange {
+      background: #fff7ed;
+      border-color: #fb923c;
+      color: #9a3412;
+    }
+    .req-badge {
+      display: inline-block;
+      font-size: 8.8pt;
+      font-weight: 700;
+      line-height: 1.35;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 3px;
+    }
+    .req-must {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+    .req-rec {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .req-opt {
+      background: #e0f2fe;
+      color: #075985;
+      border: 1px solid #7dd3fc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 13px 0;
+      font-size: 10pt;
+      line-height: 1.58;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 11px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-weight: 700;
+      font-size: 10.2pt;
+    }
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .dl-link {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 8.9pt;
+      line-height: 1.45;
+      display: inline-block;
+      margin-top: 2px;
+    }
+    .box {
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 9px 0 13px 0;
+      font-size: 10.2pt;
+      line-height: 1.62;
+    }
+    .box-info {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e3a8a;
+    }
+    .box-warn {
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #7c2d12;
+    }
+    .step-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 14px;
+      margin-bottom: 8px;
+      background: #f8fafc;
+    }
+    .step-num {
+      display: inline-block;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 9.3pt;
+      line-height: 1.35;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-right: 7px;
+    }
+    .panel-group {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 11px 15px;
+      margin-bottom: 12px;
+      background: #ffffff;
+    }
+    .panel-group.alt-bg {
+      background: #f8fafc;
+    }
+    .panel-num {
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+    .footer-note {
+      margin-top: 14px;
+      padding-top: 9px;
+      border-top: 1px solid #cbd5e1;
+      font-size: 9.2pt;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hero">
+    <div class="hero-badge">Portable Edition <span data-manual-ver>v1.3.0</span> · Modified by: Khumsub Reel (@khumsubreel)</div>
+    <h1>Tela Studio Pro <span style="opacity:0.55;font-weight:400;">|</span> <span class="hero-model">Minimax H3 &amp; Ideogram 4.6</span> <span class="hero-ver" data-manual-ver>v1.3.0</span></h1>
+    <p>คู่มือการติดตั้ง ระบบดาวน์โหลดโมเดลอัตโนมัติ และการใช้งานหน้าเว็บ Web UI ล่าสุดฉบับเข้าใจง่าย (ตรงกับโปรแกรม <strong data-manual-ver>v1.3.0</strong> · Tela Engine <strong>v0.5.26+</strong>)</p>
+  </div>
+
+  <h2>1. สเปกเครื่อง วิธีติดตั้ง และวิธีอัปเกรดทับเวอร์ชันเดิม</h2>
+  <p>ชุดโปรแกรมรวมเอ็นจิน <code>tela.exe (v0.5.26+)</code>, <code>python_embeded</code> (Python 3.12 ในตัว), CUDA และ <code>ffmpeg.exe</code> มาให้ครบจบในชุดเดียว ไม่ต้องลงโปรแกรมเสริม รองรับการ์ดจอ <strong>NVIDIA RTX</strong> โดยเฉพาะ</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">หัวข้อ</th>
+        <th style="width: 38%;">สเปกขั้นต่ำ</th>
+        <th style="width: 38%;">สเปกแนะนำ (ลื่นไหลเต็มระบบ)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>ระบบ &amp; ไดรเวอร์</strong></td>
+        <td>Windows 10 / 11 (64-bit) · Driver 570.xx+</td>
+        <td>Windows 11 (64-bit) · <strong>NVIDIA Driver 572.xx+</strong></td>
+      </tr>
+      <tr>
+        <td><strong>การ์ดจอ NVIDIA</strong></td>
+        <td>RTX 3060 / 4060 Ti (VRAM 12 GB+ · INT8/INT4)</td>
+        <td>RTX 4080 / 4090 หรือ <strong>RTX 5070 Ti / 5080 / 5090 (NVFP4)</strong></td>
+      </tr>
+      <tr>
+        <td><strong>แรมเครื่อง &amp; SSD</strong></td>
+        <td>RAM 16–32 GB (Pagefile 32 GB+) · ว่าง ~65 GB</td>
+        <td><strong>RAM 32–64 GB</strong> · NVMe SSD ว่าง 100 GB+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="step-card">
+    <span class="step-num">ขั้นที่ 1</span> <strong>แตกไฟล์ (Unzip) <code>Tela_studio_pro_portable.zip</code>:</strong>
+    <ul>
+      <li><strong>ติดตั้งครั้งแรก:</strong> แตกไฟล์ลงไดรฟ์ที่มีพื้นที่ว่าง เช่น <code>D:\Tela_studio_pro_portable</code> (หากมี <code>ComfyUI_windows_portable</code> อยู่แล้ว แนะนำให้วางไว้ไดรฟ์เดียวกันเพื่อแชร์โมเดลร่วมกันอัตโนมัติ)</li>
+      <li><strong>ผู้ที่มีเวอร์ชันเดิมอยู่แล้ว:</strong> ให้คลิกขวา <strong>แตกไฟล์ (Unzip) ทับโฟลเดอร์เดิม <code>D:\Tela_studio_pro_portable</code> ได้เลยทันที</strong> — โมเดลที่เคยโหลดไว้, ไฟล์ผลงาน, Preset ค่าที่ชอบ, Google API Key, โทนสี และค่าที่ตั้งไว้เดิมทั้งหมดจะอยู่ครบ 100% <em>(หลังจากนี้ เวลามีอัปเดตใหม่สามารถกดปุ่มอัปเดตในแอปที่เมนู <code>⚙ → 🔄 เช็คเวอร์ชั่น</code> ได้เลยโดยไม่ต้องโหลดไฟล์ <code>.zip</code> ใหม่อีก)</em></li>
+    </ul>
+  </div>
+  <div class="step-card">
+    <span class="step-num">ขั้นที่ 2</span> <strong>รัน <code>Setup_and_Check_System.bat</code> (ครั้งแรกครั้งเดียว):</strong> ตรวจเช็กการ์ดจอ เชื่อมโฟลเดอร์โมเดล และสร้างไอคอนทางลัดบนหน้าจอ Desktop
+  </div>
+  <div class="step-card">
+    <span class="step-num">ขั้นที่ 3</span> <strong>ดับเบิลคลิก <code>Start_Tela_Studio_Pro.bat</code> เพื่อเปิดใช้งาน:</strong> ครั้งแรกจะพบ <strong>👋 หน้าต้อนรับเริ่มต้น</strong> ให้ติ๊กเลือกว่า <strong>"มี ComfyUI อยู่ในเครื่องแล้ว"</strong> (ระบุโฟลเดอร์โมเดล เช่น <code>D:\my_model</code> ได้) หรือ <strong>"ไม่มี ComfyUI (ใช้งาน Stand-alone)"</strong> ระบบจะจดจำตัวเลือกของคุณไว้เสมอและพาไปดาวน์โหลดโมเดลที่จำเป็นให้อัตโนมัติในคลิกเดียว
+  </div>
+
+  <div class="box box-warn">
+    <strong>🔑 แนะนำอย่างยิ่ง — ตั้งค่า Google API Key (ฟรี) เพื่อแปลง Prompt ภาษาไทยได้สมบูรณ์ที่สุด:</strong><br>
+    ขอรับคีย์ฟรีได้ที่ <a href="https://aistudio.google.com/apikey" style="white-space:nowrap;"><strong>https://aistudio.google.com/apikey</strong></a> แล้วนำมาวางในเมนู <span class="ui-chip">⚙ ตั้งค่าระบบ/โมเดล</span> → แท็บ <span class="ui-chip">🔑 Gemini API</span> ช่วยให้ปุ่ม <span class="ui-chip is-orange">✨ แปลงไทย → H3 Prompt</span> แปลเนื้อเรื่องซับซ้อน วิเคราะห์รูปอ้างอิง และทำ <strong>Multi-Shot (หลายช็อต)</strong> ได้แม่นยำเต็มประสิทธิภาพ <strong>(คีย์ถูกเก็บไว้ในเครื่องของคุณเท่านั้น ไม่ถูกแชร์ให้ใคร ปลอดภัย 100%)</strong> · นอกจากนี้ยังคลิกเพิ่มสกิลเขียน H3 Prompt ฟรีบนเว็บ Gemini ได้ที่ 👉 <a class="dl-link" href="https://gemini.google.com/customize/skills/d/1oZUONTITMh7NnEAUHVU3JkakX_WqvHPj?usp=sharing">https://gemini.google.com/customize/skills/d/1oZUONTITMh7NnEAUHVU3JkakX_WqvHPj?usp=sharing</a>
+  </div>
+
+  <h2>2. ระบบดาวน์โหลดโมเดลอัตโนมัติ &amp; แปลงโมเดล 4-Bit (ไม่ต้องหาลิงก์โหลดเอง)</h2>
+  <p>โปรแกรมมี <strong>ศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว</strong> (เปิดได้จาก <code>👋 หน้าต้อนรับเริ่มต้น</code> หรือเมนูมุมบนขวา <span class="ui-chip">⚙</span> → <span class="ui-chip">⚙ ตั้งค่าระบบ/โมเดล</span> → แท็บ <span class="ui-chip">⬇ ดาวน์โหลดโมเดล</span>) ผู้ใช้<strong>ไม่ต้องเสียเวลาค้นหาลิงก์หรือแยกไฟล์ไปวางตามโฟลเดอร์เอง</strong> ระบบจะเลือกรุ่นโมเดลให้เหมาะกับการ์ดจอ (<code>NVFP4</code> สำหรับ RTX 50 · <code>INT4</code> สำหรับ RTX 30/40/50 · <code>INT8</code> มาตรฐาน), จัดวางเข้าโฟลเดอร์ให้อัตโนมัติ และรองรับการโหลดต่อจากจุดเดิม (Resume <code>.part</code>) หากเน็ตหลุด</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 28%;">หมวดหมู่ในหน้าดาวน์โหลด</th>
+        <th style="width: 72%;">รายการโมเดลที่ระบบจัดการให้อัตโนมัติ (ติ๊กเลือกแล้วกดดาวน์โหลดได้ทันที)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          <span class="req-badge req-must">หมวดที่ 1 · จำเป็นบังคับ</span><br>
+          <strong>โมเดลหลัก 6 รายการ</strong><br>
+          <span style="font-size:9.2pt;color:#475569;">มีครบชุดนี้เริ่มสร้างวิดีโอพร้อมเสียงพูดได้ทันที</span>
+        </td>
+        <td>
+          <ul>
+            <li><strong>1–2. Video VAE &amp; BigVGAN Audio VAE:</strong> ตัวถอดรหัสภาพวิดีโอและเสียงพูดลิปซิงค์ 32 kHz</li>
+            <li><strong>3. Qwen3-VL 32B Text Encoder:</strong> สมองหลักสำหรับอ่าน Prompt และวิเคราะห์ใบหน้า/ฉากจากภาพอ้างอิง</li>
+            <li><strong>4. โมเดลหลักสร้างวิดีโอ (Ref2VA):</strong> สร้างวิดีโอพร้อมเสียงพูดและโคลนน้ำเสียงจากภาพ/เสียงต้นแบบ</li>
+            <li><strong>5. ชุด LoRA เร่งสปีด 4–6 สเต็ป (AnyFlow2 + Pika Flex):</strong> เร่งการสร้างคลิปให้เสร็จไวใน 4–6 สเต็ป</li>
+            <li><strong>6. TAEH3 Live Preview:</strong> ตัวแสดงภาพโครงสร้างพรีวิวสดบนหน้าจอขณะกำลังเรนเดอร์</li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <span class="req-badge req-opt">หมวดที่ 2 · ทางเลือกเสริม</span><br>
+          <strong>โหลดเพิ่มเฉพาะฟีเจอร์ที่ใช้</strong><br>
+          <span style="font-size:9.2pt;color:#475569;">ทยอยโหลดเพิ่มภายหลังได้ตลอดเวลา</span>
+        </td>
+        <td>
+          <ul>
+            <li><strong>🎞️ ชุดคีย์เฟรมต้น-จบ &amp; ต่อความยาวคลิป (FL2VA / T2V):</strong> สำหรับแท็บ <code>FL2VA,T2V</code>, ทำคลิปลูปเนียน และฟีเจอร์ต่อคลิป <code>--extend</code></li>
+            <li><strong>⚡ ชุดอัพสเกลความคมชัดอัตโนมัติ:</strong> มีให้เลือกทั้ง <strong>RelayVSR ×2 / ×4</strong> (ขยายชัดไวใน ~4 วิ กิน VRAM ต่ำ), <strong>🎬 TaoMate-RefVSR 2K</strong> (อัพสเกลวิดีโอระดับ 2K คมกริบ) และ <strong>SeedVR2 3B/7B</strong></li>
+            <li><strong>🖼️ ชุดภาพนิ่ง 16.8 MP (MiniMax H3-Image + Ostris 2D VAE):</strong> สร้างภาพนิ่งความละเอียดสูงระดับโปสเตอร์</li>
+            <li><strong>🎨 ชุดภาพนิ่ง &amp; ตัวอักษรคมกริบ Ideogram 4.6 dev:</strong> เจนภาพนิ่งพร้อมป้ายข้อความแม่นยำใน ~4 วิ และแก้ภาพล็อกฉากหลัง <code>--snapback</code> <em>(เฉพาะชุดนี้ต้องกดยอมรับสิทธิ์ฟรีบนเว็บ HuggingFace และวางรหัส Token <code>hf_...</code> ในช่องด้านบนของหน้าดาวน์โหลดก่อนกดโหลด)</em></li>
+            <li><strong>🎭 โมเดลสลับตัวละคร (Viggle Remake Swap) &amp; ⚡ พรีวิวด่วน 2–4 สเต็ป (pi-H3 DWD):</strong> สำหรับงานสลับคนในคลิปต้นแบบ และเช็กบล็อกกิ้งท่าทางความเร็วสูง</li>
+          </ul>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="box box-info">
+    <strong>⚡ มีโมเดล INT8 เดิมอยู่แล้ว? กดแปลงเป็น 4-Bit อัตโนมัติได้ในคลิกเดียว:</strong><br>
+    เปิดเมนู <span class="ui-chip">⚙ ตั้งค่าระบบ/โมเดล</span> → แท็บ <span class="ui-chip">⚡ แปลงโมเดล 4-Bit</span> หากระบบตรวจพบโมเดล <code>INT8</code> ที่ยังไม่ได้แปลง ปุ่ม <span class="ui-chip is-orange">✨ แปลงอัตโนมัติ</span> จะกะพริบเตือนเบาๆ ให้กดแปลงเป็น <code>NVFP4</code> (สำหรับ RTX 50) หรือ <code>INT4</code> (สำหรับ RTX 30/40/50) เพื่อเร่งความเร็วเรนเดอร์ขึ้น ~2 เท่าและประหยัด VRAM ลงเกือบครึ่ง
+  </div>
+
+  <h2>3. คู่มือการใช้งานแต่ละส่วนของหน้าจอ (ตรงกับ Web UI ล่าสุด v1.3.0)</h2>
+  <p>ทุกหัวข้อและพารามิเตอร์จะมีปุ่มสัญลักษณ์ <strong><code>ⓘ</code></strong> (และคำแนะนำสั้นๆ เมื่อเลื่อนเมาส์ไปวางบนปุ่ม) ช่วยอธิบายหน้าที่อย่างกระชับโดยไม่ต้องท่องจำ — เมื่อใช้งานคล่องแล้วสามารถปิดการแสดงคำแนะนำบนปุ่มได้ที่เมนู <code>⚙ ตั้งค่าระบบ/โมเดล</code></p>
+
+  <div class="panel-group alt-bg">
+    <h3><span class="zone-tag">โซน 3.1</span> แถบเมนูด้านบน (Top Bar)</h3>
+    <ul>
+      <li><strong>แท็บโหมดงานหลัก (ตรงกลาง):</strong>
+        <span class="ui-chip">✨ Ref2VA</span> สร้างวิดีโอ+เสียงพูดจากภาพตัวละคร/เสียงต้นแบบ ·
+        <span class="ui-chip">🎞️ FL2VA,T2V</span> สร้างวิดีโอจากข้อความ (T2V) หรือกำหนดภาพเฟรมแรก–เฟรมจบ ·
+        <span class="ui-chip">🖼️ Image</span> สร้างภาพนิ่งความละเอียดสูง (สลับได้ระหว่าง <strong>MiniMax H3-Image 16.8 MP</strong> และ <strong>🎨 Ideogram 4.6</strong>)</li>
+      <li><strong>ปุ่มควบคุมมุมบนขวา:</strong>
+        <span class="ui-chip">🔥 Warm: ปิด/เปิด</span> ค่าเริ่มต้นเป็น <strong>ปิด</strong> เพื่อไม่กั๊กแรมการ์ดจอ (คลิกเพื่อเปิดค้างโมเดลใน VRAM ช่วยเรนเดอร์คลิปถัดไปไวขึ้น 15–40 วิ/รอบ หรือกด <span class="ui-chip">🧹 คืน VRAM</span> เมื่อต้องการคืนแรมทันที) ·
+        <span class="ui-chip">☀️ สว่าง / 🌙 มืด</span> สลับโทนสีหน้าจอ 2 โหมด ·
+        <span class="ui-chip">⚙</span> เมนูหลัก (<code>⚙ ตั้งค่าระบบ/โมเดล</code>, <code>👋 หน้าต้อนรับเริ่มต้น</code>, <code>🔄 เช็คเวอร์ชั่น</code>, <code>⏻ ปิดโปรแกรม (คืน VRAM)</code>)</li>
+    </ul>
+  </div>
+
+  <div class="panel-group">
+    <h3><span class="zone-tag is-teal">โซน 3.2</span> คอลัมน์ซ้าย — Preset, โมเดล, LoRA อัตโนมัติ, ไฟล์อ้างอิง &amp; เครื่องมือพิเศษ</h3>
+    <ul>
+      <li><span class="panel-num">1) ⭐ Preset ค่าที่ชอบ &amp; โหลดค่าจากไฟล์เดิม:</span> เลือกชุดตั้งค่าสำเร็จรูป, กด <span class="ui-chip">💾 เซฟ</span> บันทึกค่าที่ใช้บ่อย, กดปุ่มกากบาทสีแดง <code>✕</code> เพื่อล้างช่องเลือก หรือ<strong>คลิกที่ปุ่มจำนวนรายการ</strong> (เช่น <span class="ui-chip">10 รายการ</span>) เพื่อเปิดหน้าต่างจัดการแก้ไขชื่อ/ลบ Preset · มุมขวาบนของการ์ดมีปุ่ม <span class="ui-chip">📥 โหลดการตั้งค่าจากภาพ/วิดีโอ</span> สำหรับดึงค่า Prompt, Seed และพารามิเตอร์ทั้งหมดกลับมาจากไฟล์ <code>.mp4 / .png</code> ที่เคยสร้างไว้</li>
+      <li><span class="panel-num">2) โมเดลหลัก (Checkpoint):</span> พิมพ์ค้นหาและสลับโมเดลตระกูล H3 / Finetune ทุกตัวได้ทันที พร้อมสวิตช์ <code>พรีวิวด่วน pi-H3 DWD</code> · เมื่ออยู่ในโหมด <code>Image</code> จะมีปุ่มสลับระหว่าง <code>H3-Image</code> และ <code>🎨 Ideogram 4.6</code> (รองรับโหมด <code>--snapback</code> แก้ไขวัตถุ/เสื้อผ้าโดยล็อกฉากหลังภาพเดิมเป๊ะ 100%)</li>
+      <li><span class="panel-num">3) รายการ LoRA &amp; ระบบจับคู่โมเดล–LoRA อัตโนมัติ:</span> เมื่อเลือกเปลี่ยนโมเดลหลัก ระบบจะ<strong>ตรวจสอบและสลับ LoRA เร่งสปีดให้ตรงกับตระกูลโมเดลให้อัตโนมัติ</strong> (เช่น จับคู่ LoRA 4–6 สเต็ปสำหรับ <code>Ref2VA</code> หรือ <code>FL2VA</code>, ถอด LoRA เร่งสปีดออกให้อัตโนมัติเมื่อเลือกโมเดลที่มีสปีดในตัวอย่าง <code>FastH3 / Viggle / H3-Image / Ideogram</code> และแจ้งเตือนป้องกันก่อนเรนเดอร์หากใส่ LoRA ผิดประเภท) หรือกด <span class="ui-chip">+ เพิ่ม LoRA</span> เพื่อเลือกซ้อน LoRA สไตล์เพิ่มเติมพร้อมป้ายกำกับ <code>★ แนะนำ</code></li>
+      <li><span class="panel-num">4) ไฟล์อ้างอิง (ลากวาง / คลิกเลือก):</span> แนบ <span class="ui-chip">+ ภาพ</span> <span class="ui-chip">+ วิดีโอ</span> <span class="ui-chip">+ เสียง</span> เพื่ออ้างอิงหน้าตา ฉาก และโคลนน้ำเสียงพูด (ส่วนในโหมด <code>FL2VA,T2V</code> จะแสดงช่องใส่เฟรมแรก–เฟรมจบ และสวิตช์ <span class="ui-chip is-orange">🔁 ทำคลิปวนลูปเนียน</span> ซึ่งจะเปลี่ยนเป็นสีส้มตัวหนาเมื่อเปิดใช้งาน)</li>
+      <li><span class="panel-num">5) RefMod ตัวละคร:</span> โหลดหรือสร้างไฟล์โปรไฟล์ตัวละคร <code>.safetensors</code> เก็บไว้ใช้ซ้ำได้รวดเร็วโดยไม่ต้องแนบรูปใหม่ทุกครั้ง</li>
+      <li><span class="panel-num">6) ⏩ ต่อความยาวคลิป (--extend) &amp; พากย์เสียงทับ (--dub):</span> นำคลิปวิดีโอเดิมมาต่อเนื้อเรื่องให้ยาวขึ้นอย่างไร้รอยต่อ หรือสั่ง AI พากย์เสียงพูด/ใส่เสียงบรรยากาศใหม่ทับคลิปเดิมโดยภาพวิดีโอคงเดิม 100%</li>
+      <li><span class="panel-num">7) 🖌️ แก้เฉพาะจุด (Inpaint) &amp; ซ่อมใบหน้า (--facefix):</span> กด <span class="ui-chip">📌 ใช้ผลลัพธ์บนจอเป็นต้นฉบับ</span> → <span class="ui-chip">🖌️ วาดมาสก์บนหน้าจอ</span> ระบายทับบริเวณที่ต้องการแก้ หรือติ๊ก <strong><code>--facefix</code></strong> เพื่อครอปซ่อมเฉพาะใบหน้าระยะไกลให้คมชัดเร็วขึ้น 3–7 เท่า</li>
+      <li><span class="panel-num">8) 🎭 สลับตัวละครตามคลิป (Viggle Remake):</span> แผงเครื่องมือสลับคนในคลิปต้นแบบโดยเฉพาะ — กดปุ่มดึงคลิปบนจอหรือแนบคลิปท่าทางต้นแบบ + แนบรูปตัวละครใหม่ แล้วกด <span class="ui-chip">✨ ใส่ Prompt สลับตัวละครอัตโนมัติ</span> เพื่อสลับตัวละครเสร็จไวใน 6 สเต็ป</li>
+    </ul>
+  </div>
+
+  <div class="panel-group alt-bg">
+    <h3><span class="zone-tag is-violet">โซน 3.3</span> คอลัมน์กลาง — จอแสดงผลลัพธ์, พรีวิวสด TAEH3 &amp; กล่องคำสั่ง Prompt</h3>
+    <ul>
+      <li><span class="panel-num">1) จอแสดงผลลัพธ์ล่าสุด (Output Stage):</span>
+        <ul>
+          <li><strong>👁 พรีวิวสด (เปิดเป็นค่าเริ่มต้น):</strong> แสดงภาพโครงสร้างสดแบบสเต็ปต่อสเต็ประหว่างรอเรนเดอร์ด้วย <code>TAEH3</code> · เมื่อเรนเดอร์เสร็จ 100% ระบบจะสั่ง <strong><span class="ui-chip">เปิดเต็มเฟรม</span> ให้อัตโนมัติทันที</strong> เพื่อให้เห็นภาพ/วิดีโอขยายเต็มกรอบสีดำชัดเจน (คลิปจะหยุดรอแบบ <code>Pause</code> ไม่เล่นเสียงดังรบกวนเอง)</li>
+          <li><strong>ปุ่มจัดการผลลัพธ์ &amp; ปุ่มเรนเดอร์หลัก:</strong> <span class="ui-chip">⚡ อัพสเกล ×2</span> ขยายความชัดผลงานบนจอทันที · <span class="ui-chip">โฟลเดอร์</span> เปิดโฟลเดอร์เก็บไฟล์ (ชื่อไฟล์ตั้งแบบสั้นกะทัดรัด <code>YYMMDD_NNNN_...</code> เช่น <code>261221_0001_...</code> พร้อมฝัง Metadata + ComfyUI Workflow ในไฟล์อัตโนมัติ) · <span class="ui-chip">เปิดเต็มเฟรม</span> ขยายเต็มกรอบสีดำ · <span class="ui-chip">เปิดเต็มสกรีน</span> ขยายเต็มหน้าจอมอนิเตอร์ (กด <code>Esc</code> เพื่อออก) และปุ่มหลักขนาดใหญ่ <span class="ui-chip is-orange">🚀 เรนเดอร์</span> (ปุ่ม <code>■ หยุด</code> จะแสดงขึ้นมาเฉพาะขณะกำลังเรนเดอร์)</li>
+        </ul>
+      </li>
+      <li><span class="panel-num">2) คำสั่งบรรยาย (Prompt):</span>
+        <ul>
+          <li><span class="ui-chip">🎬 หลายช็อต (Storyboard)</span> กำกับหลายมุมกล้องต่อเนื่องในคลิปเดียว · <span class="ui-chip">➕ คั่นจังหวะ ||</span> แบ่งบทพูดแต่ละช่วงในคลิปลองเทค</li>
+          <li><strong>ปุ่มสลับในปุ่มเดียว <span class="ui-chip is-orange">✨ แปลงไทย → H3 Prompt</span> ↔ <span class="ui-chip">↩ คืนพร้อมต์ไทย</span>:</strong> พิมพ์เล่าฉากและบทพูดภาษาไทยในเครื่องหมาย <code>"..."</code> แล้วกดแปลงเป็นโครงสร้าง H3 Prompt มาตรฐาน — หากต้องการกลับมาแก้ภาษาไทยต้นฉบับ ให้กดปุ่มเดิม (<span class="ui-chip">↩ คืนพร้อมต์ไทย</span>) เพื่อสลับข้อความไทยกลับมาแก้ไขได้ทันที (ทำงานแบบ Hybrid ใช้สมอง <strong>Gemini AI</strong> เมื่อใส่ Google API Key และสลับใช้ <code>Offline H3 Builder</code> ในเครื่องอัตโนมัติเมื่อออฟไลน์)</li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+
+  <div class="panel-group">
+    <h3><span class="zone-tag is-orange">โซน 3.4</span> คอลัมน์ขวา — ความละเอียด, ความยาวสูงสุด 120s, พารามิเตอร์ &amp; Live Log</h3>
+    <ul>
+      <li><span class="panel-num">1) แนวภาพ &amp; ความละเอียด:</span> เลือกสัดส่วนภาพ (กด <span class="ui-chip">✎ ปรับปุ่ม</span> ปรับแต่งสัดส่วนเองได้ 12 ปุ่ม) · เลือกขนาดภาพจาก <code>ขนาดความละเอียดแนะนำ (★)</code> (ในโหมด <code>Image</code> จะเริ่มที่ขนาดเล็กสุดเพื่อทดสอบภาพไวเป็นค่าเริ่มต้น) คู่กับช่อง <strong><code>⚡ อัพสเกลความคมชัดอัตโนมัติ</code></strong> (<code>RelayVSR ×2 / ×4</code>, <code>🎬 TaoMate-RefVSR 2K ×2</code> หรือ <code>SeedVR2 3B/7B</code>)</li>
+      <li><span class="panel-num">2) ความยาววิดีโอ (3s – 120s):</span> ค่าเริ่มต้นเมื่อเปิดโปรแกรมอยู่ที่ <strong><code>6s</code></strong> · เลือกความยาวมาตรฐาน <code>3s – 15s</code> หรือ<strong>คลิปลองเทคยาวพิเศษ</strong> <code>20s / 30s / 45s / 60s</code> และปุ่มใหม่ <span class="ui-chip is-orange">✎ กำหนดเอง</span> พิมพ์ระบุความยาวเองได้สูงสุดถึง <strong><code>120 วินาที</code></strong> (กิน VRAM เท่าคลิปสั้น แนะนำแบ่งบทพูดแต่ละช่วงด้วย <code>||</code>)</li>
+      <li><span class="panel-num">3) เสียง &amp; พารามิเตอร์เรนเดอร์:</span> เลือกโหมดเสียง (<code>generate / forced / none</code>), <code>Spark ON/OFF</code>, คัดเฉพาะ <strong>Sampler หลัก 5 ตัวที่เสถียรที่สุด</strong> (<code>lcm</code>, <code>euler</code>, <code>res_2s</code>, <code>piflow</code>, <code>er_sde</code>), <code>CFG Scale</code>, <code>Steps</code>, <code>Shift</code> และช่อง <code>Seed</code> พร้อมปุ่ม <strong>ลูกเต๋า 3 มิติ (<code>🎲</code>)</strong> สุ่มเลขใหม่ และปุ่ม <strong>แม่กุญแจสี (<code>🔓/🔒</code>)</strong> ล็อกเลข Seed เดิม · ส่วนใน <em>ตั้งค่าขั้นสูง</em> รวมตัวเลือก <code>ความแม่นยำ (Precision)</code> (รีเซ็ตเป็น <code>auto</code> อัตโนมัติเมื่อเปลี่ยนโมเดล), <code>Ref Cache (DnA)</code>, ตัวเร่งสเต็ป <code>LiteCa</code>, <code>Spectral Tracing</code>, เพดาน VRAM/RAM และการเข้ารหัสการ์ดจอ <code>h264_nvenc</code></li>
+      <li><span class="panel-num">4) บันทึกการทำงาน (Live Log):</span> แสดงความคืบหน้าแบบสดระหว่างประมวลผล พร้อมปุ่ม <span class="ui-chip">📋</span> คัดลอกคำสั่ง CLI</li>
+    </ul>
+  </div>
+
+  <div class="panel-group alt-bg">
+    <h3><span class="zone-tag is-slate">โซน 3.5</span> แถบสถานะด้านล่าง &amp; เมนูฟันเฟือง ⚙ (มุมบนขวา)</h3>
+    <ul>
+      <li><strong>แถบสถานะด้านล่าง (Compact Telemetry):</strong> แสดงสถานะฮาร์ดแวร์แบบกระชับอ่านง่ายในบรรทัดเดียว <code>CPU | RAM | VRAM | ⚡ GPU · °C</code> พร้อมแสดงเลขเวอร์ชัน <code>UI v1.3.0 · Tela 0.5.26</code> และรุ่นการ์ดจอมุมขวาล่าง</li>
+      <li><strong>เมนู <code>⚙ → ⚙ ตั้งค่าระบบ/โมเดล</code>:</strong>
+        <ul>
+          <li><strong>แถบตั้งค่าหน้าจอส่วนบน:</strong> สลับภาษา <span class="ui-chip">ภาษาไทย</span> / <span class="ui-chip">English</span>, เลื่อนแถบเปอร์เซ็นต์ปรับ <strong>🔠 ขนาดฟอนต์หน้าจอ</strong> ได้อิสระ (<code>75% – 150%</code>) และเปิด/ปิด <strong>💡 คำแนะนำบนปุ่ม</strong> (ซ่อนป๊อปอัปคำแนะนำเมื่อวางเมาส์สำหรับผู้ใช้ที่จำปุ่มได้คล่องแล้ว · ระบบจดจำทุกตัวเลือกของผู้ใช้ไว้ถาวรแม้มีการอัปเดตเวอร์ชันใหม่)</li>
+          <li><strong>4 แท็บจัดการระบบครบวงจร:</strong> <code>🔑 Gemini API</code> (ใส่ Google API Key — แนะนำที่สุด ★ เก็บปลอดภัยในเครื่องไม่แชร์ให้ใคร), <code>⬇ ดาวน์โหลดโมเดล</code> (โหลดโมเดลบังคับ/ทางเลือกอัตโนมัติ), <code>📁 โฟลเดอร์ &amp; ระบบ</code> (ชี้โฟลเดอร์โมเดล เช่น <code>D:\my_model</code>, เพิ่มโฟลเดอร์ LoRA เสริม, ตั้งเพดาน VRAM) และ <code>⚡ แปลงโมเดล 4-Bit</code> (มีปุ่ม <span class="ui-chip is-orange">✨ แปลงอัตโนมัติ</span> กะพริบเตือนเมื่อมีโมเดล INT8 ที่แปลงเพิ่มความเร็วได้)</li>
+        </ul>
+      </li>
+      <li><strong>เมนู <code>⚙ → 👋 หน้าต้อนรับเริ่มต้น</code>:</strong> เรียกเปิดหน้าจอต้อนรับกลับมาตั้งค่าโหมด ComfyUI / Stand-alone ซ้ำได้ทุกเมื่อ (จำตัวเลือกเดิมให้อัตโนมัติ)</li>
+      <li><strong>เมนู <code>⚙ → 🔄 เช็คเวอร์ชั่น</code>:</strong> เช็กและกดอัปเดตได้ทั้ง <strong>1) Tela Core Engine</strong> (อัปเดตเฉพาะเอ็นจินใน <code>bin\</code>) และ <strong>2) UI Version (Tela Studio Pro)</strong> (อัปเดตหน้าเว็บและความสามารถใหม่ใน <code>studio\</code> ได้ทันทีโดยไม่ต้องโหลดไฟล์ <code>.zip</code> ใหญ่ซ้ำ) พร้อมปุ่มติดตามช่องทางผู้พัฒนา (<code>Facebook</code>, <code>YouTube</code>, <code>📦 เปิดหน้า GitHub Releases</code>) และดู <code>📜 สิทธิ์การใช้งาน (License)</code></li>
+      <li><strong>เมนู <code>⚙ → ⏻ ปิดโปรแกรม (คืน VRAM)</code>:</strong> ปิดเซิร์ฟเวอร์เบื้องหลัง (<code>pythonw.exe</code>) และคืนแรมการ์ดจอทั้งหมดทันทีเมื่อเลิกใช้งาน</li>
+    </ul>
+  </div>
+
+  <div class="footer-note">
+    คู่มือการใช้งาน Tela Studio Pro | Minimax H3 &amp; Ideogram 4.6 (Portable Edition <span data-manual-ver>v1.3.0</span> · Tela Engine v0.5.26+) · Modified by: Khumsub Reel (@khumsubreel)
+  </div>
+
+</body>
+</html>

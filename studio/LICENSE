@@ -1,0 +1,54 @@
+MIT License (Tela Studio Pro Web UI & Portable Studio Layer)
+
+Copyright (c) 2026 Khumsub Reel (@khumsubreel)
+  - Official Facebook Page : https://www.facebook.com/KhumsubReel
+  - Official YouTube       : https://www.youtube.com/@khumsubreel
+  - Official GitHub Repo   : https://github.com/pong159/Tela-Studio-Pro-Portable
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the Tela Studio Pro Web UI software, launcher scripts, documentation, and
+associated UI files in this `studio/` directory (the "UI Software"), to deal
+in the UI Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the UI Software, and to permit persons to whom the UI Software is
+furnished to do so, subject to the following conditions:
+
+1. Attribution Requirement:
+   The above copyright notice, official channel links, and this permission
+   notice (together with credit to the upstream core engine `sfumato-ai/tela`
+   at https://github.com/sfumato-ai/tela) SHALL be included in all copies or
+   substantial portions of the UI Software and any derivative works.
+
+2. Brand & Trademark Reservation (No Impersonation):
+   This License does NOT grant any rights in the trade names, trademarks,
+   channel names, or logos of "Khumsub Reel" or "@khumsubreel". Modified or
+   redistributed versions by third parties must retain the original copyright
+   attribution to Khumsub Reel, and must not misrepresent unofficial forks or
+   repackaged builds as official releases endorsed by Khumsub Reel.
+
+3. Core Inference Engine License:
+   The core inference engine (`../bin/tela.exe`) is Copyright (c) 2026
+   ScrapeGraphAI Inc. (d/b/a Sfumato AI) and is governed by the Business Source
+   License 1.1 located at `../LICENSE` (and FFmpeg under `../LICENSE.LGPL-2.1`
+   / `../THIRD_PARTY_NOTICES.txt`).
+
+THE UI SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE UI SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE UI SOFTWARE.
+
+--------------------------------------------------------------------------------
+สรุปเงื่อนไขภาษาไทย (Thai Summary)
+--------------------------------------------------------------------------------
+- หน้าเว็บ UI และระบบเสริมในโฟลเดอร์ `studio/` นี้ พัฒนาและดัดแปลงโดย
+  Khumsub Reel (@khumsubreel)
+  Facebook: https://www.facebook.com/KhumsubReel
+  YouTube : https://www.youtube.com/@khumsubreel
+- อนุญาตให้ดาวน์โหลดไปใช้งานได้ฟรี หากมีการนำโค้ดส่วน UI ไปดัดแปลงหรือแจกจ่ายต่อ
+  จะต้องคงชื่อเครดิตลิขสิทธิ์ของ Khumsub Reel (@khumsubreel) และผู้พัฒนาเอ็นจินหลัก
+  sfumato-ai/tela ไว้เสมอ ห้ามลบเครดิตออกเพื่อแอบอ้าง
+- สงวนสิทธิ์ในชื่อช่องและโลโก้ "Khumsub Reel" ห้ามผู้อื่นนำไปใช้แอบอ้างว่าเป็นรุ่นทางการ
+- เอ็นจินประมวลผลหลัก (`bin/tela.exe`) อยู่ภายใต้สิทธิ์ของ Sfumato AI ตามไฟล์ `../LICENSE`

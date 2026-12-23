@@ -176,7 +176,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.1"
+UI_VERSION = "1.3.2"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -2403,6 +2403,86 @@ def list_convertible_checkpoints() -> list[dict]:
     return items
 
 
+_LORA_HEADER_CACHE: dict[str, tuple[int, int, dict]] = {}
+_H3_LORA_SIG_DIMS = {5376, 21504, 28672, 96768}
+
+
+def inspect_lora_safetensors_arch(file_path: Path) -> dict:
+    """Fast header-only .safetensors architecture probe (cached by mtime_ns & size)."""
+    try:
+        st = file_path.stat()
+    except OSError:
+        return {"arch": "unknown", "arch_label": "", "has_audio_layers": False}
+    cache_key = str(file_path).lower()
+    cached = _LORA_HEADER_CACHE.get(cache_key)
+    if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
+
+    low_fn = file_path.name.lower()
+    res = {"arch": "unknown", "arch_label": "", "has_audio_layers": False}
+    if "dwd_adapter" in low_fn or "dwd-adapter" in low_fn:
+        res = {"arch": "dwd_adapter", "arch_label": "pi-H3 DWD", "has_audio_layers": True}
+    elif "taomate_refvsr_adapter" in low_fn or "refvsr_adapter" in low_fn:
+        res = {"arch": "upscaler_adapter", "arch_label": "TaoMate 2K", "has_audio_layers": False}
+    else:
+        try:
+            with file_path.open("rb") as fh:
+                raw8 = fh.read(8)
+                if len(raw8) == 8:
+                    hlen = struct.unpack("<Q", raw8)[0]
+                    if 2 < hlen <= 32_000_000:
+                        hdr = json.loads(fh.read(hlen).decode("utf-8", errors="replace"))
+                        keys = [k for k in hdr.keys() if k != "__metadata__"]
+                        has_lora_key = False
+                        has_weight_scale = False
+                        has_audio_key = False
+                        dims: set[int] = set()
+                        checked_2d = 0
+                        for k in keys:
+                            kl = k.lower()
+                            if not has_lora_key and any(
+                                tok in kl for tok in ("lora_", ".alpha", "curve_", "dora_", "adaln_t_table")
+                            ):
+                                has_lora_key = True
+                            if not has_weight_scale and "weight_scale" in kl:
+                                has_weight_scale = True
+                            if not has_audio_key and any(
+                                tok in kl for tok in ("audio_proj", "audio_out", "audio_attn", "audio_mlp")
+                            ):
+                                has_audio_key = True
+                            if checked_2d < 64 and not kl.endswith(".alpha"):
+                                v = hdr.get(k)
+                                if isinstance(v, dict):
+                                    sh = v.get("shape") or ()
+                                    if len(sh) >= 2:
+                                        checked_2d += 1
+                                        for d in sh:
+                                            if isinstance(d, int) and d >= 256:
+                                                dims.add(d)
+                        if keys:
+                            if not has_lora_key and has_weight_scale:
+                                res = {"arch": "dwd_adapter", "arch_label": "pi-H3 DWD", "has_audio_layers": has_audio_key}
+                            elif (dims & _H3_LORA_SIG_DIMS) or has_audio_key:
+                                res = {"arch": "h3", "arch_label": "MiniMax-H3", "has_audio_layers": has_audio_key}
+                            else:
+                                k_join = " ".join(keys[:40]).lower()
+                                if "double_blocks" in k_join or "single_blocks" in k_join or (3072 in dims and 12288 in dims):
+                                    res = {"arch": "other_arch", "arch_label": "Flux", "has_audio_layers": False}
+                                elif (5120 in dims and 13824 in dims) or (1536 in dims and 8960 in dims):
+                                    res = {"arch": "other_arch", "arch_label": "Wan", "has_audio_layers": False}
+                                elif "lora_te1_" in k_join or "lora_te2_" in k_join:
+                                    res = {"arch": "other_arch", "arch_label": "SDXL", "has_audio_layers": False}
+                                elif "lora_te_" in k_join or (768 in dims and 320 in dims):
+                                    res = {"arch": "other_arch", "arch_label": "SD1.5", "has_audio_layers": False}
+                                elif dims:
+                                    res = {"arch": "other_arch", "arch_label": "Non-H3", "has_audio_layers": False}
+        except Exception:
+            pass
+
+    _LORA_HEADER_CACHE[cache_key] = (st.st_mtime_ns, st.st_size, res)
+    return res
+
+
 def discover_all() -> dict:
     checkpoints = []
     upscalers = []
@@ -2552,6 +2632,7 @@ def discover_all() -> dict:
             found_in_dir += 1
             rel = f.relative_to(root).as_posix()
             sz_mb = round(f.stat().st_size / (1024**2), 1)
+            arch_meta = inspect_lora_safetensors_arch(f)
             entry = {
                 "label": rel,
                 "name": f.name,
@@ -2559,6 +2640,9 @@ def discover_all() -> dict:
                 "folder": str(root),
                 "source": source_lbl,
                 "size_mb": sz_mb,
+                "arch": arch_meta["arch"],
+                "arch_label": arch_meta["arch_label"],
+                "has_audio_layers": arch_meta["has_audio_layers"],
             }
             loras.append(entry)
             if "dwd_adapter" in f.name.lower() or "dwd-adapter" in f.name.lower():
@@ -3471,29 +3555,68 @@ class RenderManager:
                 quant_preset = "auto"
                 extra_notes.append(f"ℹ โมเดล '{checkpoint}' เป็นไฟล์ 4-Bit ({ckpt_fmt}) อยู่แล้ว — ปรับความแม่นยำจาก '{payload.get('quant_preset')}' เป็น 'auto' ให้อัตโนมัติ")
 
-            quant_list: list[str] = []
-            if quant_preset == "nvfp4":
-                quant_list = ["dit=nvfp4"]
-            elif quant_preset == "nvfp4a8":
-                quant_list = ["dit=nvfp4a8"]
-            elif quant_preset == "nvfp4_fp4attn":
-                quant_list = ["dit=nvfp4", "attn=fp4"]
-            elif quant_preset == "nvfp4a8_fp4attn":
-                quant_list = ["dit=nvfp4a8", "attn=fp4"]
-            elif quant_preset == "w4a8":
-                quant_list = ["dit=w4a8"]
-            elif quant_preset == "int8":
-                quant_list = ["dit=int8"]
-            elif quant_preset == "bf16":
-                quant_list = ["dit=bf16"]
-
             text_quant = (payload.get("text_quant") or "auto").strip().lower()
-            if text_quant in {"int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"}:
-                quant_list.append(f"text={text_quant}")
-
             vae_video_dec = (payload.get("vae_video_dec") or "auto").strip().lower()
-            if not is_ideogram_ckpt and tab != "image" and vae_video_dec in {"fp16", "int4", "int8", "int8:bf16"}:
-                quant_list.append(f"vae-video-dec={vae_video_dec}")
+
+            quant_list: list[str] = []
+            if is_ideogram_ckpt:
+                # Ideogram 4.6 supports dit=int8|bf16 and defaults text=bf16 in tela v0.5.26 unless text=int8 is passed
+                ideo_roots = [TELA_MODELS]
+                if COMFY_MODELS and COMFY_MODELS.is_dir() and COMFY_MODELS != TELA_MODELS:
+                    ideo_roots.append(COMFY_MODELS)
+                q8_candidates: list[Path] = []
+                flux2_found = False
+                for mr in ideo_roots:
+                    te_dir = mr / "text_encoders"
+                    if te_dir.is_dir():
+                        for fp in sorted(te_dir.glob("*qwen*8b*.safetensors")):
+                            if fp.is_file() and fp.stat().st_size > 1024 * 1024:
+                                q8_candidates.append(fp)
+                    for vd_sub in ("vae", "vae_approx"):
+                        vp = mr / vd_sub / "flux2-vae.safetensors"
+                        if vp.is_file() and vp.stat().st_size > 1024 * 1024:
+                            flux2_found = True
+                if not q8_candidates or not flux2_found:
+                    missing_parts = []
+                    if not q8_candidates:
+                        missing_parts.append("qwen3vl_8b_int8_convrot.safetensors (Text Encoder)")
+                    if not flux2_found:
+                        missing_parts.append("flux2-vae.safetensors (VAE)")
+                    return {
+                        "ok": False,
+                        "error": f"โมเดล Ideogram 4.6 ยังขาดไฟล์ประกอบ: {', '.join(missing_parts)} — สามารถกดดาวน์โหลดให้ครบชุด 3 ไฟล์ได้ที่เมนู ⚙ ตั้งค่าระบบ/โมเดล ครับ",
+                    }
+                ideo_dit_q = "bf16" if ("bf16" in checkpoint.lower() and quant_preset == "bf16") else "int8"
+                has_q8_int8 = any("int8" in p.name.lower() or "fp8" in p.name.lower() for p in q8_candidates)
+                has_q8_bf16 = any("bf16" in p.name.lower() for p in q8_candidates)
+                if text_quant == "bf16" and has_q8_bf16:
+                    ideo_txt_q = "bf16"
+                elif has_q8_int8:
+                    ideo_txt_q = "int8"
+                else:
+                    ideo_txt_q = "bf16"
+                quant_list = [f"dit={ideo_dit_q}", f"text={ideo_txt_q}"]
+            else:
+                if quant_preset == "nvfp4":
+                    quant_list = ["dit=nvfp4"]
+                elif quant_preset == "nvfp4a8":
+                    quant_list = ["dit=nvfp4a8"]
+                elif quant_preset == "nvfp4_fp4attn":
+                    quant_list = ["dit=nvfp4", "attn=fp4"]
+                elif quant_preset == "nvfp4a8_fp4attn":
+                    quant_list = ["dit=nvfp4a8", "attn=fp4"]
+                elif quant_preset == "w4a8":
+                    quant_list = ["dit=w4a8"]
+                elif quant_preset == "int8":
+                    quant_list = ["dit=int8"]
+                elif quant_preset == "bf16":
+                    quant_list = ["dit=bf16"]
+
+                if text_quant in {"int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"}:
+                    quant_list.append(f"text={text_quant}")
+
+                if tab != "image" and vae_video_dec in {"fp16", "int4", "int8", "int8:bf16"}:
+                    quant_list.append(f"vae-video-dec={vae_video_dec}")
 
             for q in quant_list:
                 cmd += ["--quant", q]
@@ -3537,7 +3660,32 @@ class RenderManager:
 
             # LoRAs — always prepend --lora none so Tela v0.5.26+ presets/default.txt never injects an unrequested default LoRA
             loras = payload.get("loras") or []
-            valid_loras = [] if dwd_resolved else [l for l in loras if (l.get("file") or "").strip()]
+            if is_ideogram_ckpt:
+                valid_loras = []
+                if any((l.get("file") or "").strip() for l in loras):
+                    extra_notes.append("ℹ โมเดล Ideogram 4.6 ไม่ใช้ไฟล์ LoRA ของ H3 — ระบบข้ามรายการ LoRA ให้อัตโนมัติเพื่อป้องกันข้อผิดพลาด")
+            else:
+                valid_loras = [] if dwd_resolved else [l for l in loras if (l.get("file") or "").strip()]
+                for l in valid_loras:
+                    resolved_lp = Path(resolve_lora_path(l["file"].strip()))
+                    if resolved_lp.is_file():
+                        l_arch = inspect_lora_safetensors_arch(resolved_lp)
+                        if l_arch["arch"] == "dwd_adapter":
+                            return {
+                                "ok": False,
+                                "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเร่งพรีวิว pi-H3 DWD Adapter (ไม่ใช่ไฟล์ LoRA ปกติ) — กรุณาลบออกจากรายการ LoRA แล้วเลือกจากช่อง 'พรีวิวด่วน pi-H3 DWD' ด้านบนแทนครับ",
+                            }
+                        if l_arch["arch"] == "upscaler_adapter":
+                            return {
+                                "ok": False,
+                                "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเสริมของระบบอัพสเกล TaoMate-RefVSR 2K — กรุณาลบออกจากรายการ LoRA (ระบบจะเรียกใช้อัตโนมัติเมื่อเลือกอัพสเกล TaoMate 2K ครับ)",
+                            }
+                        if l_arch["arch"] == "other_arch":
+                            fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
+                            return {
+                                "ok": False,
+                                "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นโมเดลตระกูล {fam_lbl} (ไม่ใช่ LoRA ของ MiniMax-H3) ไม่สามารถใช้เรนเดอร์ร่วมกับโมเดลนี้ได้ครับ กรุณาลบออกจากรายการ LoRA ก่อนเรนเดอร์",
+                            }
             cmd += ["--lora", "none"]
             serve_options.append("lora=none")
             for l in valid_loras:
@@ -4916,10 +5064,25 @@ class RenderManager:
                         ]
                         chosen_err = fatal_lines[-1] if fatal_lines else (tela_lines[-1] if tela_lines else "")
                         low_err = chosen_err.lower()
-                        if chosen_err and any(
-                            k in low_err for k in ("text encoder", "text_encoder", "qwen", "video vae", "audio vae", "missing vae")
+                        is_missing_err = any(
+                            m in low_err
+                            for m in (
+                                "not found",
+                                "no such file",
+                                "cannot open",
+                                "can't open",
+                                "failed to open",
+                                "could not find",
+                                "unable to find",
+                                "does not exist",
+                                "missing",
+                            )
+                        )
+                        if chosen_err and is_missing_err and any(
+                            k in low_err
+                            for k in ("text encoder", "text_encoder", "qwen", "video vae", "audio vae", "flux2-vae", "vae")
                         ):
-                            self.phase_text = "ไม่พบไฟล์ Text Encoder / VAE — ดาวน์โหลดได้ที่เมนู ⚙ → ⬇ ดาวน์โหลดโมเดล"
+                            self.phase_text = "ไม่พบไฟล์ Text Encoder / VAE — ดาวน์โหลดได้ที่เมนู ⚙ → ตั้งค่าระบบ/โมเดล"
                         elif chosen_err:
                             self.phase_text = f"เกิดข้อผิดพลาด: {chosen_err[:92]}"
                         else:

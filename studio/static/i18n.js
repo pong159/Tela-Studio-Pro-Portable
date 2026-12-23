@@ -307,6 +307,8 @@
     "⚡ อัพสเกล ×2": "⚡ Upscale ×2",
     "แสดงไฟล์นี้ใน Windows Explorer": "Reveal this file in Windows Explorer",
     "เปิดเต็มเฟรม": "Fill Frame",
+    "เต็มเฟรม 50%": "Fill 50%",
+    "เต็มเฟรม 100%": "Fill 100%",
     "เปิดเต็มสกรีน": "Fullscreen Stage",
     "✕ ออกเต็มสกรีน (Esc)": "✕ Exit Fullscreen (Esc)",
     "ออกจากโหมดเต็มสกรีน (Esc)": "Exit fullscreen stage (Esc)",

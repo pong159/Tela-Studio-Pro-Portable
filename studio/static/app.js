@@ -1008,15 +1008,130 @@
     }
   }
 
+  function hideCheckpointSyncBanner() {
+    const el = $("#ckpt-sync-banner");
+    if (el) {
+      el.hidden = true;
+      el.innerHTML = "";
+    }
+  }
+
+  function showCheckpointSyncBanner(tone, messageText, undoFn = null) {
+    const el = $("#ckpt-sync-banner");
+    if (!el || !messageText) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    el.innerHTML = "";
+    el.className = `lora-smart-banner ckpt-sync-banner ${tone || "is-info"}`;
+    const msgSpan = document.createElement("span");
+    msgSpan.className = "lora-smart-msg";
+    msgSpan.textContent = messageText;
+    el.appendChild(msgSpan);
+
+    const actWrap = document.createElement("div");
+    actWrap.className = "lora-smart-actions";
+    if (typeof undoFn === "function") {
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "lora-smart-chip";
+      undoBtn.textContent = isEn ? "↩ Undo LoRA" : "↩ คืนค่า LoRA เดิม";
+      undoBtn.addEventListener("click", () => {
+        undoFn();
+        hideCheckpointSyncBanner();
+      });
+      actWrap.appendChild(undoBtn);
+    }
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "ckpt-sync-close";
+    closeBtn.setAttribute("aria-label", isEn ? "Dismiss notice" : "ปิดข้อความแจ้งเตือน");
+    closeBtn.textContent = "✕";
+    closeBtn.addEventListener("click", hideCheckpointSyncBanner);
+    actWrap.appendChild(closeBtn);
+    el.appendChild(actWrap);
+    el.hidden = false;
+  }
+
   $("#checkpoint-select").addEventListener("change", () => {
     updateCheckpointBadges();
+    const isEn = window.TelaI18n?.getLang() === "en";
     const ckptName = $("#checkpoint-select").value || "";
     const obj = state.checkpoints.find((c) => c.name === ckptName);
+    const ckptProf = analyzeCheckpointProfile(ckptName);
+
+    const prevLoras = state.loraRows.map((r) => ({ ...r }));
+    const prevSteps = $("#steps-input")?.value || "6";
+    const prevSampler = $("#sampler-select")?.value || "euler";
+    const prevShift = $("#shift-input")?.value || "12/3";
+    const prevCfg = $("#cfg-input")?.value || "1.0";
+    const hadPresetKnots = Boolean(state.activeKnots);
+    const syncNotes = [];
+
+    // 1. Always clear hidden preset-specific sigma knots so they don't clash with the new checkpoint
+    state.activeKnots = "";
+
     const qSel = $("#quant-select");
     if (qSel) {
       qSel.value = "auto";
     }
-    if (state.tab === "image" && obj) {
+
+    // 2. Clear incompatible pi-H3 DWD preview adapter if user switched away from FL2VA/Hybrid video
+    const dwdSel = $("#dwd-adapter-select");
+    if (dwdSel && (dwdSel.value || "").trim()) {
+      const dwdCompatible =
+        ckptProf.modality === "fl2va" || ckptProf.modality === "hybrid";
+      if (!dwdCompatible) {
+        dwdSel.value = "";
+        syncNotes.push(isEn ? "turned off incompatible DWD preview" : "ปิดโหมดพรีวิวด่วน DWD ที่ไม่ตรงรุ่น");
+      }
+    }
+
+    // 3. Auto-sync Remake toggle & active Tab when user manually picks a cross-mode checkpoint
+    const remakeChk = $("#chk-remake-mode");
+    if (remakeChk) {
+      if (ckptProf.modality === "viggle" && !remakeChk.checked) {
+        if (state.tab !== "ref2va") {
+          setTab("ref2va", false);
+          populateResolutionSelect(false);
+        }
+      } else if (ckptProf.modality !== "viggle" && remakeChk.checked) {
+        remakeChk.checked = false;
+        remakeChk.dispatchEvent(new Event("change"));
+      }
+    }
+
+    if (ckptProf.modality === "ideogram" || ckptProf.modality === "image") {
+      const targetEng = ckptProf.modality === "ideogram" ? "ideogram" : "h3";
+      const tabChanged = state.tab !== "image";
+      const engChanged = state.imageEngine !== targetEng;
+      state.imageEngine = targetEng;
+      if (tabChanged) {
+        setTab("image", false);
+        syncNotes.push(
+          isEn
+            ? `switched to Image tab (${targetEng === "ideogram" ? "Ideogram 4.6" : "H3-Image"})`
+            : `สลับไปแท็บ Image (${targetEng === "ideogram" ? "Ideogram 4.6" : "H3-Image"})`
+        );
+      }
+      if (tabChanged || engChanged) {
+        syncImageEngineBoxes();
+        populateResolutionSelect(false);
+      }
+    } else if (state.tab === "image") {
+      const targetVidTab = ckptProf.modality === "fl2va" ? "t2v" : "ref2va";
+      setTab(targetVidTab, false);
+      populateResolutionSelect(false);
+      syncNotes.push(
+        isEn
+          ? `switched to ${targetVidTab === "t2v" ? "FL2VA,T2V" : "Ref2VA"} video tab`
+          : `สลับไปแท็บวิดีโอ ${targetVidTab === "t2v" ? "FL2VA,T2V" : "Ref2VA"}`
+      );
+    } else if (ckptProf.modality === "fl2va" && state.tab === "ref2va") {
+      setTab("t2v", false);
+      syncNotes.push(isEn ? "switched to FL2VA,T2V tab" : "สลับไปแท็บ FL2VA,T2V ให้ตรงกับโมเดล");
+    } else if (ckptProf.modality === "ref2va" && state.tab === "t2v") {
+      setTab("ref2va", false);
+      syncNotes.push(isEn ? "switched to Ref2VA tab" : "สลับไปแท็บ Ref2VA ให้ตรงกับโมเดล");
+    } else if (state.tab === "image" && obj) {
       const nextEng = isIdeogramCheckpointObj(obj) ? "ideogram" : "h3";
       if (state.imageEngine !== nextEng) {
         state.imageEngine = nextEng;
@@ -1024,7 +1139,63 @@
         populateResolutionSelect(false);
       }
     }
+
+    // 4. Auto-pair / clean LoRAs for the newly selected checkpoint
     applySmartLoraPairingForCheckpoint({ silent: false });
+
+    // 5. Build clear inline feedback right beneath Checkpoint selector (Layer 1)
+    const afterLoras = state.loraRows.filter((r) => r && (r.file || "").trim());
+    const prevFilesSig = prevLoras.filter((r) => r && (r.file || "").trim()).map((r) => r.file).join("|");
+    const afterFilesSig = afterLoras.map((r) => r.file).join("|");
+    const lorasChanged = prevFilesSig !== afterFilesSig;
+
+    if (lorasChanged || syncNotes.length > 0 || hadPresetKnots) {
+      const activeSpeed = afterLoras.map((r) => analyzeLoraProfile(r.file)).find((lp) => lp.role === "speed");
+      let summary = "";
+      if (ckptProf.kind === "no_lora_supported") {
+        summary = isEn
+          ? `🔄 Switched to Ideogram 4.6 (12 Steps · H3 LoRAs cleared automatically)`
+          : `🔄 ซิงก์โมเดล Ideogram 4.6 แล้ว (ตั้งค่า 12 Steps · ถอด LoRA ของ H3 ออกให้อัตโนมัติ)`;
+      } else if (ckptProf.kind === "baked_distilled") {
+        summary = isEn
+          ? `🔄 Built-in speed model (${ckptProf.recSteps} Steps · ${ckptProf.recSampler}${lorasChanged ? " · redundant LoRA removed" : ""})`
+          : `🔄 ซิงก์โมเดลสปีดในตัวแล้ว (${ckptProf.recSteps} Steps · ${ckptProf.recSampler}${lorasChanged ? " · ถอด LoRA ที่ไม่เข้ากันออกให้อัตโนมัติ" : ""})`;
+      } else if (activeSpeed) {
+        summary = isEn
+          ? `🔄 Auto-paired LoRA: ${activeSpeed.shortTitle} (${activeSpeed.steps} Steps · ${activeSpeed.sampler})`
+          : `🔄 จับคู่ LoRA ให้ตรงกับโมเดลใหม่แล้ว: ${activeSpeed.shortTitle} (${activeSpeed.steps} Steps · ${activeSpeed.sampler})`;
+      } else {
+        summary = isEn
+          ? `🔄 Synced settings for "${ckptProf.name}"`
+          : `🔄 ปรับการตั้งค่าให้เข้ากับโมเดลใหม่เรียบร้อยแล้ว`;
+      }
+      if (syncNotes.length > 0) {
+        summary += ` · ${syncNotes.join(" · ")}`;
+      }
+      const hasHardIncompatibleInPrev = prevLoras.some((r) => {
+        const role = analyzeLoraProfile(r.file).role;
+        return ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(role);
+      });
+      const canOfferUndo = lorasChanged && prevLoras.length > 0 && ckptProf.kind !== "no_lora_supported" && !hasHardIncompatibleInPrev;
+      showCheckpointSyncBanner(
+        "is-ok",
+        summary,
+        canOfferUndo
+          ? () => {
+              state.loraRows = prevLoras.map((r) => ({ ...r }));
+              if ($("#steps-input")) $("#steps-input").value = prevSteps;
+              if ($("#sampler-select")) $("#sampler-select").value = prevSampler;
+              if ($("#shift-input")) $("#shift-input").value = prevShift;
+              if ($("#cfg-input")) $("#cfg-input").value = prevCfg;
+              renderLoraRows();
+              scheduleSaveWorkspacePreferences();
+            }
+          : null
+      );
+    } else {
+      hideCheckpointSyncBanner();
+    }
+    scheduleSaveWorkspacePreferences();
   });
 
   // -------------------------------------------------------------------------
@@ -1130,16 +1301,36 @@
     const low = baseName.toLowerCase();
 
     if (!baseName) {
-      return { value: rawVal, name: "", role: "unknown", modality: "universal_video" };
+      return { value: rawVal, name: "", role: "unknown", modality: "universal_video", archLabel: "" };
     }
-    if (/dwd[_-]?adapter/.test(low)) {
-      return { value: item?.value || rawVal, name: baseName, role: "dwd_adapter", modality: "adapter" };
+    const headerArch = String(item?.arch || "").toLowerCase();
+    const headerArchLabel = String(item?.arch_label || "").trim();
+    if (headerArch === "dwd_adapter" || /dwd[_-]?adapter/.test(low)) {
+      return {
+        value: item?.value || rawVal,
+        name: baseName,
+        role: "dwd_adapter",
+        modality: "adapter",
+        archLabel: headerArchLabel || "pi-H3 DWD",
+      };
     }
-    if (/taomate_refvsr_adapter|refvsr_adapter/.test(low)) {
-      return { value: item?.value || rawVal, name: baseName, role: "upscaler_adapter", modality: "adapter" };
+    if (headerArch === "upscaler_adapter" || /taomate_refvsr_adapter|refvsr_adapter/.test(low)) {
+      return {
+        value: item?.value || rawVal,
+        name: baseName,
+        role: "upscaler_adapter",
+        modality: "adapter",
+        archLabel: headerArchLabel || "TaoMate 2K",
+      };
     }
-    if (/krea2|sdxl|flux|wan2/.test(low) && !/h3|minimax/.test(low)) {
-      return { value: item?.value || rawVal, name: baseName, role: "other_arch", modality: "other" };
+    if (headerArch === "other_arch" || (/krea2|sdxl|flux|wan2|hunyuan|ltxv|sd15/.test(low) && !/h3|minimax/.test(low))) {
+      return {
+        value: item?.value || rawVal,
+        name: baseName,
+        role: "other_arch",
+        modality: "other",
+        archLabel: headerArchLabel || "Non-H3",
+      };
     }
 
     let modality = "universal_video";
@@ -1236,24 +1427,41 @@
       return {
         tier: 4,
         profile: lp,
-        badgeClass: "is-mismatch",
-        badgeText: isEn ? "⚠️ Use in DWD menu" : "⚠️ ใช้ในช่อง DWD",
+        badgeClass: "is-incompatible",
+        badgeText: isEn ? "⛔ Use in DWD menu" : "⛔ ใช้ในช่อง DWD",
       };
     }
-    if (lp.role === "upscaler_adapter" || lp.role === "other_arch") {
+    if (lp.role === "upscaler_adapter") {
       return {
         tier: 4,
         profile: lp,
-        badgeClass: "is-mismatch",
-        badgeText: isEn ? "⚠️ Not for H3 LoRA" : "⚠️ คนละระบบ",
+        badgeClass: "is-incompatible",
+        badgeText: isEn ? "⛔ TaoMate 2K Adapter" : "⛔ ตัวเสริมอัพสเกล 2K",
+      };
+    }
+    if (lp.role === "other_arch") {
+      const fam = lp.archLabel && lp.archLabel !== "Non-H3" ? ` (${lp.archLabel})` : "";
+      return {
+        tier: 4,
+        profile: lp,
+        badgeClass: "is-incompatible",
+        badgeText: isEn ? `⛔ Incompatible${fam}` : `⛔ คนละค่าย${fam}`,
       };
     }
     if (ckptProf.kind === "no_lora_supported") {
       return {
+        tier: 4,
+        profile: lp,
+        badgeClass: "is-incompatible",
+        badgeText: isEn ? "⛔ Ideogram uses no LoRA" : "⛔ Ideogram ไม่ใช้ LoRA",
+      };
+    }
+    if (ckptProf.modality === "viggle") {
+      return {
         tier: 3,
         profile: lp,
         badgeClass: "is-mismatch",
-        badgeText: isEn ? "⚠️ Ideogram needs no LoRA" : "⚠️ Ideogram ไม่ใช้ LoRA",
+        badgeText: isEn ? "⚠️ Viggle uses no LoRA" : "⚠️ Viggle ไม่ต้องใส่ LoRA",
       };
     }
     if (ckptProf.kind === "baked_distilled") {
@@ -1435,8 +1643,8 @@
       applySpeedLoraParams(best.profile, { logChange: !silent });
       renderLoraRows();
     } else {
-      // No compatible Speed LoRA installed on disk -> remove wrong-modality LoRAs and warn clearly in banner
-      if (speedRows.length > 0) {
+      // No compatible Speed LoRA installed on disk -> remove wrong-modality / foreign-arch LoRAs and warn clearly in banner
+      if (activeRows.length !== styleRows.length) {
         state.loraRows = styleRows;
       }
       renderLoraRows();
@@ -1489,21 +1697,91 @@
       return;
     }
 
+    const activeRows = state.loraRows.filter((r) => r && (r.file || "").trim());
+    const hardBadRows = activeRows.filter((r) =>
+      ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(analyzeLoraProfile(r.file).role)
+    );
+
     if (ckptProf.kind === "no_lora_supported") {
-      addMsgAndActions(
-        "is-info",
-        isEn
-          ? "ℹ️ Ideogram 4.6 works standalone at 12 Steps (does not use H3 LoRAs)."
-          : "ℹ️ โมเดล Ideogram 4.6 ทำงานสมบูรณ์ในตัว (12 Steps · ไม่ต้องใส่ไฟล์ LoRA)"
-      );
+      if (activeRows.length > 0) {
+        addMsgAndActions(
+          "is-warn",
+          isEn
+            ? "⛔ Ideogram 4.6 does not use H3 LoRAs — remove attached LoRAs before rendering."
+            : "⛔ โมเดล Ideogram 4.6 ไม่ใช้ไฟล์ LoRA ของ H3 — กดถอดออกเพื่อป้องกันข้อผิดพลาด",
+          [
+            {
+              label: isEn ? "🧹 Clear LoRAs" : "🧹 ถอด LoRA ออกอัตโนมัติ",
+              isFix: true,
+              onClick: () => {
+                state.loraRows = [];
+                renderLoraRows();
+                scheduleSaveWorkspacePreferences();
+              },
+            },
+          ]
+        );
+      } else {
+        addMsgAndActions(
+          "is-info",
+          isEn
+            ? "ℹ️ Ideogram 4.6 works standalone at 12 Steps (does not use H3 LoRAs)."
+            : "ℹ️ โมเดล Ideogram 4.6 ทำงานสมบูรณ์ในตัว (12 Steps · ไม่ต้องใส่ไฟล์ LoRA)"
+        );
+      }
       return;
     }
 
-    const activeRows = state.loraRows.filter((r) => r && (r.file || "").trim());
+    if (hardBadRows.length > 0) {
+      const badLp = analyzeLoraProfile(hardBadRows[0].file);
+      const reasonTh =
+        badLp.role === "dwd_adapter"
+          ? `ไฟล์ "${badLp.name}" เป็นตัวเร่งพรีวิว DWD (ต้องเลือกในช่อง pi-H3 DWD ด้านบน ไม่ใช่ช่อง LoRA)`
+          : badLp.role === "upscaler_adapter"
+            ? `ไฟล์ "${badLp.name}" เป็นตัวเสริมอัพสเกล TaoMate 2K (ไม่สามารถใส่ในช่อง LoRA ปกติได้)`
+            : `ไฟล์ "${badLp.name}" เป็น LoRA คนละสถาปัตยกรรม (${badLp.archLabel || "ไม่ใช่ MiniMax-H3"}) ใช้เรนเดอร์ร่วมกันไม่ได้`;
+      const reasonEn =
+        badLp.role === "dwd_adapter"
+          ? `"${badLp.name}" is a pi-H3 DWD Adapter (select it in the DWD field above, not in LoRA stack).`
+          : badLp.role === "upscaler_adapter"
+            ? `"${badLp.name}" is a TaoMate 2K upscaler adapter (not a regular LoRA).`
+            : `"${badLp.name}" is a non-H3 LoRA (${badLp.archLabel || "incompatible architecture"}) and will fail if rendered.`;
+      addMsgAndActions("is-warn", `⛔ ${isEn ? reasonEn : reasonTh}`, [
+        {
+          label: isEn ? "🧹 Remove Incompatible LoRA" : "🧹 ถอดไฟล์ที่ไม่เข้ากันออก",
+          isFix: true,
+          onClick: () => {
+            applySmartLoraPairingForCheckpoint({ silent: false });
+            scheduleSaveWorkspacePreferences();
+          },
+        },
+      ]);
+      return;
+    }
+
     const speedRows = activeRows.filter((r) => analyzeLoraProfile(r.file).role === "speed");
     const badModRows = activeRows.filter((r) => !isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
 
     if (ckptProf.kind === "baked_distilled") {
+      if (badModRows.length > 0 && speedRows.length === 0) {
+        addMsgAndActions(
+          "is-warn",
+          isEn
+            ? "⚠️ Attached LoRA is incompatible with this checkpoint mode (e.g. Video LoRA on Still Image / Viggle model)."
+            : "⚠️ มีไฟล์ LoRA คนละโหมดกับโมเดลที่เลือกอยู่ (เช่น เอา LoRA วิดีโอมาใส่โมเดลภาพนิ่ง/Viggle)",
+          [
+            {
+              label: isEn ? "🧹 Remove Mismatched LoRA" : "🧹 ถอด LoRA ที่ไม่เข้ากันออก",
+              isFix: true,
+              onClick: () => {
+                applySmartLoraPairingForCheckpoint({ silent: false });
+                scheduleSaveWorkspacePreferences();
+              },
+            },
+          ]
+        );
+        return;
+      }
       if (speedRows.length > 0 || badModRows.length > 0) {
         addMsgAndActions(
           "is-warn",
@@ -1820,12 +2098,28 @@
       highlightedLoraIdx = Math.min(Math.max(0, highlightedLoraIdx), filteredLoraItems.length - 1);
     }
 
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const incompatibleTotal = evaluated.filter((x) => x.compat.tier >= 3).length;
+    let insertedMismatchDivider = false;
+
     evaluated.forEach(({ item, compat }, i) => {
+      if (!insertedMismatchDivider && compat.tier >= 3 && incompatibleTotal < evaluated.length) {
+        insertedMismatchDivider = true;
+        const sep = document.createElement("div");
+        sep.className = "lora-picker-group-sep";
+        sep.setAttribute("role", "presentation");
+        sep.textContent = isEn
+          ? `── Not matched with current checkpoint (${incompatibleTotal}) ──`
+          : `── ไฟล์ที่ไม่เข้ากับโมเดลที่เลือก (${incompatibleTotal} ไฟล์) ──`;
+        loraPickerOptions.appendChild(sep);
+      }
+
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.dataset.optIdx = String(i);
       btn.className =
         "lora-option-btn" +
-        (compat.tier >= 3 ? " is-mismatch-opt" : "") +
+        (compat.tier >= 4 ? " is-incompatible-opt" : compat.tier >= 3 ? " is-mismatch-opt" : "") +
         (item.value === curVal ? " is-selected" : "") +
         (i === highlightedLoraIdx ? " is-highlighted" : "");
       btn.title = item.value;
@@ -1851,17 +2145,19 @@
       loraPickerOptions.appendChild(btn);
     });
 
-    const activeEl = loraPickerOptions.children[highlightedLoraIdx];
+    const activeEl = loraPickerOptions.querySelector(`.lora-option-btn[data-opt-idx="${highlightedLoraIdx}"]`);
     activeEl?.scrollIntoView({ block: "nearest" });
   }
 
   function updateHighlightOnly(nextIdx) {
     if (!filteredLoraItems.length || !loraPickerOptions) return;
     highlightedLoraIdx = (nextIdx + filteredLoraItems.length) % filteredLoraItems.length;
-    Array.from(loraPickerOptions.children).forEach((el, i) => {
-      el.classList.toggle("is-highlighted", i === highlightedLoraIdx);
+    loraPickerOptions.querySelectorAll(".lora-option-btn").forEach((el) => {
+      el.classList.toggle("is-highlighted", Number(el.dataset.optIdx) === highlightedLoraIdx);
     });
-    loraPickerOptions.children[highlightedLoraIdx]?.scrollIntoView({ block: "nearest" });
+    loraPickerOptions
+      .querySelector(`.lora-option-btn[data-opt-idx="${highlightedLoraIdx}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   }
 
   function positionPickerFallback(triggerBtn) {
@@ -2188,10 +2484,13 @@
       }
 
       // Trigger button that opens the keyword-searchable LoRA popover
+      const rowCompat = evaluateLoraCompatibility(row.file);
       const triggerBtn = document.createElement("button");
       triggerBtn.type = "button";
       triggerBtn.id = `lora-trigger-${idx}`;
-      triggerBtn.className = "lora-picker-trigger";
+      triggerBtn.className =
+        "lora-picker-trigger" +
+        (rowCompat.tier >= 4 ? " is-row-incompatible" : rowCompat.tier >= 3 ? " is-row-mismatch" : "");
       triggerBtn.setAttribute("aria-label", `เลือกและค้นหาไฟล์ LoRA แถวที่ ${idx + 1}`);
       triggerBtn.setAttribute("aria-expanded", "false");
       triggerBtn.setAttribute("aria-controls", "lora-picker-popover");
@@ -2199,7 +2498,13 @@
 
       const txtSpan = document.createElement("span");
       txtSpan.className = "lora-trigger-text";
-      txtSpan.textContent = displayLabelForLoraValue(row.file);
+      if (rowCompat.tier >= 3 && rowCompat.badgeText) {
+        const rowBadge = document.createElement("span");
+        rowBadge.className = `lora-compat-badge lora-row-inline-badge ${rowCompat.badgeClass}`;
+        rowBadge.textContent = rowCompat.badgeText;
+        txtSpan.appendChild(rowBadge);
+      }
+      txtSpan.appendChild(document.createTextNode(displayLabelForLoraValue(row.file)));
 
       const caretSpan = document.createElement("span");
       caretSpan.className = "lora-trigger-caret";
@@ -5247,6 +5552,7 @@
   function applyPreset(name) {
     const p = state.presets[name];
     if (!p) return;
+    hideCheckpointSyncBanner();
     state.activeKnots = typeof p.knots === "string" ? p.knots : "";
     if (p.image_engine) {
       state.imageEngine = p.image_engine === "ideogram" ? "ideogram" : "h3";
@@ -6051,6 +6357,7 @@
     if (sizeLabel) $("#stage-res-badge").textContent = sizeLabel;
     const upStageBtn = $("#btn-upscale-stage");
     if (upStageBtn) upStageBtn.hidden = !pathStr;
+    requestAnimationFrame(() => applyStageFrameZoom());
   }
 
   $("#btn-upscale-stage")?.addEventListener("click", async () => {
@@ -6113,30 +6420,139 @@
   const stageViewportEl = $("#stage-viewport");
   const exitStageFsBtn = $("#btn-exit-stage-fullscreen");
   const stageFullFrameBtn = $("#btn-stage-fullframe");
+  const stageFullFrameLbl = $("#stage-fullframe-label");
 
-  function setStageFullFrame(on, saveLocal = true) {
-    state.stageFullFrame = Boolean(on);
+  let stageNaturalVpHeight = 0;
+
+  function normalizeStageFrameMode(val) {
+    if (val === 50 || val === "50") return 50;
+    if (val === 100 || val === "100" || val === true || val === "1") return 100;
+    return 0;
+  }
+
+  function clearMediaInlineZoom(el) {
+    if (!el) return;
+    el.style.width = "";
+    el.style.height = "";
+    el.style.objectFit = "";
+  }
+
+  function applyStageFrameZoom() {
+    if (!stageViewportEl) return;
+    const mode = state.stageFrameMode || 0;
+    const isFs = document.fullscreenElement === stageViewportEl;
+    const vid = $("#stage-video");
+    const img = $("#stage-image");
+    const livePrev = $("#stage-live-preview");
+
+    [vid, img, livePrev].forEach(clearMediaInlineZoom);
+    if (isFs || mode === 0) {
+      stageNaturalVpHeight = stageViewportEl.clientHeight || stageNaturalVpHeight;
+      return;
+    }
+
+    const activeEl =
+      (livePrev && !livePrev.hidden && livePrev.naturalWidth > 0 ? livePrev : null) ||
+      (vid && !vid.hidden ? vid : null) ||
+      (img && !img.hidden ? img : null);
+    if (!activeEl) return;
+
+    const natW = Number(activeEl.videoWidth || activeEl.naturalWidth || 0);
+    const natH = Number(activeEl.videoHeight || activeEl.naturalHeight || 0);
+    const vpW = stageViewportEl.clientWidth || 0;
+    if (!natW || !natH || !vpW) return;
+
+    const baseMaxH = Math.max(185, window.innerHeight - 485);
+    const baseVpH = Math.max(stageNaturalVpHeight || 0, baseMaxH);
+    const fitScale = Math.min(vpW / natW, baseMaxH / natH);
+    const w0 = natW * fitScale;
+    const h0 = natH * fitScale;
+
+    if (w0 < vpW - 6) {
+      // Portrait or Square media (black bars on Left & Right at mode 0):
+      // 50% expands width halfway to full frame; 100% expands to 100% full width without cropping head/feet.
+      if (mode === 50) {
+        const w50 = Math.round(w0 + 0.5 * (vpW - w0));
+        activeEl.style.width = `${w50}px`;
+        activeEl.style.height = "auto";
+        activeEl.style.objectFit = "contain";
+      } else {
+        activeEl.style.width = "100%";
+        activeEl.style.height = "auto";
+        activeEl.style.objectFit = "contain";
+      }
+    } else {
+      // Landscape / Ultrawide media (touches left/right, black bars on Top & Bottom or compact height):
+      const fullTargetH = Math.max(baseVpH, Math.round(h0 * 1.24));
+      const targetH = mode === 50 ? Math.round(h0 + 0.5 * (fullTargetH - h0)) : fullTargetH;
+      activeEl.style.width = "100%";
+      activeEl.style.height = `${targetH}px`;
+      activeEl.style.objectFit = "cover";
+    }
+  }
+
+  function updateStageFullFrameButtonLabel(mode) {
+    if (!stageFullFrameLbl) return;
+    const isEn = (document.documentElement.lang || "").toLowerCase().startsWith("en");
+    if (mode === 50) {
+      stageFullFrameLbl.textContent = isEn ? "Fill 50%" : "เต็มเฟรม 50%";
+    } else if (mode === 100) {
+      stageFullFrameLbl.textContent = isEn ? "Fill 100%" : "เต็มเฟรม 100%";
+    } else {
+      stageFullFrameLbl.textContent = isEn ? "Fill Frame" : "เปิดเต็มเฟรม";
+    }
+  }
+
+  function setStageFullFrame(modeOrBool, saveLocal = true) {
+    const mode = normalizeStageFrameMode(modeOrBool);
+    state.stageFrameMode = mode;
+    state.stageFullFrame = mode > 0;
     if (stageViewportEl) {
-      stageViewportEl.classList.toggle("is-full-frame", state.stageFullFrame);
+      if (mode === 0) {
+        stageViewportEl.classList.remove("is-half-frame", "is-full-frame");
+      } else if (mode === 50) {
+        stageViewportEl.classList.add("is-half-frame");
+        stageViewportEl.classList.remove("is-full-frame");
+      } else {
+        stageViewportEl.classList.remove("is-half-frame");
+        stageViewportEl.classList.add("is-full-frame");
+      }
     }
     if (stageFullFrameBtn) {
-      stageFullFrameBtn.classList.toggle("is-on", state.stageFullFrame);
-      stageFullFrameBtn.setAttribute("aria-pressed", state.stageFullFrame ? "true" : "false");
+      stageFullFrameBtn.classList.toggle("is-on", mode > 0);
+      stageFullFrameBtn.setAttribute(
+        "aria-pressed",
+        mode === 100 ? "true" : mode === 50 ? "mixed" : "false"
+      );
+      updateStageFullFrameButtonLabel(mode);
     }
+    applyStageFrameZoom();
     if (saveLocal) {
       try {
-        localStorage.setItem("stage-full-frame", state.stageFullFrame ? "1" : "0");
+        localStorage.setItem("stage-frame-mode", String(mode));
+        localStorage.setItem("stage-full-frame", mode > 0 ? "1" : "0");
       } catch {}
     }
   }
 
   try {
-    setStageFullFrame(localStorage.getItem("stage-full-frame") === "1", false);
+    const savedMode = localStorage.getItem("stage-frame-mode");
+    setStageFullFrame(savedMode !== null ? Number(savedMode) : 0, false);
   } catch {}
 
+  // Cycle 3 steps: 0 (Original) -> 50 (Expand 50%) -> 100 (Full Frame 100%) -> 0 (Original)
   stageFullFrameBtn?.addEventListener("click", () => {
-    setStageFullFrame(!state.stageFullFrame, true);
+    const cur = state.stageFrameMode || 0;
+    const next = cur === 0 ? 50 : cur === 50 ? 100 : 0;
+    state.userExplicitStageMode = true;
+    setStageFullFrame(next, true);
   });
+
+  $("#stage-video")?.addEventListener("loadedmetadata", applyStageFrameZoom);
+  $("#stage-image")?.addEventListener("load", applyStageFrameZoom);
+  $("#stage-live-preview")?.addEventListener("load", applyStageFrameZoom);
+  window.addEventListener("resize", () => requestAnimationFrame(applyStageFrameZoom));
+  document.addEventListener("fullscreenchange", () => requestAnimationFrame(applyStageFrameZoom));
 
   async function toggleStageViewportFullscreen() {
     if (!stageViewportEl) return;
@@ -6363,22 +6779,124 @@
   // -------------------------------------------------------------------------
   const loraWarnDialogEl = $("#lora-pairing-warn-dialog");
   attachDialogClosedByFallback(loraWarnDialogEl);
+  if (loraWarnDialogEl) {
+    loraWarnDialogEl.addEventListener("close", () => {
+      loraWarnDialogEl.returnValue = "";
+    });
+  }
   let pendingLoraFixAction = null;
 
   function findLoraPairingRenderIssue() {
-    if (state.tab === "image" || Boolean($("#chk-remake-mode")?.checked)) return null;
-    const dwdVal = ($("#dwd-adapter-select")?.value || "").trim();
-    if (dwdVal) return null;
-    const videoToolMode = $("#video-tool-mode-select")?.value || "off";
+    const videoToolMode = state.tab === "image" ? "off" : ($("#video-tool-mode-select")?.value || "off");
     if (videoToolMode === "dub") return null;
 
     const ckptProf = analyzeCheckpointProfile();
     if (!ckptProf.name) return null;
     const isEn = window.TelaI18n?.getLang() === "en";
     const stepsNow = Number($("#steps-input")?.value) || 6;
+    const dwdVal = state.tab === "image" ? "" : ($("#dwd-adapter-select")?.value || "").trim();
+    const remakeOn = state.tab !== "image" && Boolean($("#chk-remake-mode")?.checked);
     const activeRows = state.loraRows.filter((r) => r && (r.file || "").trim());
+
+    // 1. If DWD fast preview is active, server bypasses LoRAs automatically
+    if (dwdVal) return null;
+
+    // 2. Hard-incompatible files (Flux/Wan/SDXL/Non-H3, DWD adapter in LoRA slot, TaoMate upscaler adapter) on ANY tab!
+    const hardBadRows = activeRows.filter((r) =>
+      ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(analyzeLoraProfile(r.file).role)
+    );
+    if (hardBadRows.length > 0) {
+      const badLp = analyzeLoraProfile(hardBadRows[0].file);
+      const descTh =
+        badLp.role === "dwd_adapter"
+          ? `⛔ ไฟล์ "${badLp.name}" เป็นตัวเร่งพรีวิว pi-H3 DWD (ไม่ใช่ LoRA ปกติ) หากส่งเข้าช่อง LoRA จะเกิดข้อผิดพลาดทันทีครับ`
+          : badLp.role === "upscaler_adapter"
+            ? `⛔ ไฟล์ "${badLp.name}" เป็นตัวเสริมอัพสเกล TaoMate 2K (ระบบจะเรียกใช้อัตโนมัติเมื่อเปิดอัพสเกล 2K ไม่ต้องใส่ในช่อง LoRA ครับ)`
+            : `⛔ ไฟล์ "${badLp.name}" เป็น LoRA คนละสถาปัตยกรรม (${badLp.archLabel || "ไม่ใช่ MiniMax-H3"}) ไม่สามารถใช้ร่วมกับโมเดล "${ckptProf.name}" ได้และจะทำให้เรนเดอร์ล้มเหลวครับ`;
+      const descEn =
+        badLp.role === "dwd_adapter"
+          ? `⛔ "${badLp.name}" is a pi-H3 DWD Adapter (use the DWD selector above, not the LoRA stack).`
+          : badLp.role === "upscaler_adapter"
+            ? `⛔ "${badLp.name}" is a TaoMate 2K upscaler adapter and cannot be loaded as a standard LoRA.`
+            : `⛔ "${badLp.name}" belongs to a different model architecture (${badLp.archLabel || "Non-H3"}) and cannot run with "${ckptProf.name}".`;
+      return {
+        ckpt: ckptProf.name,
+        blockIgnore: true,
+        desc: isEn ? descEn : descTh,
+        fixSummary: isEn
+          ? "Remove incompatible file(s) & auto-pair matching settings"
+          : "ถอดไฟล์ที่ไม่รองรับออก และจัดคู่ LoRA ที่เข้ากับโมเดลให้อัตโนมัติ",
+        btnLabel: isEn ? "✨ Remove & Render Now" : "✨ ถอดไฟล์ที่ไม่เข้ากัน + เรนเดอร์เลย",
+        applyFix: () => {
+          applySmartLoraPairingForCheckpoint({ silent: false });
+          scheduleSaveWorkspacePreferences();
+          return true;
+        },
+      };
+    }
+
+    // 3. Ideogram 4.6 with any H3 LoRA attached
+    if (ckptProf.kind === "no_lora_supported" && activeRows.length > 0) {
+      return {
+        ckpt: ckptProf.name,
+        blockIgnore: true,
+        desc: isEn
+          ? `⛔ Ideogram 4.6 is a standalone image architecture and cannot load MiniMax-H3 LoRAs.`
+          : `⛔ โมเดล "${ckptProf.name}" เป็นสถาปัตยกรรม Ideogram 4.6 ซึ่งทำงานสมบูรณ์ในตัวและไม่สามารถโหลดไฟล์ LoRA ของ MiniMax-H3 ได้ครับ`,
+        fixSummary: isEn ? "Clear H3 LoRAs & render with Ideogram 4.6 (12 Steps)" : "ถอดรายการ LoRA ของ H3 ออก และเรนเดอร์ด้วย Ideogram 4.6 ทันที",
+        btnLabel: isEn ? "✨ Clear LoRA & Render Now" : "✨ ถอด LoRA ออก + เรนเดอร์เลย",
+        applyFix: () => {
+          state.loraRows = [];
+          renderLoraRows();
+          scheduleSaveWorkspacePreferences();
+          return true;
+        },
+      };
+    }
+
+    // 4. Viggle Remake mode with extra LoRAs attached
+    if ((remakeOn || ckptProf.modality === "viggle") && activeRows.length > 0) {
+      return {
+        ckpt: ckptProf.name,
+        desc: isEn
+          ? `⚠️ Viggle Remake already has 6-step character-swap weights built in — attached LoRAs may break character motion or cause errors.`
+          : `⚠️ โมเดลสลับตัวละคร "${ckptProf.name}" ทำงานสมบูรณ์ในตัว 6 สเต็ปอยู่แล้ว การใส่ LoRA ค้างไว้อาจทำให้ท่าทางเพี้ยนหรือเรนเดอร์ผิดพลาดครับ`,
+        fixSummary: isEn ? "Clear attached LoRA & use Viggle 6-Step preset" : "ถอด LoRA ที่ค้างอยู่ออก เพื่อสลับตัวละครได้แม่นยำ 100%",
+        btnLabel: isEn ? "✨ Clear LoRA & Render Now" : "✨ ถอด LoRA + เรนเดอร์เลย",
+        applyFix: () => {
+          state.loraRows = [];
+          renderLoraRows();
+          scheduleSaveWorkspacePreferences();
+          return true;
+        },
+      };
+    }
+
     const speedRows = activeRows.filter((r) => analyzeLoraProfile(r.file).role === "speed");
     const badModRows = activeRows.filter((r) => !isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+
+    // 5. Baked / H3-Image checkpoint with wrong-modality LoRAs (e.g. Video LoRA on H3-Image)
+    if (ckptProf.kind === "baked_distilled" && badModRows.length > 0 && speedRows.length === 0) {
+      return {
+        ckpt: ckptProf.name,
+        desc: isEn
+          ? `⚠️ Attached LoRA does not match "${ckptProf.name}" (e.g. Video LoRA attached to Still Image model).`
+          : `⚠️ มีไฟล์ LoRA คนละโหมดค้างอยู่ ไม่ตรงกับโมเดล "${ckptProf.name}" (เช่น นำ LoRA วิดีโอมาใส่โมเดลภาพนิ่ง) อาจทำให้เกิดข้อผิดพลาดตอนเรนเดอร์ครับ`,
+        fixSummary: isEn
+          ? `Remove mismatched LoRA & keep ${ckptProf.recSteps} Steps · ${ckptProf.recSampler}`
+          : `ถอด LoRA ที่ผิดโหมดออก และใช้ค่ามาตรฐาน ${ckptProf.recSteps} Steps · ${ckptProf.recSampler}`,
+        btnLabel: isEn ? "✨ Clean LoRA & Render Now" : "✨ ถอดตัวที่ไม่ตรงรุ่น + เรนเดอร์เลย",
+        applyFix: () => {
+          applySmartLoraPairingForCheckpoint({ silent: false });
+          scheduleSaveWorkspacePreferences();
+          return true;
+        },
+      };
+    }
+
+    if (state.tab === "image" && speedRows.length === 0 && badModRows.length === 0) {
+      return null;
+    }
 
     if (ckptProf.kind === "needs_speed_lora" && speedRows.length === 0 && stepsNow <= 10) {
       const recs = findRecommendedSpeedLoras(ckptProf);
@@ -6525,10 +7043,12 @@
         const ckptEl = $("#lora-warn-ckpt");
         const fixEl = $("#lora-warn-fix-summary");
         const fixBtn = $("#btn-lora-warn-autofix");
+        const ignoreBtn = $("#btn-lora-warn-ignore");
         if (descEl) descEl.textContent = loraIssue.desc;
         if (ckptEl) ckptEl.textContent = loraIssue.ckpt;
         if (fixEl) fixEl.textContent = loraIssue.fixSummary;
         if (fixBtn) fixBtn.textContent = loraIssue.btnLabel;
+        if (ignoreBtn) ignoreBtn.hidden = Boolean(loraIssue.blockIgnore);
         pendingLoraFixAction = loraIssue.applyFix;
         loraWarnDialogEl.showModal();
         return;
@@ -6692,7 +7212,11 @@
       }
 
       if (!s.running && s.phase === "done" && (state.wasRunning || (!isInitialSync && isNewStageOutput))) {
-        setStageFullFrame(true, true);
+        if (!state.userExplicitStageMode && (state.stageFrameMode || 0) === 0) {
+          setStageFullFrame(100, true);
+        } else {
+          requestAnimationFrame(() => applyStageFrameZoom());
+        }
       }
 
       if (state.wasRunning && !s.running && s.phase === "done") {
@@ -9985,12 +10509,12 @@
       rec_en: `★ Recommended: Click anytime you want to grab your finished .mp4 or .png file.`,
     },
     btn_stage_fullframe: {
-      title_th: `ขยายเต็มเฟรมกรอบสีดำ (Fill Frame)`,
-      desc_th: `ขยายวิดีโอ ภาพนิ่ง และพรีวิวสดให้เต็มขอบกรอบสีดำทั้งบน-ล่าง-ซ้าย-ขวา โดยไม่มีแถบดำเหลือด้านข้าง`,
-      rec_th: `★ แนะนำ: คลิกเปิด (ตัวหนังสือสีส้ม) เพื่อดูภาพเต็มกรอบแบบไร้ขอบดำ และคลิกซ้ำเพื่อย่อกลับขนาดกะทัดรัด`,
-      title_en: `Fill Black Stage Frame`,
-      desc_en: `Expands the video, still image, or Live Preview edge-to-edge across the entire black stage frame without side black bars.`,
-      rec_en: `★ Recommended: Toggle ON (orange text) for full edge-to-edge framing, or click again for compact height.`,
+      title_th: `ขยายเต็มเฟรม 3 ระดับ (50% → 100% → ขนาดเดิม)`,
+      desc_th: `กดครั้งที่ 1 ขยายภาพ 50% · กดครั้งที่ 2 ขยายเต็มเฟรมกรอบสีดำ 100% · กดครั้งที่ 3 ย่อกลับมาขนาดเดิม (ไม่ขยาย)`,
+      rec_th: `★ แนะนำ: เลือกระดับ 50% สำหรับดูคลิปแนวตั้งให้ใหญ่พอดีสายตา หรือ 100% เมื่อต้องการดูเต็มกรอบไร้ขอบดำ`,
+      title_en: `3-Step Frame Zoom (50% → 100% → Original)`,
+      desc_en: `1st click expands 50% · 2nd click fills 100% of the black stage frame · 3rd click restores original unexpanded fit.`,
+      rec_en: `★ Recommended: Use 50% for comfortable portrait viewing, or 100% for edge-to-edge full-frame inspection.`,
     },
     btn_stage_fullscreen: {
       title_th: `ขยายจอดำเต็มสกรีน (Fullscreen Stage)`,

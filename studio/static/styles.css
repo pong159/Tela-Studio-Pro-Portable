@@ -1162,8 +1162,19 @@ body.widescreen-fit .stage-viewport img {
   max-block-size: max(185px, calc(100dvh - 485px));
 }
 
+.stage-viewport.is-half-frame:not(:fullscreen):has(> video:not([hidden]), > img:not([hidden])),
 .stage-viewport.is-full-frame:not(:fullscreen):has(> video:not([hidden]), > img:not([hidden])) {
   min-block-size: 0;
+}
+
+.stage-viewport.is-half-frame:not(:fullscreen) video,
+.stage-viewport.is-half-frame:not(:fullscreen) img,
+body.widescreen-fit .stage-viewport.is-half-frame:not(:fullscreen) video,
+body.widescreen-fit .stage-viewport.is-half-frame:not(:fullscreen) img {
+  max-width: 100%;
+  max-height: none;
+  max-block-size: none;
+  transition: width 0.18s ease, height 0.18s ease;
 }
 
 .stage-viewport.is-full-frame:not(:fullscreen) video,
@@ -1176,6 +1187,7 @@ body.widescreen-fit .stage-viewport.is-full-frame:not(:fullscreen) img {
   max-height: none;
   max-block-size: none;
   object-fit: cover;
+  transition: width 0.18s ease, height 0.18s ease;
 }
 
 .stage-fs-btn {
@@ -5876,7 +5888,8 @@ legend.mini-label.has-info-btn {
 #btn-toggle-live-preview.is-on,
 #btn-toggle-live-preview[aria-pressed="true"],
 #btn-stage-fullframe.is-on,
-#btn-stage-fullframe[aria-pressed="true"] {
+#btn-stage-fullframe[aria-pressed="true"],
+#btn-stage-fullframe[aria-pressed="mixed"] {
   font-weight: 700;
   color: #fb923c;
   color: light-dark(#ea580c, #fb923c);
@@ -5891,7 +5904,8 @@ legend.mini-label.has-info-btn {
   :root:not([data-theme="dark"]) #btn-toggle-live-preview.is-on,
   :root:not([data-theme="dark"]) #btn-toggle-live-preview[aria-pressed="true"],
   :root:not([data-theme="dark"]) #btn-stage-fullframe.is-on,
-  :root:not([data-theme="dark"]) #btn-stage-fullframe[aria-pressed="true"] {
+  :root:not([data-theme="dark"]) #btn-stage-fullframe[aria-pressed="true"],
+  :root:not([data-theme="dark"]) #btn-stage-fullframe[aria-pressed="mixed"] {
     color: #ea580c;
     border-color: rgba(234, 88, 12, 0.72);
     background: rgba(249, 115, 22, 0.12);
@@ -5901,7 +5915,8 @@ legend.mini-label.has-info-btn {
 :root[data-theme="light"] #btn-toggle-live-preview.is-on,
 :root[data-theme="light"] #btn-toggle-live-preview[aria-pressed="true"],
 :root[data-theme="light"] #btn-stage-fullframe.is-on,
-:root[data-theme="light"] #btn-stage-fullframe[aria-pressed="true"] {
+:root[data-theme="light"] #btn-stage-fullframe[aria-pressed="true"],
+:root[data-theme="light"] #btn-stage-fullframe[aria-pressed="mixed"] {
   color: #ea580c;
   border-color: rgba(234, 88, 12, 0.72);
   background: rgba(249, 115, 22, 0.12);
@@ -6032,9 +6047,19 @@ legend.mini-label.has-info-btn {
   color: light-dark(#c2410c, #fb923c);
 }
 
+.lora-compat-badge.is-incompatible {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  color: #f87171;
+  color: light-dark(#b91c1c, #f87171);
+}
+
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .lora-compat-badge.is-mismatch {
     color: #c2410c;
+  }
+  :root:not([data-theme="dark"]) .lora-compat-badge.is-incompatible {
+    color: #b91c1c;
   }
 }
 
@@ -6042,8 +6067,83 @@ legend.mini-label.has-info-btn {
   color: #c2410c;
 }
 
+:root[data-theme="light"] .lora-compat-badge.is-incompatible {
+  color: #b91c1c;
+}
+
 .lora-option-btn.is-mismatch-opt {
   opacity: 0.72;
+}
+
+.lora-option-btn.is-incompatible-opt {
+  opacity: 0.58;
+}
+
+.lora-picker-group-sep {
+  margin: 6px 4px 2px;
+  padding: 5px 6px 2px;
+  border-top: 1px dashed var(--border-card);
+  font-size: calc(10.5px * var(--ui-font-scale, 1));
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.ckpt-sync-banner {
+  margin-top: 6px;
+  margin-bottom: 2px;
+}
+
+.ckpt-sync-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ckpt-sync-close:hover,
+.ckpt-sync-close:focus-visible {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-main);
+}
+
+.ckpt-sync-close:focus-visible {
+  outline: 2px solid var(--accent-indigo);
+  outline-offset: 1px;
+}
+
+.lora-picker-trigger.is-row-mismatch {
+  border-color: rgba(249, 115, 22, 0.65);
+  background: rgba(249, 115, 22, 0.07);
+}
+
+.lora-picker-trigger.is-row-incompatible {
+  border-color: rgba(239, 68, 68, 0.72);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.lora-row-inline-badge {
+  margin-inline-end: 5px;
+  vertical-align: middle;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* ================= CLICKABLE PRESET COUNT PILL & PRESET MANAGER DIALOG ================= */

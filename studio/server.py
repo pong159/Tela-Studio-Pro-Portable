@@ -9,8 +9,10 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import struct
 import subprocess
+import tarfile
 import tempfile
 import threading
 import time
@@ -42,10 +44,60 @@ import h3_compiler
 import metadata_bridge
 import model_downloader
 
+IS_WINDOWS = os.name == "nt"
 TELA_ROOT = STUDIO_DIR_BOOT.parent
 TELA_BIN_DIR = TELA_ROOT / "bin"
+TELA_LIB_DIR = TELA_ROOT / "lib"
 if TELA_BIN_DIR.is_dir():
     os.environ["PATH"] = str(TELA_BIN_DIR) + os.pathsep + os.environ.get("PATH", "")
+if not IS_WINDOWS:
+    _ld_parts = [str(d) for d in (TELA_BIN_DIR, TELA_LIB_DIR) if d.is_dir()]
+    if _ld_parts:
+        _prev_ld = os.environ.get("LD_LIBRARY_PATH", "")
+        os.environ["LD_LIBRARY_PATH"] = os.pathsep.join(_ld_parts + ([_prev_ld] if _prev_ld else []))
+
+
+def _resolve_user_profile_dir() -> Path:
+    if IS_WINDOWS:
+        return Path(os.environ.get("APPDATA") or str(Path.home())) / "TelaStudioPro"
+    xdg = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
+    base = Path(xdg) if xdg else (Path.home() / ".config")
+    return base / "TelaStudioPro"
+
+
+def _resolve_local_media_tool(tool_name: str) -> str:
+    if IS_WINDOWS:
+        win_bin = TELA_BIN_DIR / f"{tool_name}.exe"
+        if win_bin.is_file():
+            return str(win_bin)
+    else:
+        nix_bin = TELA_BIN_DIR / tool_name
+        if nix_bin.is_file():
+            return str(nix_bin)
+    return shutil.which(tool_name) or tool_name
+
+
+def _terminate_process_tree(p: subprocess.Popen | None) -> None:
+    if not p or p.poll() is not None:
+        return
+    if IS_WINDOWS:
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(p.pid)],
+                capture_output=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            return
+        except Exception:
+            pass
+    try:
+        p.terminate()
+        p.wait(timeout=1.5)
+    except Exception:
+        try:
+            p.kill()
+        except Exception:
+            pass
 
 
 def _discover_default_comfy_models() -> Path:
@@ -59,17 +111,25 @@ def _discover_default_comfy_models() -> Path:
         TELA_ROOT.parent / "ComfyUI_windows_portable" / "ComfyUI" / "models",
         TELA_ROOT.parent / "ComfyUI" / "models",
     ]
-    anchor = Path(TELA_ROOT.anchor) if TELA_ROOT.anchor else None
-    if anchor:
+    if IS_WINDOWS:
+        anchor = Path(TELA_ROOT.anchor) if TELA_ROOT.anchor else None
+        if anchor:
+            candidates += [
+                anchor / "ComfyUI_windows_portable" / "ComfyUI" / "models",
+                anchor / "ComfyUI" / "models",
+            ]
+        for drv in ("D:\\", "C:\\", "E:\\", "F:\\"):
+            dp = Path(drv)
+            candidates += [
+                dp / "ComfyUI_windows_portable" / "ComfyUI" / "models",
+                dp / "ComfyUI" / "models",
+            ]
+    else:
         candidates += [
-            anchor / "ComfyUI_windows_portable" / "ComfyUI" / "models",
-            anchor / "ComfyUI" / "models",
-        ]
-    for drv in ("D:\\", "C:\\", "E:\\", "F:\\"):
-        dp = Path(drv)
-        candidates += [
-            dp / "ComfyUI_windows_portable" / "ComfyUI" / "models",
-            dp / "ComfyUI" / "models",
+            Path("/workspace/ComfyUI/models"),
+            Path("/workspace/models"),
+            Path("/root/ComfyUI/models"),
+            Path("/opt/ComfyUI/models"),
         ]
     candidates.append(Path.home() / "ComfyUI" / "models")
     for c in candidates:
@@ -80,7 +140,6 @@ def _discover_default_comfy_models() -> Path:
             pass
     if env_cm:
         return Path(env_cm)
-    # Stand-alone fallback when no ComfyUI installation exists on this PC: use Tela's own models\ directory
     return TELA_ROOT / "models"
 
 
@@ -92,16 +151,22 @@ def resolve_comfy_python_exe() -> str:
     candidates: list[Path] = []
     try:
         cm_root = COMFY_MODELS.resolve()
-        # ComfyUI_windows_portable\ComfyUI\models -> ..\..\python_embeded\python.exe
-        candidates.append(cm_root.parent.parent / "python_embeded" / "python.exe")
-        candidates.append(cm_root.parent / ".venv" / "Scripts" / "python.exe")
-        candidates.append(cm_root.parent.parent / ".venv" / "Scripts" / "python.exe")
+        if IS_WINDOWS:
+            candidates.append(cm_root.parent.parent / "python_embeded" / "python.exe")
+            candidates.append(cm_root.parent / ".venv" / "Scripts" / "python.exe")
+            candidates.append(cm_root.parent.parent / ".venv" / "Scripts" / "python.exe")
+        else:
+            candidates.append(cm_root.parent / ".venv" / "bin" / "python")
+            candidates.append(cm_root.parent / "venv" / "bin" / "python")
+            candidates.append(cm_root.parent.parent / "venv" / "bin" / "python")
+            candidates.append(Path("/workspace/venv/bin/python"))
     except Exception:
         pass
-    for drv in ("D:\\", "C:\\", "E:\\", "F:\\"):
-        dp = Path(drv)
-        candidates.append(dp / "ComfyUI_windows_portable" / "python_embeded" / "python.exe")
-    candidates.append(TELA_ROOT.parent / "ComfyUI_windows_portable" / "python_embeded" / "python.exe")
+    if IS_WINDOWS:
+        for drv in ("D:\\", "C:\\", "E:\\", "F:\\"):
+            dp = Path(drv)
+            candidates.append(dp / "ComfyUI_windows_portable" / "python_embeded" / "python.exe")
+        candidates.append(TELA_ROOT.parent / "ComfyUI_windows_portable" / "python_embeded" / "python.exe")
     for c in candidates:
         try:
             if c.is_file():
@@ -111,8 +176,8 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.0"
-TELA_EXE = TELA_BIN_DIR / "tela.exe"
+UI_VERSION = "1.3.1"
+TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
 DEFAULT_COMFY_MODELS = _discover_default_comfy_models()
@@ -276,12 +341,21 @@ class HardwareMonitor:
         self._sample_cpu()
 
     def _sample_cpu(self) -> float:
-        idle, kernel, user = FILETIME(), FILETIME(), FILETIME()
-        if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
-            return self._last_cpu
-        to_u64 = lambda ft: (ft.dwHighDateTime << 32) | ft.dwLowDateTime
-        i_val = to_u64(idle)
-        t_val = to_u64(kernel) + to_u64(user)
+        if IS_WINDOWS:
+            idle, kernel, user = FILETIME(), FILETIME(), FILETIME()
+            if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+                return self._last_cpu
+            to_u64 = lambda ft: (ft.dwHighDateTime << 32) | ft.dwLowDateTime
+            i_val = to_u64(idle)
+            t_val = to_u64(kernel) + to_u64(user)
+        else:
+            try:
+                first = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0].split()
+                nums = [int(x) for x in first[1:9]]
+                i_val = nums[3] + (nums[4] if len(nums) > 4 else 0)
+                t_val = sum(nums)
+            except Exception:
+                return self._last_cpu
         di = i_val - self._prev_idle
         dt = t_val - self._prev_total
         self._prev_idle, self._prev_total = i_val, t_val
@@ -289,15 +363,38 @@ class HardwareMonitor:
             self._last_cpu = max(0.0, min(100.0, (1.0 - (di / dt)) * 100.0))
         return self._last_cpu
 
-    def snapshot(self) -> dict:
-        with self._lock:
-            cpu_pct = round(self._sample_cpu())
+    def _sample_ram(self) -> tuple[float, float, int]:
+        if IS_WINDOWS:
             mem = MEMORYSTATUSEX()
             mem.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem))
             ram_total_gb = mem.ullTotalPhys / (1024**3)
             ram_used_gb = (mem.ullTotalPhys - mem.ullAvailPhys) / (1024**3)
             ram_pct = int(mem.dwMemoryLoad)
+            return ram_used_gb, ram_total_gb, ram_pct
+        try:
+            kv: dict[str, int] = {}
+            for ln in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+                if ":" in ln:
+                    k, rest = ln.split(":", 1)
+                    parts = rest.strip().split()
+                    if parts and parts[0].isdigit():
+                        kv[k.strip()] = int(parts[0])
+            tot_kb = kv.get("MemTotal", 0)
+            avail_kb = kv.get("MemAvailable", kv.get("MemFree", 0))
+            if tot_kb > 0:
+                ram_total_gb = tot_kb / (1024.0 * 1024.0)
+                ram_used_gb = max(0.0, (tot_kb - avail_kb) / (1024.0 * 1024.0))
+                ram_pct = int(round((ram_used_gb / ram_total_gb) * 100.0))
+                return ram_used_gb, ram_total_gb, ram_pct
+        except Exception:
+            pass
+        return 0.0, 0.0, 0
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            cpu_pct = round(self._sample_cpu())
+            ram_used_gb, ram_total_gb, ram_pct = self._sample_ram()
 
             now = time.monotonic()
             if now - self._gpu_ts >= 1.5:
@@ -1286,7 +1383,7 @@ def load_presets() -> dict:
 
 
 def _load_user_custom_presets_backup() -> dict:
-    p = Path(os.environ.get("APPDATA") or str(Path.home())) / "TelaStudioPro" / "user_presets.json"
+    p = _resolve_user_profile_dir() / "user_presets.json"
     if p.is_file():
         try:
             raw = json.loads(p.read_text(encoding="utf-8"))
@@ -1299,7 +1396,7 @@ def _load_user_custom_presets_backup() -> dict:
 
 def _sync_user_custom_presets_backup(all_presets: dict, *, deleted_lower: set[str] | None = None) -> None:
     try:
-        prof_dir = Path(os.environ.get("APPDATA") or str(Path.home())) / "TelaStudioPro"
+        prof_dir = _resolve_user_profile_dir()
         prof_dir.mkdir(parents=True, exist_ok=True)
         target = prof_dir / "user_presets.json"
         del_set = deleted_lower if deleted_lower is not None else {
@@ -1573,7 +1670,7 @@ def _sanitize_workspace_prefs(raw_val) -> dict:
 
 
 SETTINGS_LOCK = threading.RLock()
-USER_PROFILE_DIR = Path(os.environ.get("APPDATA") or str(Path.home())) / "TelaStudioPro"
+USER_PROFILE_DIR = _resolve_user_profile_dir()
 USER_PROFILE_FILE = USER_PROFILE_DIR / "user_profile.json"
 VALID_UI_THEMES = {"dark", "light"}
 
@@ -2159,6 +2256,11 @@ def base_tela_env(preview_proto: str = "ansi") -> dict:
     else:
         env["COMFYUI_MODELS"] = "off"
     env["TELA_OUTPUT_DIR"] = str(OUTPUT_DIR)
+    if not IS_WINDOWS:
+        ld_dirs = [str(d) for d in (TELA_BIN_DIR, TELA_LIB_DIR) if d.is_dir()]
+        if ld_dirs:
+            cur_ld = env.get("LD_LIBRARY_PATH", "")
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(ld_dirs + ([cur_ld] if cur_ld else []))
     env["TELA_PREVIEW_PROTO"] = preview_proto
     if preview_proto == "kitty":
         env.pop("NO_COLOR", None)
@@ -2708,17 +2810,7 @@ class WarmEngineManager:
             self.proc = None
             self.parked = False
         if p and p.poll() is None:
-            try:
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(p.pid)],
-                    capture_output=True,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                )
-            except Exception:
-                try:
-                    p.kill()
-                except Exception:
-                    pass
+            _terminate_process_tree(p)
         return {"ok": True}
 
     def toggle(self, enabled: bool, checkpoint: str = "") -> dict:
@@ -2793,17 +2885,7 @@ class QuantizeManager:
                 return {"ok": True, "stopped": False}
             self.phase = "stopped"
             self.message = "ยกเลิกการแปลงโมเดลแล้ว"
-        try:
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(p.pid)],
-                capture_output=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except Exception:
-            try:
-                p.kill()
-            except Exception:
-                pass
+        _terminate_process_tree(p)
         with self.lock:
             self.running = False
             self.proc = None
@@ -3043,7 +3125,7 @@ def extract_first_frame_for_mask(media_path_str: str) -> dict:
     digest = hashlib.sha1(f"{p.resolve()}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8")).hexdigest()[:14]
     frame_png = UPLOAD_DIR / f"mask_guide_{digest}.png"
     if not frame_png.is_file():
-        ffmpeg_bin = str(TELA_BIN_DIR / "ffmpeg.exe") if (TELA_BIN_DIR / "ffmpeg.exe").is_file() else "ffmpeg"
+        ffmpeg_bin = _resolve_local_media_tool("ffmpeg")
         proc = subprocess.run(
             [ffmpeg_bin, "-y", "-loglevel", "error", "-i", str(p), "-frames:v", "1", str(frame_png)],
             capture_output=True,
@@ -3271,17 +3353,7 @@ class RenderManager:
         if was_warm:
             WARM_MGR.stop()
         elif p:
-            try:
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(p.pid)],
-                    capture_output=True,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                )
-            except Exception:
-                try:
-                    p.kill()
-                except Exception:
-                    pass
+            _terminate_process_tree(p)
 
         with self.lock:
             self.running = False
@@ -5176,8 +5248,12 @@ class UpdateManager:
         latest_ver = tag_name.lstrip("vV") or cur_ver
         has_update = _parse_semver(latest_ver) > _parse_semver(cur_ver)
 
-        preferred_name = f"tela-windows-x86_64-{cuda_var}.zip"
-        fallback_name = "tela-windows-x86_64.zip"
+        if IS_WINDOWS:
+            preferred_name = f"tela-windows-x86_64-{cuda_var}.zip"
+            fallback_name = "tela-windows-x86_64.zip"
+        else:
+            preferred_name = f"tela-linux-x86_64-{cuda_var}.tar.gz"
+            fallback_name = "tela-linux-x86_64.tar.gz"
         assets = rel.get("assets") or []
         chosen = next((a for a in assets if a.get("name") == preferred_name), None)
         if not chosen:
@@ -5249,18 +5325,19 @@ class UpdateManager:
 
     def _update_worker(self, dl_url: str, target_ver: str) -> None:
         tmp_dir = Path(tempfile.mkdtemp(prefix="tela_update_"))
-        zip_path = tmp_dir / "tela_update.zip"
+        is_tar_gz = dl_url.lower().endswith((".tar.gz", ".tgz"))
+        pkg_path = tmp_dir / ("tela_update.tar.gz" if is_tar_gz else "tela_update.zip")
         bak_bin = tmp_dir / "bin_backup"
         bin_dir = TELA_ROOT / "bin"
         protected_top_dirs = {"studio", "models", "outputs", "skills"}
-        preserve_bins = {"ffmpeg.exe", "ffprobe.exe"}
+        preserve_bins = {"ffmpeg.exe", "ffprobe.exe", "ffmpeg", "ffprobe"}
 
         try:
             req = urllib.request.Request(dl_url, headers={"User-Agent": "TelaStudioPro-Updater/1.0"})
             with urllib.request.urlopen(req, timeout=60.0) as resp:
                 total = int(resp.headers.get("Content-Length") or 0)
                 downloaded = 0
-                with zip_path.open("wb") as out_f:
+                with pkg_path.open("wb") as out_f:
                     while True:
                         chunk = resp.read(524288)
                         if not chunk:
@@ -5287,25 +5364,55 @@ class UpdateManager:
                         old_bin.unlink(missing_ok=True)
 
             root_resolved = str(TELA_ROOT.resolve())
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                for member in zf.infolist():
-                    norm_rel = member.filename.replace("\\", "/").lstrip("/")
-                    if not norm_rel:
-                        continue
-                    top_seg = norm_rel.split("/", 1)[0].lower()
-                    if top_seg in protected_top_dirs:
-                        continue
-                    dest = (TELA_ROOT / norm_rel).resolve()
-                    if not str(dest).startswith(root_resolved):
-                        raise RuntimeError(f"Unsafe archive entry blocked: {member.filename}")
-                    if member.is_dir():
-                        dest.mkdir(parents=True, exist_ok=True)
-                    else:
-                        dest.parent.mkdir(parents=True, exist_ok=True)
-                        with zf.open(member, "r") as src_f, dest.open("wb") as dst_f:
-                            shutil.copyfileobj(src_f, dst_f)
+            if is_tar_gz:
+                with tarfile.open(pkg_path, "r:gz") as tf:
+                    for member in tf.getmembers():
+                        norm_rel = member.name.replace("\\", "/").lstrip("/")
+                        if not norm_rel or norm_rel in (".", "./"):
+                            continue
+                        if norm_rel.startswith("./"):
+                            norm_rel = norm_rel[2:]
+                        top_seg = norm_rel.split("/", 1)[0].lower()
+                        if top_seg in protected_top_dirs:
+                            continue
+                        if member.issym() or member.islnk():
+                            continue
+                        dest = (TELA_ROOT / norm_rel).resolve()
+                        if not str(dest).startswith(root_resolved):
+                            raise RuntimeError(f"Unsafe archive entry blocked: {member.name}")
+                        if member.isdir():
+                            dest.mkdir(parents=True, exist_ok=True)
+                        elif member.isfile():
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            src_f = tf.extractfile(member)
+                            if src_f is not None:
+                                with src_f, dest.open("wb") as dst_f:
+                                    shutil.copyfileobj(src_f, dst_f)
+                            if not IS_WINDOWS and (top_seg == "bin" or dest.suffix in (".so", ".sh") or ".so." in dest.name):
+                                dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            else:
+                with zipfile.ZipFile(pkg_path, "r") as zf:
+                    for member in zf.infolist():
+                        norm_rel = member.filename.replace("\\", "/").lstrip("/")
+                        if not norm_rel:
+                            continue
+                        top_seg = norm_rel.split("/", 1)[0].lower()
+                        if top_seg in protected_top_dirs:
+                            continue
+                        dest = (TELA_ROOT / norm_rel).resolve()
+                        if not str(dest).startswith(root_resolved):
+                            raise RuntimeError(f"Unsafe archive entry blocked: {member.filename}")
+                        if member.is_dir():
+                            dest.mkdir(parents=True, exist_ok=True)
+                        else:
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            with zf.open(member, "r") as src_f, dest.open("wb") as dst_f:
+                                shutil.copyfileobj(src_f, dst_f)
 
-            # Re-wrap root LICENSE so Khumsub Reel's Part 1 Web UI license is never erased by upstream engine zip extraction
+            if not IS_WINDOWS and TELA_EXE.is_file():
+                TELA_EXE.chmod(TELA_EXE.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+            # Re-wrap root LICENSE so Khumsub Reel's Part 1 Web UI license is never erased by upstream engine extraction
             try:
                 _sync_combined_root_license_file()
             except Exception:
@@ -5314,17 +5421,18 @@ class UpdateManager:
             with self.lock:
                 self.phase = "verifying"
                 self.percent = 97
-                self.message = "🔍 กำลังตรวจสอบความสมบูรณ์ของ tela.exe..."
+                self.message = f"🔍 กำลังตรวจสอบความสมบูรณ์ของ {TELA_EXE.name}..."
 
             chk = subprocess.run(
                 [str(TELA_EXE), "--help"],
                 capture_output=True,
                 text=True,
+                env=base_tela_env(),
                 timeout=10.0,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if chk.returncode != 0:
-                raise RuntimeError("tela.exe ใหม่ไม่ผ่านการทดสอบ --help ระบบกำลังกู้คืนเวอร์ชันเดิมอัตโนมัติ")
+                raise RuntimeError(f"{TELA_EXE.name} ใหม่ไม่ผ่านการทดสอบ --help ระบบกำลังกู้คืนเวอร์ชันเดิมอัตโนมัติ")
 
             verified_ver, _ = _detect_local_tela_version_and_cuda()
             try:
@@ -5583,6 +5691,18 @@ class UIUpdateManager:
                     changed_files.append(item)
             elif ver_newer or not local_p.is_file():
                 changed_files.append(item)
+
+        remote_pub = str(manifest.get("published_at") or manifest.get("updated_at") or "").strip()
+        # Developer-machine guard: never overwrite newer local staged edits with an older same-version GitHub manifest
+        local_staged_manifest = TELA_ROOT / "github_upload" / "ui_manifest.json"
+        if not ver_newer and changed_files and local_staged_manifest.is_file():
+            try:
+                local_doc = json.loads(local_staged_manifest.read_text(encoding="utf-8"))
+                local_pub = str(local_doc.get("published_at") or "").strip()
+                if local_pub and (not remote_pub or local_pub > remote_pub):
+                    changed_files = []
+            except Exception:
+                pass
 
         has_update = bool(changed_files) and (_parse_semver(latest_ver) >= _parse_semver(cur_ver))
         if ver_newer and parsed_files and not changed_files and all(not f["sha256"] for f in parsed_files):
@@ -6720,26 +6840,62 @@ class StudioHandler(BaseHTTPRequestHandler):
             payload = self._read_json()
             init_dir = (payload.get("initial_dir") or str(COMFY_MODELS)).strip()
             desc_txt = re.sub(r"[\r\n']+", " ", (payload.get("description") or "เลือกโฟลเดอร์ (Select Folder)")).strip()
-            ps_cmd = (
-                "Add-Type -AssemblyName System.Windows.Forms; "
-                "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
-                f"$f.Description = '{desc_txt}'; "
-                f"if (Test-Path -LiteralPath '{init_dir.replace(chr(39), chr(39)*2)}') {{ $f.SelectedPath = '{init_dir.replace(chr(39), chr(39)*2)}' }}; "
-                "$top = New-Object System.Windows.Forms.Form; $top.TopMost = $true; "
-                "if ($f.ShowDialog($top) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($f.SelectedPath) }"
-            )
-            try:
-                proc = subprocess.run(
-                    ["powershell.exe", "-NoProfile", "-Sta", "-Command", ps_cmd],
-                    capture_output=True,
-                    text=True,
-                    timeout=120.0,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            if IS_WINDOWS:
+                ps_cmd = (
+                    "Add-Type -AssemblyName System.Windows.Forms; "
+                    "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                    f"$f.Description = '{desc_txt}'; "
+                    f"if (Test-Path -LiteralPath '{init_dir.replace(chr(39), chr(39)*2)}') {{ $f.SelectedPath = '{init_dir.replace(chr(39), chr(39)*2)}' }}; "
+                    "$top = New-Object System.Windows.Forms.Form; $top.TopMost = $true; "
+                    "if ($f.ShowDialog($top) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($f.SelectedPath) }"
                 )
-                picked = (proc.stdout or "").strip()
-                self._send_json({"ok": True, "picked": picked})
-            except Exception as exc:
-                self._send_json({"ok": False, "error": str(exc)}, status=500)
+                try:
+                    proc = subprocess.run(
+                        ["powershell.exe", "-NoProfile", "-Sta", "-Command", ps_cmd],
+                        capture_output=True,
+                        text=True,
+                        timeout=120.0,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    picked = (proc.stdout or "").strip()
+                    self._send_json({"ok": True, "picked": picked})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500)
+                return
+            # Linux Desktop (X11/Wayland) vs Headless Cloud (RunPod/Vast.ai/SSH)
+            has_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+            if has_gui:
+                try:
+                    if shutil.which("zenity"):
+                        proc = subprocess.run(
+                            ["zenity", "--file-selection", "--directory", f"--title={desc_txt}", f"--filename={init_dir}/"],
+                            capture_output=True,
+                            text=True,
+                            timeout=120.0,
+                        )
+                        picked = (proc.stdout or "").strip() if proc.returncode == 0 else ""
+                        self._send_json({"ok": True, "picked": picked})
+                        return
+                    if shutil.which("kdialog"):
+                        proc = subprocess.run(
+                            ["kdialog", "--getexistingdirectory", init_dir, "--title", desc_txt],
+                            capture_output=True,
+                            text=True,
+                            timeout=120.0,
+                        )
+                        picked = (proc.stdout or "").strip() if proc.returncode == 0 else ""
+                        self._send_json({"ok": True, "picked": picked})
+                        return
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500)
+                    return
+            self._send_json(
+                {
+                    "ok": False,
+                    "error": "บน Linux Server / Cloud แบบไร้หน้าจอ (หรือไม่ได้ลง zenity) กรุณาพิมพ์พาธโฟลเดอร์ลงในช่องโดยตรง เช่น /workspace/ComfyUI/models",
+                },
+                status=400,
+            )
             return
 
         if path == "/api/extract-metadata-path":
@@ -6834,15 +6990,26 @@ class StudioHandler(BaseHTTPRequestHandler):
             payload = self._read_json()
             target = (payload.get("path") or "").strip()
             try:
+                if IS_WINDOWS:
+                    if target and Path(target).exists():
+                        p_t = Path(target)
+                        if p_t.is_dir():
+                            os.startfile(str(p_t))
+                        else:
+                            subprocess.Popen(["explorer.exe", f"/select,{p_t}"])
+                    else:
+                        os.startfile(str(OUTPUT_DIR))
+                    self._send_json({"ok": True})
+                    return
+                # Linux Desktop vs Headless Cloud
+                open_dir = OUTPUT_DIR
                 if target and Path(target).exists():
                     p_t = Path(target)
-                    if p_t.is_dir():
-                        os.startfile(str(p_t))
-                    else:
-                        subprocess.Popen(["explorer.exe", f"/select,{p_t}"])
-                else:
-                    os.startfile(str(OUTPUT_DIR))
-                self._send_json({"ok": True})
+                    open_dir = p_t if p_t.is_dir() else p_t.parent
+                has_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+                if has_gui and shutil.which("xdg-open"):
+                    subprocess.Popen(["xdg-open", str(open_dir)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._send_json({"ok": True, "folder": str(open_dir)})
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, status=500)
             return
@@ -6856,8 +7023,12 @@ def main():
         sync_presets_catalog()
     except Exception:
         pass
+    is_cloud_container = bool(os.environ.get("RUNPOD_POD_ID") or os.environ.get("VAST_CONTAINERLABEL"))
+    default_host = "0.0.0.0" if (not IS_WINDOWS and is_cloud_container) else "127.0.0.1"
     port = int(os.environ.get("TELA_STUDIO_PORT", "7865"))
-    host = os.environ.get("TELA_STUDIO_HOST", "127.0.0.1")
+    host = os.environ.get("TELA_STUDIO_HOST", default_host)
+    if is_cloud_container and "TELA_NO_BROWSER" not in os.environ:
+        os.environ["TELA_NO_BROWSER"] = "1"
     mimetypes.add_type("video/mp4", ".mp4")
     mimetypes.add_type("image/webp", ".webp")
     server = ThreadingHTTPServer((host, port), StudioHandler)

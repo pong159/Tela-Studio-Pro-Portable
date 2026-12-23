@@ -1,24 +1,24 @@
 {
-  "version": "1.3.0",
-  "published_at": "2026-12-21 17:26:51",
+  "version": "1.3.1",
+  "published_at": "2026-12-23 10:19:33",
   "notes_th": [
-    "👋 หน้าต้อนรับใหม่ & ดาวน์โหลดโมเดลอัตโนมัติในคลิกเดียว (แยกโมเดลจำเป็น / ทางเลือก)",
-    "✨ รองรับฟีเจอร์ใหม่ครบชุด (Ideogram 4.6 ภาพนิ่งตัวอักษรคมชัด, อัพสเกลวิดีโอ 2K, ต่อคลิป, พากย์เสียงทับ, พรีวิวสด)",
-    "🧠 ระบบจับคู่โมเดล–LoRA อัตโนมัติรองรับอนาคต + กำหนดความยาวลองเทคเองได้สูงสุด 120 วินาที",
-    "🔠 ปรับขนาดฟอนต์อิสระ, แปลงโมเดล 4-Bit อัตโนมัติตามการ์ดจอ, คำแนะนำปุ่ม ⓘ & หน้าสิทธิ์การใช้งาน (License)"
+    "🎬 เพิ่มปุ่ม ▶ วิธีใช้งาน บนแถบเมนูด้านบน เปิดรับชมคลิปสอนทีละขั้นตอนบน YouTube ได้ทันที",
+    "🐧 รองรับทั้ง Windows และ Linux (Ubuntu / RunPod / Vast.ai) ในโค้ดชุดเดียวกันอัตโนมัติ",
+    "✅ ปรับช่องบันทึก HF Token และ Google API Key แสดงสีเขียวสดชัดเจนเมื่อบันทึกพร้อมใช้งานแล้ว",
+    "🔄 ขยายหน้าต่างเช็คเวอร์ชั่นแบบ 2 คอลัมน์ เห็นข้อมูลอัปเดตครบถ้วนโดยไม่ต้องเลื่อนหน้าจอ"
   ],
   "notes_en": [
-    "👋 New Welcome Wizard & 1-click Automatic Model Downloader (Required & Optional packages)",
-    "✨ Full Tela v0.5.26 UI features (Ideogram 4.6, True 2K Video Upscale, Clip Extend, Dubbing, Live Preview)",
-    "🧠 Future-proof Smart Model–LoRA Auto-Pairing + Custom Long-Take duration up to 120s",
-    "🔠 Free UI font scaling, GPU-matched 4-Bit Auto-Convert, Hover Info Tips & Software License dialog"
+    "🎬 Added ▶ Tutorial button on the Top Bar linking directly to the step-by-step YouTube playlist",
+    "🐧 Automatic cross-platform support for both Windows and Linux (Ubuntu / RunPod / Vast.ai)",
+    "✅ Saved HF Token and Google API Key inputs now highlight in vivid emerald green when active",
+    "🔄 Widened 2-column Version Check & System Update dialog with zero vertical scrolling"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "5ee8639c44a687d11963709a4899cba77d8217b5b153a69f8e63a352d2e1bfc3",
-      "size": 314246
+      "sha256": "481ce3857b67789bc17b5cd00037695974a67d1649d0058cb4ab44e8e4f38c90",
+      "size": 322834
     },
     {
       "path": "studio/h3_compiler.py",
@@ -29,14 +29,20 @@
     {
       "path": "studio/metadata_bridge.py",
       "remote": "studio/metadata_bridge.py",
-      "sha256": "93161b1e2c2010113b25cf48a0496e0ceb7acdc8451ed620fb28f501905b3724",
-      "size": 52686
+      "sha256": "9e0075781bee8e551e2d0c9f334ea76ed30c50a4eb34682f54d6a8d8234eba24",
+      "size": 52843
     },
     {
       "path": "studio/model_downloader.py",
       "remote": "studio/model_downloader.py",
       "sha256": "dbb9089a73699c74559ac3bbce86a654572f0d035d3560a7ce4770012abac066",
       "size": 55318
+    },
+    {
+      "path": "studio/two_stage_runner.py",
+      "remote": "studio/two_stage_runner.py",
+      "sha256": "37d900e00db55660fde29a12770f682bb278d0e39be499fe7497cc05da39005f",
+      "size": 50334
     },
     {
       "path": "studio/portable_setup.ps1",
@@ -47,32 +53,32 @@
     {
       "path": "studio/manual_th.html",
       "remote": "studio/manual_th.html",
-      "sha256": "dcd564d13381182eaf8ad81531e4bcc31bf377a0635d759c95007f6af0ae968c",
+      "sha256": "e7ec26d4d5a0537cc98b7912b73bc63ff36527a36828b5084205fda63c998f78",
       "size": 41993
     },
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "ad21d2f0671c5d5cd2e54fee16188a783e94d03fea1a546b71a11b5936b95253",
-      "size": 158974
+      "sha256": "aa1dd11881cd80b5b2e4c1703f7d3b26acbf9068104cfb8cd7b37cda7525d805",
+      "size": 159664
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "3d07020f3c5b68af73372effe0b3cda8603be513211a6579057cd0c9108dbf75",
-      "size": 492532
+      "sha256": "5ef1fbf05171a8da9ed35038c7f39fd6624283359116c30f1e3c4509fded6b36",
+      "size": 493696
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "415aa4bde99767305c680b676a196645a589ec47ae9a3fe5dfc853446f1fa5f2",
-      "size": 130799
+      "sha256": "91073f6a93788df926bf70c9eb30928f4146fce8af317cc757909dad5e95e138",
+      "size": 131369
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "6b8901effc86164e64fe5c4ece338461a6365282c1c692f606ae526d1a0f0ec2",
-      "size": 159063
+      "sha256": "4319f3d5c4276ae4af2cc0b0b200b85c8d40b68472ff37d1f593217ffe9d7f7e",
+      "size": 159253
     }
   ]
 }

@@ -39,6 +39,8 @@
     "ลงตัว ขนาด": "— dimensions",
     "ลงตัวทั้งโหมดวิดีโอ (": "resolutions for Video (",
     "วางรหัส": "Paste your",
+    "วิธีใช้งาน": "Tutorial",
+    "เปิดคลิปสอนวิธีใช้งานบน YouTube": "Open YouTube video tutorial playlist",
     "วิ/สเต็ป": "s/step",
     "สำหรับปุ่ม": "for button",
     "สำหรับโมเดลตระกูล": "For",
@@ -1337,7 +1339,7 @@
     [/^💡 หมายเหตุผู้กำกับ:\s*(.+)$/, "💡 Director's Note: $1"],
 
     // v1.3.0 Model Downloader, Extend/Dub, & HF Token dynamic patterns
-    [/^บันทึก HF Token ไว้แล้ว\s*\((.+?)\)\s*—\s*วางใหม่หากต้องการเปลี่ยน$/, "HF Token saved ($1) — paste a new token to replace"],
+    [/^(?:✓\s*)?บันทึก HF Token ไว้แล้ว\s*\((.+?)\)\s*—\s*วางใหม่หากต้องการเปลี่ยน$/, "✓ HF Token saved ($1) — paste a new token to replace"],
     [/^📌 นำคลิปบนจอ "(.+?)" มาตั้งเป็นคลิปต้นทางสำหรับโหมด (.+?) เรียบร้อยแล้ว$/, '📌 Loaded stage video "$1" into $2 source slot.'],
     [/^⬇ เริ่มดาวน์โหลดโมเดลอัตโนมัติ \((.+?) ไฟล์ · ชุด (.+?)\)\.\.\.$/, "⬇ Started automatic model download ($1 files · $2 profile)..."],
     [/^ดาวน์โหลดโมเดลครบทั้งหมด (\d+) ไฟล์ เรียบร้อยพร้อมใช้งาน!$/, "Downloaded all $1 model file(s) — ready to use!"],

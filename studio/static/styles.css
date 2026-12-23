@@ -432,6 +432,23 @@ body:not(.widescreen-fit):has(> #gemini-missing-banner:not([hidden])) {
   color: var(--ink-sky);
 }
 
+.yt-tutorial-btn {
+  text-decoration: none;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.yt-tutorial-btn:hover {
+  border-color: rgba(239, 68, 68, 0.75);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.yt-tutorial-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
 /* ================= 3-COLUMN GRID ================= */
 .workspace {
   display: grid;
@@ -6172,4 +6189,16 @@ legend.mini-label.has-info-btn {
   text-align: center;
   color: var(--text-muted);
   font-size: calc(12px * var(--ui-font-scale, 1));
+}
+
+/* Saved HF Token / API Key active green state */
+input.is-token-saved {
+  border-color: var(--border-emerald) !important;
+  background: rgba(16, 185, 129, 0.08) !important;
+}
+
+input.is-token-saved::placeholder {
+  color: var(--ink-emerald) !important;
+  opacity: 1 !important;
+  font-weight: 700;
 }

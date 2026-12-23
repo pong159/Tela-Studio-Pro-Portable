@@ -19,9 +19,14 @@ RUNTIME_SIDECAR_INDEX = RUNTIME_DIR / SIDECAR_INDEX_FILENAME
 
 
 def _resolve_media_tool(tool_name: str) -> str:
-    local_exe = TELA_BIN_DIR / f"{tool_name}.exe"
-    if local_exe.is_file():
-        return str(local_exe)
+    if os.name == "nt":
+        local_exe = TELA_BIN_DIR / f"{tool_name}.exe"
+        if local_exe.is_file():
+            return str(local_exe)
+    else:
+        local_nix = TELA_BIN_DIR / tool_name
+        if local_nix.is_file():
+            return str(local_nix)
     found = shutil.which(tool_name)
     return found or tool_name
 

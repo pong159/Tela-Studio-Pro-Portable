@@ -1,15 +1,18 @@
-# Tela Studio Pro | Minimax H3 & Ideogram 4.6 (Portable Edition v1.3.0)
+# Tela Studio Pro | Minimax H3 & Ideogram 4.6 (Portable Edition v1.3.1)
 
-**Web UI สตูดิโอ 2 ภาษา (`ภาษาไทย` / `English` 100%) แบบพกพาครบวงจร** สำหรับสร้างวิดีโอพร้อมเสียงพูด (`Ref2VA` · `FL2VA,T2V` · `Storyboard` · `Viggle Remake` · `Extend & Dub` · `Inpaint & FaceFix` · `Native C++ 2K Upscaler`) และภาพนิ่งความละเอียดสูง (`MiniMax H3-Image 16.8 MP` & `Ideogram 4.6 dev`) บน **Windows + NVIDIA RTX** — ทำงานแบบ **Stand-alone 100%** พร้อมศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว แม้ไม่เคยลง ComfyUI หรือ Python มาก่อน
+**Web UI สตูดิโอ 2 ภาษา (`ภาษาไทย` / `English` 100%) แบบพกพาครบวงจร** สำหรับสร้างวิดีโอพร้อมเสียงพูด (`Ref2VA` · `FL2VA,T2V` · `Storyboard` · `Viggle Remake` · `Extend & Dub` · `Inpaint & FaceFix` · `Native C++ 2K Upscaler`) และภาพนิ่งความละเอียดสูง (`MiniMax H3-Image 16.8 MP` & `Ideogram 4.6 dev`) บน **Windows และ Linux (Ubuntu / RunPod / Vast.ai) + NVIDIA RTX** — ทำงานแบบ **Stand-alone 100%** พร้อมศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว แม้ไม่เคยลง ComfyUI มาก่อน
 
 **Modified by: Khumsub Reel (`@khumsubreel`)** · Core Engine: **Tela `v0.5.26`**
 - 📘 **Facebook:** [https://www.facebook.com/KhumsubReel](https://www.facebook.com/KhumsubReel)
 - ▶️ **YouTube:** [https://www.youtube.com/@khumsubreel](https://www.youtube.com/@khumsubreel)
+- 🎬 **คลิปสอนใช้งานทีละขั้นตอน (Tutorial Playlist):** [https://www.youtube.com/watch?v=oe8kB1FmEo0&list=PLOtXxqWwc7Tk&index=22](https://www.youtube.com/watch?v=oe8kB1FmEo0&list=PLOtXxqWwc7Tk&index=22)
 - 📦 **ดาวน์โหลดเวอร์ชันล่าสุด (Releases):** [https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
 
 ---
 
-## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.0 (Tela Engine v0.5.26)
+## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.1 (Tela Engine v0.5.26)
+
+- 🎬 **ปุ่ม `▶ วิธีใช้งาน` บนแถบบนสุด & รองรับทั้ง Windows / Linux (RunPod, Vast.ai):** คลิกเปิดเพลย์ลิสต์คลิปสอนใช้งานทีละขั้นตอนบน YouTube ได้ทันทีจากมุมบนขวา พร้อมหน้าต่างเช็คเวอร์ชั่นแบบ 2 คอลัมน์อ่านง่ายไม่ต้องเลื่อนจอ และสถานะสีเขียวชัดเจนเมื่อบันทึก HF Token / API Key แล้ว
 
 - 👋 **หน้าต้อนรับเริ่มต้น & ศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว:** เลือกได้ทั้งโหมดเชื่อม **ComfyUI** (เช่น `D:\my_model`) หรือ **Stand-alone 100%** แยกหมวดชัดเจนระหว่าง **โมเดลจำเป็นบังคับ (6 รายการหลัก)** และ **โมเดลทางเลือกเสริม** จัดวางเข้าโฟลเดอร์ให้เองและโหลดต่อจากจุดเดิมอัตโนมัติ (`Resume .part`) โดยไม่ต้องหาลิงก์โหลดเอง
 - 🧠 **ระบบจับคู่โมเดล–LoRA อัตโนมัติ (Smart Model–LoRA Auto-Pairing):** ตรวจสอบและสลับ LoRA เร่งสปีดให้ตรงตระกูลโมเดลอัตโนมัติ (`Ref2VA` / `FL2VA`) ถอด Speed LoRA ซ้ำซ้อนเมื่อเลือกโมเดลที่มีสปีดในตัว (`FastH3`, `Viggle`, `H3-Image`, `Ideogram`) พร้อมระบบแจ้งเตือนป้องกันก่อนเรนเดอร์
@@ -46,7 +49,7 @@
 | **แรมเครื่อง (System RAM)** | 16 GB *(ตั้ง Pagefile บน SSD 32–48 GB)* | 16 GB *(ตั้ง Pagefile บน SSD 32–48 GB)* | **32 GB – 64 GB** |
 | **ซีพียู (CPU)** | Core i3/i5 Gen 10+ หรือ Ryzen 5 3600+ | Core i5-11400H+ หรือ Ryzen 5 5600H+ | Core i5/i7 Gen 12+ หรือ Ryzen 7 5800X+ |
 | **พื้นที่เก็บข้อมูล (SSD)** | SSD ว่าง 65 GB+ *(ห้ามวางบน HDD จานหมุน)* | NVMe SSD ว่าง 65 GB+ | **NVMe M.2 SSD ว่าง 100 GB+** |
-| **ระบบ & ไดรเวอร์** | Windows 10/11 (64-bit) · Driver 570.xx+ | Windows 10/11 (64-bit) · Driver 570.xx+ | **Windows 11 (64-bit) · Driver 572.xx+** |
+| **ระบบ & ไดรเวอร์** | Windows 10/11 หรือ Linux (64-bit) · Driver 570+ | Windows 10/11 หรือ Linux (64-bit) · Driver 570+ | **Windows 11 / Ubuntu 22.04+ · Driver 572.xx+** |
 
 *\*โน้ตบุ๊กควรเสียบสายชาร์จไฟ (AC Adapter) ทุกครั้งขณะสั่งเรนเดอร์ · ไม่รองรับการ์ดจอ VRAM 4 GB ลงไป, ค่าย AMD / Intel Arc และเครื่อง Mac*
 
@@ -56,17 +59,35 @@
 
 👉 **หน้า Release ล่าสุด:** [https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
 
-*(ในหน้า Release มีไฟล์โปรแกรมชุดเต็ม `Tela_studio_pro_portable.zip` และไฟล์คู่มือภาษาไทยฉบับละเอียด `Tela_Studio_Pro_User_Guide.pdf`)*
+*(ในหน้า Release มีไฟล์ `Tela_studio_pro_portable.zip` สำหรับ **Windows**, `Tela_studio_pro_linux.tar.gz` สำหรับ **Linux / Ubuntu / Cloud GPU** และไฟล์คู่มือภาษาไทย `Tela_Studio_Pro_User_Guide.pdf`)*
 
 ---
 
-## 🛠️ วิธีติดตั้งและอัปเกรดใน 3 ขั้นตอน
+## 🛠️ วิธีติดตั้งและอัปเกรดบน Windows (ใน 3 ขั้นตอน)
 
 1. **แตกไฟล์ (Unzip) `Tela_studio_pro_portable.zip`:**
    - **ติดตั้งใหม่ครั้งแรก:** แตกไฟล์ลงไดรฟ์ที่มีพื้นที่ว่าง เช่น `D:\Tela_studio_pro_portable`
    - **ผู้ที่มีเวอร์ชันเดิมอยู่แล้ว:** คลิกขวา **แตกไฟล์ (Unzip) ทับโฟลเดอร์เดิม `D:\Tela_studio_pro_portable` ได้เลยทันที** — โมเดลที่เคยโหลดไว้, ไฟล์ผลงาน, Preset, Google API Key และการตั้งค่าเดิมทั้งหมดจะอยู่ครบ 100% *(หลังจากนี้สามารถกดอัปเดตผ่านเมนู `⚙ → 🔄 เช็คเวอร์ชั่น` ในแอปได้เลยโดยไม่ต้องโหลดไฟล์ `.zip` ใหม่อีก)*
 2. **ดับเบิลคลิก `Setup_and_Check_System.bat` (ครั้งแรกครั้งเดียว):** ตรวจสอบการ์ดจอ เชื่อมโฟลเดอร์โมเดล และสร้างไอคอนทางลัดบนหน้าจอ Desktop
 3. **ดับเบิลคลิก `Start_Tela_Studio_Pro.bat`:** เลือกโหมดในหน้าต้อนรับเริ่มต้น (`มี ComfyUI` หรือ `ไม่มี ComfyUI`) แล้วกดดาวน์โหลดโมเดลที่จำเป็นในคลิกเดียว พร้อมเริ่มสร้างผลงานได้ทันที!
+
+---
+
+## 🐧 วิธีติดตั้งและใช้งานบน Linux / Ubuntu / RunPod / Vast.ai
+
+**วิธีที่ 1 — คำสั่งเดียวจบ (ติดตั้ง + ดาวน์โหลด Linux Engine ตรงรุ่นไดรเวอร์ + เปิด Web UI อัตโนมัติ):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/pong159/Tela-Studio-Pro-Portable/main/install_linux.sh | bash
+```
+
+**วิธีที่ 2 — แตกไฟล์จาก `Tela_studio_pro_linux.tar.gz` เอง:**
+```bash
+tar -xzf Tela_studio_pro_linux.tar.gz
+cd Tela_studio_pro_portable
+./Start_Tela_Studio_Pro.sh
+```
+- ครั้งแรกสคริปต์จะเช็กเวอร์ชัน NVIDIA Driver อัตโนมัติ (`>= 572` ดึง `cu134`, `< 572` ดึง `cu128`) และดาวน์โหลดเอ็นจิน `bin/tela` สำหรับ Linux จาก `sfumato-ai/tela` มาติดตั้งให้เองทันที
+- บน **RunPod / Vast.ai** ระบบจะเปิดรับการเชื่อมต่อพอร์ต `7865` (`0.0.0.0:7865`) ให้อัตโนมัติ (หรือสั่งเองด้วย `TELA_STUDIO_HOST=0.0.0.0 ./Start_Tela_Studio_Pro.sh`) และรองรับการอัปเดต Engine + UI ในคลิกเดียวผ่านเมนู `⚙ → 🔄 เช็คเวอร์ชั่น` เหมือนบน Windows ทุกประการ
 
 ---
 

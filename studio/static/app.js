@@ -2384,6 +2384,9 @@
         : "📴 โหมด Offline H3 Builder";
     }
 
+    const gemInp = $("#sys-gemini-api-key");
+    if (gemInp) gemInp.classList.toggle("is-token-saved", hasKey);
+
     const clearBtn = $("#btn-clear-sys-gemini-key");
     if (clearBtn) clearBtn.hidden = !hasKey;
 
@@ -7813,10 +7816,13 @@
     const clrBtn = $("#btn-clear-hf-token");
     const hasTok = Boolean(cfg?.has_hf_token);
     const masked = cfg?.hf_token_masked || "";
-    if (inp && !inp.value) {
-      inp.placeholder = hasTok
-        ? `บันทึก HF Token ไว้แล้ว (${masked}) — วางใหม่หากต้องการเปลี่ยน`
-        : "วางรหัส hf_... จาก huggingface.co/settings/tokens";
+    if (inp) {
+      inp.classList.toggle("is-token-saved", hasTok);
+      if (!inp.value) {
+        inp.placeholder = hasTok
+          ? `✓ บันทึก HF Token ไว้แล้ว (${masked}) — วางใหม่หากต้องการเปลี่ยน`
+          : "วางรหัส hf_... จาก huggingface.co/settings/tokens";
+      }
     }
     if (clrBtn) clrBtn.hidden = !hasTok;
   }
@@ -9598,6 +9604,14 @@
       desc_en: `Keeps the active model resident in GPU memory so consecutive renders start immediately without reloading.`,
       rec_en: `★ Recommended: Off for general use (frees VRAM); click to enable during multi-clip batch sessions.`,
     },
+    top_yt_tutorial: {
+      title_th: `คลิปสอนวิธีใช้งาน (YouTube Playlist)`,
+      desc_th: `คลิกเพื่อเปิดรับชมวิดีโอสอนการใช้งาน Tela Studio Pro ทีละขั้นตอนบนช่อง YouTube (เปิดในแท็บใหม่)`,
+      rec_th: `★ แนะนำสำหรับมือใหม่: ดูควบคู่ไปพร้อมกับการทดลองกดใช้งานจริง จะเข้าใจไวที่สุดครับ`,
+      title_en: `Video Tutorial Playlist (YouTube)`,
+      desc_en: `Opens the step-by-step Tela Studio Pro video tutorial playlist on YouTube in a new browser tab.`,
+      rec_en: `★ Recommended for beginners: Watch alongside the app to master every workflow quickly.`,
+    },
     top_theme: {
       title_th: `สลับโหมดสีหน้าจอ (สว่าง / มืด)`,
       desc_th: `คลิกเพื่อสลับโทนสีทั้งโปรแกรมระหว่างโหมดสว่างและโหมดมืด พร้อมจดจำค่าที่เลือกไว้อัตโนมัติ`,
@@ -10702,6 +10716,7 @@
     wireHoverHelpOnActionButton($("#btn-stage-fullscreen"), "btn_stage_fullscreen");
     wireHoverHelpOnActionButton($("#btn-start-render"), "btn_start_render", { allowWhenDisabled: true });
     wireHoverHelpOnActionButton($("#btn-stop-render"), "btn_stop_render", { allowWhenDisabled: true });
+    wireHoverHelpOnActionButton($("#btn-yt-tutorial"), "top_yt_tutorial");
     wireHoverHelpOnActionButton($("#btn-warm-toggle"), "top_warm", {
       skipWhenPopoverOpenId: "warm-menu-popover",
     });

@@ -176,7 +176,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.3"
+UI_VERSION = "1.3.4"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -531,7 +531,10 @@ def resolve_effective_vram_budget(requested_spec: object = None, cfg: dict | Non
 # Presets Management
 # ---------------------------------------------------------------------------
 DEFAULT_PRESETS = {
-    "AnyFlow2 4-Step · Ref2VA เร็วพิเศษ (16:9)": {
+    # --- 1. วิดีโอตัวละครพูดได้ (ใส่รูปอ้างอิง · Ref2VA) ---
+    "วิดีโอตัวละครพูดได้ · เร็วมาตรฐาน (16:9)": {
+        "_builtin": True,
+        "category": "ref2va",
         "tab": "ref2va",
         "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
         "quant_preset": "auto",
@@ -566,42 +569,9 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "storyboard_enabled": False,
     },
-    "AnyFlow2 4-Step · FL2VA,T2V เร็วพิเศษ (16:9)": {
-        "tab": "t2v",
-        "checkpoint": "minimax_h3_fl2va_nvfp4.safetensors",
-        "quant_preset": "auto",
-        "loras": [{"file": "anyflow2_h3_t2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
-        "refmods": [],
-        "aspect": "16:9",
-        "render_stages": 1,
-        "native_upscaler": "off",
-        "size": "1312x736",
-        "duration_s": 15,
-        "audio_mode": "generate",
-        "audio_lock_range": "",
-        "spark": True,
-        "ref_cache": "off",
-        "dwd_adapter": "",
-        "sampler": "euler",
-        "steps": 4,
-        "shift": "12/3",
-        "cfg": 1.0,
-        "crf": 16,
-        "pix_fmt": "yuv420p",
-        "cuda_graph": "off",
-        "swiglu_quant": "auto",
-        "seed": -1,
-        "vram_budget": "auto",
-        "ram_budget": "auto",
-        "window_blend": "auto",
-        "seamless_loop": False,
-        "remake_mode": False,
-        "pins": "",
-        "inpaint_enabled": False,
-        "facefix": False,
-        "storyboard_enabled": False,
-    },
-    "Ref2VA NVFP4 + Realism Portrait 9:16": {
+    "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)": {
+        "_builtin": True,
+        "category": "ref2va",
         "tab": "ref2va",
         "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
         "quant_preset": "auto",
@@ -639,7 +609,199 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "storyboard_enabled": False,
     },
-    "pi-H3 DWD 2-Step · พรีวิวด่วนพิเศษ ~15 วิ (16:9)": {
+    "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)": {
+        "_builtin": True,
+        "category": "ref2va",
+        "tab": "ref2va",
+        "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
+        "quant_preset": "auto",
+        "loras": [{"file": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "taomate:x2",
+        "size": "1312x736",
+        "duration_s": 15,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "auto",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 4,
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "step_cache": "off",
+        "spectral": "off",
+        "storyboard_enabled": False,
+    },
+    "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)": {
+        "_builtin": True,
+        "category": "ref2va",
+        "tab": "ref2va",
+        "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
+        "quant_preset": "auto",
+        "loras": [],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "1312x736",
+        "duration_s": 15,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "auto",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 20,
+        "shift": "12/3",
+        "cfg": 3.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "step_cache": "liteca",
+        "spectral": "off",
+        "storyboard_enabled": False,
+    },
+    # --- 2. วิดีโอจากข้อความ / ภาพเปิด-ปิด (T2V & FL2VA) ---
+    "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (16:9)": {
+        "_builtin": True,
+        "category": "t2v",
+        "tab": "t2v",
+        "checkpoint": "minimax_h3_fl2va_nvfp4.safetensors",
+        "quant_preset": "auto",
+        "loras": [{"file": "anyflow2_h3_t2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "1312x736",
+        "duration_s": 15,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "off",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 4,
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "storyboard_enabled": False,
+    },
+    "วิดีโอจากข้อความ/คีย์เฟรม · Reels/TikTok (9:16)": {
+        "_builtin": True,
+        "category": "t2v",
+        "tab": "t2v",
+        "checkpoint": "minimax_h3_fl2va_nvfp4.safetensors",
+        "quant_preset": "auto",
+        "loras": [{"file": "anyflow2_h3_t2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "refmods": [],
+        "aspect": "9:16",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "736x1312",
+        "duration_s": 15,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "off",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 4,
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "storyboard_enabled": False,
+    },
+    "วิดีโอต่อเนื่อง Long-Take 20 วิ · Pro (16:9)": {
+        "_builtin": True,
+        "category": "t2v",
+        "tab": "t2v",
+        "checkpoint": "minimax_h3_fl2va_nvfp4.safetensors",
+        "quant_preset": "auto",
+        "loras": [{"file": "anyflow2_h3_t2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "1312x736",
+        "duration_s": 20,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "off",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 4,
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "storyboard_enabled": False,
+    },
+    "เช็คมุมกล้องด่วน ~15 วิ · พรีวิว 2-Step (16:9)": {
+        "_builtin": True,
+        "category": "t2v",
         "tab": "t2v",
         "checkpoint": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
         "quant_preset": "int8",
@@ -674,7 +836,9 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "storyboard_enabled": False,
     },
-    "pi-H3 DWD 4-Step · พรีวิวเร็วพร้อมเสียง ~25 วิ (16:9)": {
+    "พรีวิววิดีโอพร้อมเสียง ~25 วิ · 4-Step (16:9)": {
+        "_builtin": True,
+        "category": "t2v",
         "tab": "t2v",
         "checkpoint": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
         "quant_preset": "int8",
@@ -709,83 +873,10 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "storyboard_enabled": False,
     },
-        "H3-Image 16.82MP ภาพนิ่งคมชัดสูง (NVFP4)": {
-        "tab": "image",
-        "image_engine": "h3",
-        "checkpoint": "minimax_h3_image_nvfp4.safetensors",
-        "quant_preset": "auto",
-        "loras": [],
-        "refmods": [],
-        "aspect": "16:9",
-        "render_stages": 1,
-        "native_upscaler": "off",
-        "size": "4736x3552",
-        "duration_s": 3,
-        "audio_mode": "none",
-        "audio_lock_range": "",
-        "spark": True,
-        "ref_cache": "off",
-        "dwd_adapter": "",
-        "sampler": "euler",
-        "steps": 6,
-        "shift": "3/3",
-        "cfg": 1.0,
-        "crf": 16,
-        "pix_fmt": "yuv420p",
-        "cuda_graph": "off",
-        "swiglu_quant": "auto",
-        "seed": -1,
-        "vram_budget": "auto",
-        "ram_budget": "auto",
-        "window_blend": "auto",
-        "seamless_loop": False,
-        "remake_mode": False,
-        "pins": "",
-        "inpaint_enabled": False,
-        "facefix": False,
-        "storyboard_enabled": False,
-    },
-    "Ideogram 4.6 · ภาพนิ่ง & ตัวอักษรคมชัด (12-Step)": {
-        "tab": "image",
-        "image_engine": "ideogram",
-        "checkpoint": "ideogram_4.6_int8_convrot.safetensors",
-        "quant_preset": "int8",
-        "text_quant": "int8",
-        "snapback": True,
-        "loras": [],
-        "refmods": [],
-        "aspect": "1:1",
-        "render_stages": 1,
-        "native_upscaler": "off",
-        "size": "1024x1024",
-        "duration_s": 3,
-        "audio_mode": "none",
-        "audio_lock_range": "",
-        "spark": True,
-        "ref_cache": "off",
-        "dwd_adapter": "",
-        "sampler": "euler",
-        "steps": 12,
-        "shift": "3/3",
-        "cfg": 1.0,
-        "crf": 16,
-        "pix_fmt": "yuv420p",
-        "cuda_graph": "off",
-        "swiglu_quant": "auto",
-        "seed": -1,
-        "vram_budget": "auto",
-        "ram_budget": "auto",
-        "window_blend": "auto",
-        "seamless_loop": False,
-        "remake_mode": False,
-        "pins": "",
-        "inpaint_enabled": False,
-        "facefix": False,
-        "step_cache": "off",
-        "spectral": "off",
-        "storyboard_enabled": False,
-    },
-    "Viggle Remake · สลับตัวละครตามคลิปต้นแบบ (6-Step)": {
+    # --- 3. สลับตัวละครตามคลิปต้นแบบ (Viggle Remake) ---
+    "สลับคนในคลิปตามต้นแบบ · Viggle Remake (16:9)": {
+        "_builtin": True,
+        "category": "remake",
         "tab": "ref2va",
         "checkpoint": "viggle-remake-swap-int4.safetensors",
         "quant_preset": "auto",
@@ -824,25 +915,29 @@ DEFAULT_PRESETS = {
         "spectral": "off",
         "storyboard_enabled": False,
     },
-    "High-Detail 12-Step + LiteCa · คมชัดสูงเร่งสปีด 1.8× (16:9)": {
-        "tab": "ref2va",
-        "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
+    # --- 4. ภาพนิ่งคมชัด & ตัวหนังสือ (H3-Image & Ideogram 4.6) ---
+    "ภาพถ่ายคนจริงผิวเนียน 2.5K · H3-Image (9:16)": {
+        "_builtin": True,
+        "category": "image",
+        "tab": "image",
+        "image_engine": "h3",
+        "checkpoint": "minimax_h3_image_nvfp4.safetensors",
         "quant_preset": "auto",
         "loras": [],
         "refmods": [],
-        "aspect": "16:9",
+        "aspect": "9:16",
         "render_stages": 1,
         "native_upscaler": "off",
-        "size": "1312x736",
-        "duration_s": 15,
-        "audio_mode": "generate",
+        "size": "1440x2560",
+        "duration_s": 3,
+        "audio_mode": "none",
         "audio_lock_range": "",
         "spark": True,
-        "ref_cache": "auto",
+        "ref_cache": "off",
         "dwd_adapter": "",
         "sampler": "euler",
-        "steps": 12,
-        "shift": "12/3",
+        "steps": 6,
+        "shift": "3/3",
         "cfg": 1.0,
         "crf": 16,
         "pix_fmt": "yuv420p",
@@ -857,29 +952,112 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
-        "step_cache": "liteca",
-        "spectral": "on",
         "storyboard_enabled": False,
     },
-    "Cinema 2K · AnyFlow2 + อัพสเกล TaoMate-RefVSR (16:9)": {
-        "tab": "ref2va",
-        "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
+    "ภาพถ่ายสตูดิโอคมชัด 2.5K · H3-Image (16:9)": {
+        "_builtin": True,
+        "category": "image",
+        "tab": "image",
+        "image_engine": "h3",
+        "checkpoint": "minimax_h3_image_nvfp4.safetensors",
         "quant_preset": "auto",
-        "loras": [{"file": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "loras": [],
         "refmods": [],
         "aspect": "16:9",
         "render_stages": 1,
-        "native_upscaler": "taomate:x2",
-        "size": "1312x736",
-        "duration_s": 15,
-        "audio_mode": "generate",
+        "native_upscaler": "off",
+        "size": "2560x1440",
+        "duration_s": 3,
+        "audio_mode": "none",
         "audio_lock_range": "",
         "spark": True,
-        "ref_cache": "auto",
+        "ref_cache": "off",
         "dwd_adapter": "",
         "sampler": "euler",
-        "steps": 4,
-        "shift": "12/3",
+        "steps": 6,
+        "shift": "3/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "storyboard_enabled": False,
+    },
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (9:16)": {
+        "_builtin": True,
+        "category": "image",
+        "tab": "image",
+        "image_engine": "ideogram",
+        "checkpoint": "ideogram_4.6_int8_convrot.safetensors",
+        "quant_preset": "int8",
+        "text_quant": "int8",
+        "snapback": True,
+        "loras": [],
+        "refmods": [],
+        "aspect": "9:16",
+        "render_stages": 1,
+        "native_upscaler": "seedvr2:x2",
+        "size": "736x1312",
+        "duration_s": 3,
+        "audio_mode": "none",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "off",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 12,
+        "shift": "3/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "step_cache": "off",
+        "spectral": "off",
+        "storyboard_enabled": False,
+    },
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (16:9)": {
+        "_builtin": True,
+        "category": "image",
+        "tab": "image",
+        "image_engine": "ideogram",
+        "checkpoint": "ideogram_4.6_int8_convrot.safetensors",
+        "quant_preset": "int8",
+        "text_quant": "int8",
+        "snapback": True,
+        "loras": [],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "seedvr2:x2",
+        "size": "1312x736",
+        "duration_s": 3,
+        "audio_mode": "none",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "off",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 12,
+        "shift": "3/3",
         "cfg": 1.0,
         "crf": 16,
         "pix_fmt": "yuv420p",
@@ -1045,7 +1223,7 @@ def parse_tela_preset_txt_file(txt_path: Path) -> tuple[str, dict] | None:
         "aspect": "1:1" if is_ideo else "16:9",
         "render_stages": 1,
         "native_upscaler": "off",
-        "size": "1024x1024" if is_ideo else ("4736x3552" if is_img else "1312x736"),
+        "size": "1024x1024" if is_ideo else ("5472x3072" if is_img else "1312x736"),
         "duration_s": 3 if is_img else 15,
         "audio_mode": "none" if is_img else "generate",
         "audio_lock_range": "",
@@ -1340,20 +1518,57 @@ def sync_presets_catalog() -> tuple[dict, list[str]]:
                 file_existed = False
 
         changed = not file_existed
-        # Prune any system/upstream preset that the user previously deleted (e.g. after extracting a fresh zip)
+        retired_builtin_lower = {
+            "anyflow2 4-step · ref2va เร็วพิเศษ (16:9)",
+            "anyflow2 4-step · fl2va,t2v เร็วพิเศษ (16:9)",
+            "ref2va nvfp4 + realism portrait 9:16",
+            "pi-h3 dwd 2-step · พรีวิวด่วนพิเศษ ~15 วิ (16:9)",
+            "pi-h3 dwd 4-step · พรีวิวเร็วพร้อมเสียง ~25 วิ (16:9)",
+            "viggle remake · สลับตัวละครตามคลิปต้นแบบ (6-step)",
+            "high-detail 12-step + liteca · คมชัดสูงเร่งสปีด 1.8× (16:9)",
+            "cinema 2k · anyflow2 + อัพสเกล taomate-refvsr (16:9)",
+            "h3-image 16.82mp ภาพนิ่งคมชัดสูง (nvfp4)",
+            "ideogram 4.6 · ภาพนิ่ง & ตัวอักษรคมชัด (12-step)",
+            "h3-image · ภาพถ่ายผิวเนียนสมจริง 2.5k (9:16)",
+            "h3-image · ภาพนิ่งคมชัดสูงสตูดิโอ 2.5k (16:9)",
+            "ideogram 4.6 · ภาพนิ่ง & ตัวอักษรผิวเนียน + seedvr2 (9:16)",
+            "ideogram 4.6 · ภาพนิ่ง & ตัวอักษรผิวเนียน + seedvr2 (16:9)",
+            "วิดีโอตัวละครพูดได้ · เร็วมาตรฐาน (แนวนอน 16:9)",
+            "วิดีโอตัวละครพูดได้ · สมจริงแนวตั้ง reels/tiktok (9:16)",
+            "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2k (แนวนอน 16:9)",
+            "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-step (แนวนอน 16:9)",
+            "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-step (16:9)",
+            "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (แนวนอน 16:9)",
+            "เช็คมุมกล้องด่วน ~15 วิ · พรีวิว 2-step (แนวนอน 16:9)",
+            "พรีวิววิดีโอพร้อมเสียง ~25 วิ · 4-step (แนวนอน 16:9)",
+            "สลับคนในคลิปตามต้นแบบ · viggle remake (แนวนอน 16:9)",
+            "ภาพถ่ายคนจริงผิวเนียน 2.5k · h3-image (แนวตั้ง 9:16)",
+            "ภาพถ่ายสตูดิโอคมชัด 2.5k · h3-image (แนวนอน 16:9)",
+            "ภาพนิ่งพร้อมตัวหนังสือคมชัด · ideogram + เกลี่ยผิว (แนวตั้ง 9:16)",
+            "ภาพนิ่งพร้อมตัวหนังสือคมชัด · ideogram + เกลี่ยผิว (แนวนอน 16:9)",
+        }
+        # Prune retired legacy built-ins or system/upstream presets that the user previously deleted
         for existing_key in list(current.keys()):
             ek_low = existing_key.lower()
+            if ek_low in retired_builtin_lower:
+                del current[existing_key]
+                changed = True
+                continue
             up_f = str((current.get(existing_key) or {}).get("_upstream_file") or "").strip().lower()
             is_sys = (ek_low in system_keys_lower) or bool(up_f)
             if is_sys and (ek_low in deleted_lower or (up_f and f"upstream:{up_f}" in deleted_lower)):
                 del current[existing_key]
                 changed = True
+            elif ek_low in system_keys_lower and isinstance(current.get(existing_key), dict):
+                if not current[existing_key].get("_builtin"):
+                    current[existing_key]["_builtin"] = True
+                    changed = True
 
         # Restore any user-created custom presets from %APPDATA%\TelaStudioPro\user_presets.json across fresh zip upgrades
         user_backup = _load_user_custom_presets_backup()
         for u_name, u_data in user_backup.items():
             un_low = u_name.lower()
-            if un_low in deleted_lower:
+            if un_low in deleted_lower or un_low in retired_builtin_lower:
                 continue
             if not any(k.lower() == un_low for k in current) and isinstance(u_data, dict):
                 current[u_name] = u_data
@@ -2379,6 +2594,36 @@ def find_taomate_upsampler_and_adapter() -> tuple[str, str]:
                     adapter = str(p)
                     break
     return upsampler, adapter
+
+
+def detect_installed_upscaler_flags() -> dict:
+    has_relay_x2 = False
+    has_relay_x4 = False
+    has_seed_3b = False
+    has_seed_7b = False
+    for root in (TELA_MODELS, COMFY_MODELS):
+        dm_dir = root / "diffusion_models"
+        if not dm_dir.is_dir():
+            continue
+        for f in dm_dir.glob("*.safetensors"):
+            low = f.name.lower()
+            if "relayvsr" in low:
+                if "x4" in low:
+                    has_relay_x4 = True
+                else:
+                    has_relay_x2 = True
+            elif "seedvr" in low:
+                if "7b" in low:
+                    has_seed_7b = True
+                else:
+                    has_seed_3b = True
+    return {
+        "relay_x2": has_relay_x2,
+        "relay_x4": has_relay_x4,
+        "taomate_x2": bool(find_taomate_upsampler_and_adapter()[0]),
+        "seedvr2_3b": has_seed_3b,
+        "seedvr2_7b": has_seed_7b,
+    }
 
 
 def ensure_ascii_path_for_tela(path_str: str) -> str:
@@ -3412,6 +3657,7 @@ class RenderManager:
             logs_out = list(self.logs)
             if self.live_hud_summary:
                 logs_out.append("▶ " + self.live_hud_summary)
+            out_exists = bool(self.output_path and Path(self.output_path).is_file())
             return {
                 "running": self.running,
                 "using_warm_engine": self.using_warm_engine,
@@ -3425,8 +3671,8 @@ class RenderManager:
                 "sec_per_step": round(self.sec_per_step, 2) if self.sec_per_step is not None else None,
                 "command": self.command_str,
                 "logs": logs_out[-160:],
-                "output_path": self.output_path,
-                "output_url": self.output_url,
+                "output_path": self.output_path if out_exists else "",
+                "output_url": self.output_url if out_exists else "",
                 "output_kind": self.output_kind,
                 "output_size_label": self.output_size_label,
                 "live_preview_seq": self._live_preview_seq,
@@ -4290,16 +4536,81 @@ class RenderManager:
             if live_preview_on:
                 cmd += ["--preview-scale", "2"]
 
-            # Native C++/CUDA Upscaler (--upscaler relayvsr / seedvr2 / seedvr2-7b or --latent-upscaler TaoMate-RefVSR 2K)
+            # Native C++/CUDA Upscaler (--upscaler relayvsr / seedvr2 / seedvr2-7b / auto:x2 or --latent-upscaler TaoMate-RefVSR 2K)
             native_upscaler_raw = (payload.get("native_upscaler") or "off").strip()
+            native_upscaler_requested = native_upscaler_raw
             native_upscaler_spec = ""
+            if render_stages == 1 and not dub_enabled and native_upscaler_raw and native_upscaler_raw.lower() != "off":
+                up_flags = detect_installed_upscaler_flags()
+                low_up = native_upscaler_raw.lower()
+                m_base_wh = re.match(r"^(\d+)x(\d+)$", size_clean)
+                base_mp = ((int(m_base_wh.group(1)) * int(m_base_wh.group(2))) / 1_000_000.0) if (m_base_wh and not omit_size) else 1.0
+
+                if low_up in {"auto", "auto:x2"}:
+                    if out_kind == "image" and base_mp >= 3.0:
+                        native_upscaler_raw = "off"
+                        extra_notes.append(
+                            f"ℹ ภาพต้นฉบับมีความละเอียดสูงอยู่แล้ว ({size_label}) — ระบบอัพสเกลอัตโนมัติข้ามการขยายซ้ำเพื่อคงความเนียนของผิวและประหยัดเวลา"
+                        )
+                    elif out_kind == "image" and up_flags["seedvr2_3b"]:
+                        native_upscaler_raw = "seedvr2:x2"
+                        extra_notes.append("✨ อัพสเกลอัตโนมัติ (โหมดภาพนิ่ง): เลือกใช้ SeedVR2 3B ×2 เพื่อผิวเนียนละเอียดและตัวอักษรคมชัด")
+                    elif out_kind == "image" and up_flags["seedvr2_7b"]:
+                        native_upscaler_raw = "seedvr2-7b:x2"
+                        extra_notes.append("✨ อัพสเกลอัตโนมัติ (โหมดภาพนิ่ง): เลือกใช้ SeedVR2 7B ×2 เพื่อรายละเอียดผิวระดับมาสเตอร์")
+                    elif up_flags["relay_x2"]:
+                        native_upscaler_raw = "relayvsr:x2"
+                        extra_notes.append("✨ อัพสเกลอัตโนมัติ: เลือกใช้ RelayVSR ×2 ให้เข้ากับโมเดลที่เลือก")
+                    elif (
+                        out_kind == "video"
+                        and not is_ideogram_ckpt
+                        and not is_windowed
+                        and not storyboard_enabled
+                        and not extend_enabled
+                        and not inpaint_enabled
+                        and not remake_mode
+                        and not dwd_resolved
+                        and up_flags["taomate_x2"]
+                    ):
+                        native_upscaler_raw = "taomate:x2"
+                        extra_notes.append("✨ อัพสเกลอัตโนมัติ: เลือกใช้ TaoMate-RefVSR 2K ×2 ให้เข้ากับงานวิดีโอ H3")
+                    elif up_flags["seedvr2_3b"]:
+                        native_upscaler_raw = "seedvr2:x2"
+                        extra_notes.append("✨ อัพสเกลอัตโนมัติ: เลือกใช้ SeedVR2 3B ×2 ตามโมเดลที่มีในเครื่อง")
+                    elif up_flags["seedvr2_7b"]:
+                        native_upscaler_raw = "seedvr2-7b:x2"
+                        extra_notes.append("✨ อัพสเกลอัตโนมัติ: เลือกใช้ SeedVR2 7B ×2 ตามโมเดลที่มีในเครื่อง")
+                    else:
+                        native_upscaler_raw = "off"
+                        extra_notes.append(
+                            "ℹ เปิดอัพสเกลอัตโนมัติไว้ แต่ในเครื่องยังไม่มีไฟล์โมเดล Upscaler — เรนเดอร์ขนาดปกติให้ก่อน (กดดาวน์โหลดฟรีได้ที่ ⚙ ตั้งค่าระบบ/โมเดล)"
+                        )
+                elif low_up.startswith("seedvr2") and not up_flags["seedvr2_3b"] and not up_flags["seedvr2_7b"]:
+                    native_upscaler_raw = "off"
+                    extra_notes.append(
+                        "ℹ พรีเซ็ตนี้แนะนำ SeedVR2 สำหรับเกลี่ยผิว แต่ในเครื่องยังไม่มีไฟล์ SeedVR2 — เรนเดอร์ขนาดปกติให้ก่อน (กดดาวน์โหลดฟรีได้ที่ ⚙ ตั้งค่าระบบ/โมเดล)"
+                    )
+                elif low_up.startswith("seedvr2:") and not up_flags["seedvr2_3b"] and up_flags["seedvr2_7b"]:
+                    native_upscaler_raw = "seedvr2-7b:x2"
+                elif low_up.startswith("taomate") and (is_ideogram_ckpt or out_kind != "video"):
+                    # Auto-heal when user left TaoMate selected and switched to Still Image mode
+                    if up_flags["seedvr2_3b"]:
+                        native_upscaler_raw = "seedvr2:x2"
+                        extra_notes.append("ℹ สลับตัวอัพสเกลจาก TaoMate 2K (เฉพาะวิดีโอ) เป็น SeedVR2 3B ×2 ให้เข้ากับโหมดภาพนิ่งอัตโนมัติ")
+                    elif up_flags["seedvr2_7b"]:
+                        native_upscaler_raw = "seedvr2-7b:x2"
+                        extra_notes.append("ℹ สลับตัวอัพสเกลจาก TaoMate 2K (เฉพาะวิดีโอ) เป็น SeedVR2 7B ×2 ให้เข้ากับโหมดภาพนิ่งอัตโนมัติ")
+                    elif up_flags["relay_x2"]:
+                        native_upscaler_raw = "relayvsr:x2"
+                        extra_notes.append("ℹ สลับตัวอัพสเกลจาก TaoMate 2K (เฉพาะวิดีโอ) เป็น RelayVSR ×2 ให้เข้ากับโหมดภาพนิ่งอัตโนมัติ")
+
             if render_stages == 1 and not dub_enabled and native_upscaler_raw and native_upscaler_raw.lower() != "off":
                 if native_upscaler_raw.lower().startswith("taomate"):
                     tm_up, tm_ad = find_taomate_upsampler_and_adapter()
                     if not tm_up:
                         return {
                             "ok": False,
-                            "error": "ยังไม่ได้ดาวน์โหลดโมเดล 'TaoMate-RefVSR 2K' — สามารถกดดาวน์โหลดฟรีได้ที่เมนู ⚙ ตั้งค่าระบบ → แท็บ ⬇ ดาวน์โหลดโมเดล ครับ",
+                            "error": "ยังไม่ได้ดาวน์โหลดโมเดล 'TaoMate-RefVSR 2K' — สามารถกดดาวน์โหลดฟรีได้ที่เมนู ⚙ ตั้งค่าระบบ/โมเดล ครับ",
                         }
                     if is_ideogram_ckpt or out_kind != "video":
                         return {"ok": False, "error": "ตัวอัพสเกล TaoMate-RefVSR 2K รองรับเฉพาะงานวิดีโอ MiniMax-H3 ครับ (สำหรับภาพนิ่งแนะนำเลือก RelayVSR ×2 หรือ SeedVR2)"}
@@ -4597,13 +4908,27 @@ class RenderManager:
             if not any(str(src_path).lower().startswith(r.lower()) for r in allowed_roots):
                 return {"ok": False, "error": "อนุญาตให้อัพสเกลเฉพาะไฟล์ในโฟลเดอร์ outputs หรือไฟล์ที่อัปโหลดเข้าโปรแกรมเท่านั้นครับ"}
 
-            up_spec = (payload.get("upscaler") or "relayvsr:x2").strip()
-            if up_spec.lower() in ("", "off"):
-                up_spec = "relayvsr:x2"
+            is_vid = src_path.suffix.lower() in {".mp4", ".mov", ".mkv", ".webm"}
+            up_spec = (payload.get("upscaler") or "auto:x2").strip()
+            if up_spec.lower() in ("", "off", "auto", "auto:x2") or (up_spec.lower().startswith("taomate") and not is_vid):
+                up_flags = detect_installed_upscaler_flags()
+                if not is_vid and up_flags["seedvr2_3b"]:
+                    up_spec = "seedvr2:x2"
+                elif not is_vid and up_flags["seedvr2_7b"]:
+                    up_spec = "seedvr2-7b:x2"
+                elif up_flags["relay_x2"]:
+                    up_spec = "relayvsr:x2"
+                elif is_vid and up_flags["taomate_x2"]:
+                    up_spec = "taomate:x2"
+                elif up_flags["seedvr2_3b"]:
+                    up_spec = "seedvr2:x2"
+                elif up_flags["seedvr2_7b"]:
+                    up_spec = "seedvr2-7b:x2"
+                else:
+                    up_spec = "relayvsr:x2"
             if not re.match(r"^[A-Za-z0-9._\-:=]+$", up_spec) or ".." in up_spec:
                 return {"ok": False, "error": "รูปแบบคำสั่ง --upscaler ไม่ถูกต้องครับ"}
 
-            is_vid = src_path.suffix.lower() in {".mp4", ".mov", ".mkv", ".webm"}
             out_kind = "video" if is_vid else "image"
             out_ext = ".mp4" if is_vid else ".png"
             up_scale_m = re.search(r":x([24])", up_spec, flags=re.IGNORECASE)
@@ -6686,6 +7011,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 clean_entry = dict(renamed_from_entry)
                 if matched_key.lower() != new_name.lower():
                     clean_entry.pop("_upstream_file", None)
+                    clean_entry.pop("_builtin", None)
                 rebuilt: dict = {}
                 for k, v in presets.items():
                     if k == matched_key:
@@ -7261,22 +7587,16 @@ class StudioHandler(BaseHTTPRequestHandler):
             payload = self._read_json()
             target = (payload.get("path") or "").strip()
             try:
+                OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+                open_dir = OUTPUT_DIR.resolve()
+                if target and Path(target).exists():
+                    p_t = Path(target).resolve()
+                    open_dir = p_t if p_t.is_dir() else p_t.parent
                 if IS_WINDOWS:
-                    if target and Path(target).exists():
-                        p_t = Path(target)
-                        if p_t.is_dir():
-                            os.startfile(str(p_t))
-                        else:
-                            subprocess.Popen(["explorer.exe", f"/select,{p_t}"])
-                    else:
-                        os.startfile(str(OUTPUT_DIR))
-                    self._send_json({"ok": True})
+                    _open_folder_foreground_windows(open_dir)
+                    self._send_json({"ok": True, "folder": str(open_dir)})
                     return
                 # Linux Desktop vs Headless Cloud
-                open_dir = OUTPUT_DIR
-                if target and Path(target).exists():
-                    p_t = Path(target)
-                    open_dir = p_t if p_t.is_dir() else p_t.parent
                 has_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
                 if has_gui and shutil.which("xdg-open"):
                     subprocess.Popen(["xdg-open", str(open_dir)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -7286,6 +7606,131 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         self.send_error(HTTPStatus.NOT_FOUND, "Unknown endpoint")
+
+
+def _open_folder_foreground_windows(open_dir: Path) -> None:
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    user32.EnumWindows.argtypes = [WNDENUMPROC, wintypes.LPARAM]
+    user32.EnumWindows.restype = wintypes.BOOL
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.IsIconic.restype = wintypes.BOOL
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+    user32.AttachThreadInput.restype = wintypes.BOOL
+    user32.SetWindowPos.argtypes = [
+        wintypes.HWND,
+        wintypes.HWND,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    ]
+    user32.SetWindowPos.restype = wintypes.BOOL
+    user32.BringWindowToTop.argtypes = [wintypes.HWND]
+    user32.BringWindowToTop.restype = wintypes.BOOL
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.restype = wintypes.BOOL
+    kernel32.GetCurrentThreadId.argtypes = []
+    kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+
+    def _scan_explorer_windows() -> list[tuple[int, str]]:
+        found: list[tuple[int, str]] = []
+        cls_buf = ctypes.create_unicode_buffer(64)
+        txt_buf = ctypes.create_unicode_buffer(512)
+
+        def _cb(hwnd, _lparam):
+            if hwnd and user32.IsWindowVisible(hwnd):
+                user32.GetClassNameW(hwnd, cls_buf, 64)
+                if cls_buf.value in ("CabinetWClass", "ExploreWClass"):
+                    user32.GetWindowTextW(hwnd, txt_buf, 512)
+                    found.append((int(hwnd), txt_buf.value or ""))
+            return True
+
+        cb_fn = WNDENUMPROC(_cb)
+        user32.EnumWindows(cb_fn, 0)
+        return found
+
+    def _bring_hwnd_to_front(hwnd: int) -> None:
+        SW_RESTORE = 9
+        HWND_TOPMOST = wintypes.HWND(-1)
+        HWND_NOTOPMOST = wintypes.HWND(-2)
+        SWP_FLAGS = 0x0001 | 0x0002 | 0x0040  # SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+
+        fg_hwnd = user32.GetForegroundWindow()
+        fg_tid = user32.GetWindowThreadProcessId(fg_hwnd, None) if fg_hwnd else 0
+        cur_tid = kernel32.GetCurrentThreadId()
+        attached = False
+        if fg_tid and fg_tid != cur_tid:
+            attached = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+        try:
+            user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_FLAGS)
+            user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_FLAGS)
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                user32.AttachThreadInput(cur_tid, fg_tid, False)
+
+    before_hwnds = {h for h, _ in _scan_explorer_windows()}
+    try:
+        user32.AllowSetForegroundWindow(-1)
+    except Exception:
+        pass
+    os.startfile(str(open_dir))
+
+    folder_name_low = open_dir.name.lower()
+    full_path_low = str(open_dir).lower()
+
+    def _wait_and_raise() -> None:
+        deadline = time.monotonic() + 1.6
+        time.sleep(0.08)
+        while time.monotonic() < deadline:
+            wins = _scan_explorer_windows()
+            target_hwnd = 0
+            for h, title in wins:
+                if h not in before_hwnds:
+                    target_hwnd = h
+                    break
+            if not target_hwnd:
+                for h, title in wins:
+                    t_low = title.strip().lower()
+                    if (
+                        t_low == folder_name_low
+                        or t_low.startswith(folder_name_low + " ")
+                        or t_low.startswith(folder_name_low + " -")
+                        or full_path_low in t_low
+                    ):
+                        target_hwnd = h
+                        break
+            if target_hwnd:
+                try:
+                    _bring_hwnd_to_front(target_hwnd)
+                except Exception:
+                    pass
+                return
+            time.sleep(0.06)
+
+    threading.Thread(target=_wait_and_raise, daemon=True).start()
 
 
 def main():

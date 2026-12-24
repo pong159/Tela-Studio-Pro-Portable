@@ -25,12 +25,12 @@
       }
     } catch {}
   </script>
-  <title>Tela Studio Pro v1.3.3 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
+  <title>Tela Studio Pro v1.3.4 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=1.3.3">
+  <link rel="stylesheet" href="/styles.css?v=1.3.4">
 </head>
 <body class="widescreen-fit">
   <!-- ================= TOP HEADER BAR ================= -->
@@ -215,9 +215,10 @@
             <h2 class="card-title"><span class="dot"></span>⭐ Preset ค่าที่ชอบ</h2>
             <button
               type="button"
-              class="pill-count pill-count-btn"
+              class="pill-count pill-count-btn pill-num-orange"
               id="preset-count"
-            >0 รายการ</button>
+              aria-label="จัดการรายการ Preset ทั้งหมด"
+            >0</button>
           </div>
           <button
             type="button"
@@ -228,15 +229,23 @@
           </button>
         </div>
         <div class="preset-row">
-          <div class="clearable-input">
+          <div class="clearable-input preset-combobox-wrap" id="preset-combobox-wrap">
             <label for="preset-input" class="sr-only">ชื่อ Preset</label>
-            <input type="text" id="preset-input" name="preset_name" list="preset-datalist" autocomplete="off" value="" placeholder="เลือกหรือตั้งชื่อ Preset...">
-            <datalist id="preset-datalist"></datalist>
-            <button type="button" class="clear-x" id="btn-clear-preset" aria-label="ล้างช่องชื่อ" title="ล้างช่องชื่อ">
+            <input type="text" id="preset-input" name="preset_name" autocomplete="off" value="" placeholder="คลิกเลือก Preset หรือพิมพ์ชื่อใหม่เพื่อเซฟ...">
+            <button type="button" class="clear-x preset-clear-x" id="btn-clear-preset" aria-label="ล้างช่องชื่อ" title="ล้างช่องชื่อ">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false">
                 <path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>
               </svg>
             </button>
+            <button
+              type="button"
+              class="preset-caret-btn"
+              id="btn-toggle-preset-popover"
+              aria-label="เปิดรายการเลือก Preset แบบแบ่งหมวดหมู่"
+              aria-expanded="false"
+              aria-controls="preset-picker-popover"
+              title="เปิดรายการ Preset แยกตามหมวดหมู่"
+            >▼</button>
           </div>
           <button type="button" class="btn-emerald" id="btn-save-preset" title="บันทึกค่าปัจจุบันเป็น Preset">💾 เซฟ</button>
           <button type="button" class="btn-danger-icon" id="btn-delete-preset" title="ลบ Preset นี้">🗑️</button>
@@ -247,7 +256,7 @@
       <!-- 2. Main Checkpoint + Precision + Fast DWD Preview + Image Engine Switcher -->
       <article class="card">
         <div class="card-head">
-          <h2 class="card-title"><span class="dot"></span>โมเดลหลัก (Checkpoint) <span class="pill-count" id="ckpt-count-badge">0 โมเดล</span></h2>
+          <h2 class="card-title"><span class="dot"></span>โมเดลหลัก (Checkpoint) <span class="pill-count pill-num-orange" id="ckpt-count-badge">0</span></h2>
         </div>
 
         <!-- Image Tab Only: MiniMax H3-Image vs Ideogram 4.6 dev Engine Switcher -->
@@ -292,7 +301,7 @@
       <!-- 3. LoRA Stack -->
       <article class="card" id="card-lora">
         <div class="card-head">
-          <h2 class="card-title"><span class="dot"></span>รายการ LoRA <span class="pill-count" id="lora-count-badge">0 ไฟล์</span></h2>
+          <h2 class="card-title"><span class="dot"></span>รายการ LoRA <span class="pill-count pill-num-orange" id="lora-count-badge">0</span></h2>
           <div class="inline-btns">
             <button type="button" class="btn-add-emerald" id="btn-add-lora">+ เพิ่ม LoRA</button>
           </div>
@@ -313,8 +322,8 @@
           <h2 class="card-title"><span class="dot"></span>ไฟล์อ้างอิง (ลากวาง / คลิกเลือก)</h2>
           <div class="inline-btns">
             <button type="button" class="btn-add-emerald" id="btn-add-pic">+ ภาพ</button>
-            <button type="button" class="btn-add-emerald" id="btn-add-vid">+ วิดีโอ</button>
             <button type="button" class="btn-add-emerald" id="btn-add-aud">+ เสียง</button>
+            <button type="button" class="btn-add-emerald" id="btn-add-vid">+ วิดีโอ</button>
           </div>
         </div>
 
@@ -343,6 +352,15 @@
           <div id="pic-slots" class="pic-slots-grid"></div>
         </div>
 
+        <!-- Audios (<Audio 1..N>) -->
+        <div id="ref-auds-group" class="ref-group">
+          <div class="ref-group-head">
+            <span>🔊 เสียงอ้างอิง (&lt;Audio 1..N&gt;)</span>
+            <span class="mini-muted" id="aud-slot-count">1 ช่อง</span>
+          </div>
+          <div id="aud-slots" class="single-slots-list"></div>
+        </div>
+
         <!-- Videos (<Video 1..N>) -->
         <details id="ref-vids-group" class="ref-group collapsible-card collapsible-subcard">
           <summary class="collapsible-card-summary ref-group-head">
@@ -358,15 +376,6 @@
           </summary>
           <div id="vid-slots" class="single-slots-list top-subcard-gap"></div>
         </details>
-
-        <!-- Audios (<Audio 1..N>) -->
-        <div id="ref-auds-group" class="ref-group">
-          <div class="ref-group-head">
-            <span>🔊 เสียงอ้างอิง (&lt;Audio 1..N&gt;)</span>
-            <span class="mini-muted" id="aud-slot-count">1 ช่อง</span>
-          </div>
-          <div id="aud-slots" class="single-slots-list"></div>
-        </div>
       </article>
 
       <!-- 5. RefMod Stack -->
@@ -450,7 +459,7 @@
       <!-- 5b. Seamless Video Continuation (--extend) & Lossless Audio Dubbing (--dub) (New in Tela v0.5.21+) -->
       <details class="card collapsible-card" id="card-extend-dub">
         <summary class="collapsible-card-summary">
-          <span class="card-title"><span class="dot"></span>⏩ ต่อความยาวคลิป (--extend) &amp; พากย์เสียงทับ (--dub)</span>
+          <span class="card-title"><span class="dot"></span>⏩ ต่อคลิป (--extend) &amp; พากย์เสียงทับ (--dub)</span>
           <span class="collapsible-summary-right">
             <span class="pro-lock-pill" data-pro-lock-badge hidden>🔒 Pro ฟรี</span>
             <span class="pill-count" id="extend-dub-active-pill" hidden></span>
@@ -642,7 +651,30 @@
             </button>
             <label for="history-select" class="sr-only">ประวัติผลงานล่าสุด</label>
             <select id="history-select" name="history_output" class="studio-select compact history-picker" title="เลือกดูผลงานที่เรนเดอร์ไว้ก่อนหน้า" hidden></select>
-            <span class="pill-count mono" id="stage-res-badge">1312 × 736</span>
+            <button
+              type="button"
+              class="mini-btn folder-icon-btn"
+              id="btn-reveal-file"
+              aria-label="เปิดโฟลเดอร์เก็บผลงาน"
+              title="เปิดโฟลเดอร์เก็บผลงาน (outputs)"
+            >
+              <svg class="folder-icon-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                <defs>
+                  <linearGradient id="folder-back-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#f59e0b"/>
+                    <stop offset="100%" stop-color="#d97706"/>
+                  </linearGradient>
+                  <linearGradient id="folder-front-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fbbf24"/>
+                    <stop offset="55%" stop-color="#f97316"/>
+                    <stop offset="100%" stop-color="#ea580c"/>
+                  </linearGradient>
+                </defs>
+                <path d="M2.5 6.2A2.2 2.2 0 0 1 4.7 4h4.5c.65 0 1.26.29 1.68.79l1.15 1.41h7.27a2.2 2.2 0 0 1 2.2 2.2v9.4a2.2 2.2 0 0 1-2.2 2.2H4.7a2.2 2.2 0 0 1-2.2-2.2V6.2Z" fill="url(#folder-back-grad)" stroke="#b45309" stroke-width="0.9"/>
+                <rect x="4.6" y="7.1" width="14.8" height="3.2" rx="1" fill="#ffffff" opacity="0.92"/>
+                <path d="M2.5 10.2A1.8 1.8 0 0 1 4.3 8.4h15.4a1.8 1.8 0 0 1 1.8 1.8v7.6A2.2 2.2 0 0 1 19.3 20H4.7a2.2 2.2 0 0 1-2.2-2.2v-7.6Z" fill="url(#folder-front-grad)" stroke="#c2410c" stroke-width="0.9"/>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -674,7 +706,6 @@
               id="btn-upscale-stage"
               hidden
             >⚡ อัพสเกล ×2</button>
-            <button type="button" class="mini-btn" id="btn-reveal-file">โฟลเดอร์</button>
             <button
               type="button"
               class="mini-btn stage-fs-btn"
@@ -685,13 +716,13 @@
                 <rect x="2.5" y="4.5" width="19" height="15" rx="2.2"/>
                 <path d="M6.5 10V8.2h2.2M17.5 10V8.2h-2.2M6.5 14v1.8h2.2M17.5 14v1.8h-2.2"/>
               </svg>
-              <span id="stage-fullframe-label">เปิดเต็มเฟรม</span>
+              <span id="stage-fullframe-label">ขยาย</span>
             </button>
             <button type="button" class="mini-btn stage-fs-btn" id="btn-stage-fullscreen">
               <svg class="stage-fs-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>
               </svg>
-              <span>เปิดเต็มสกรีน</span>
+              <span>เปิดเต็มจอ</span>
             </button>
           </div>
         </div>
@@ -831,6 +862,7 @@
               title="อัพสเกลวิดีโอและภาพนิ่งด้วยเอ็นจิน C++/CUDA ในตัว Tela v0.5.25 (ไม่ต้องพึ่ง ComfyUI · รองรับ RelayVSR, TaoMate-RefVSR 2K และ SeedVR2 พร้อมคงเสียงพูดเดิม 100%)"
             >
               <option value="off" selected>ปิด — เรนเดอร์ขนาดปกติ</option>
+              <option value="auto:x2">✨ อัตโนมัติ ×2 (เลือกตัวที่เข้ากับโมเดลให้เอง ★)</option>
               <option value="relayvsr:x2">⚡ RelayVSR ×2 (C++ เร็วพิเศษ ~3–5 วิ · แนะนำ ★)</option>
               <option value="taomate:x2">🎬 TaoMate-RefVSR 2K ×2 (ขยายวิดีโอ 2K คมกริบ · ใหม่ v0.5.24 ★)</option>
               <option value="relayvsr:x4">⚡ RelayVSR ×4 (ขยาย 4 เท่าความเร็วสูง)</option>
@@ -916,25 +948,17 @@
         </div>
 
         <div>
-          <div class="two-col-fields">
-            <div>
-              <label for="sampler-select" class="mini-label">Sampler</label>
-              <select id="sampler-select" name="sampler" class="studio-select compact">
-                <option value="lcm">lcm (Pika 6-Step ★)</option>
-                <option value="euler">euler (Base / Image / AnyFlow2)</option>
-                <option value="res_2s">res_2s (RES4LYF คมชัดสูง · ใหม่ ★)</option>
-                <option value="piflow">piflow (pi-H3 DWD เร็วพิเศษ)</option>
-                <option value="er_sde">er_sde (รายละเอียดพื้นผิวสูง)</option>
-              </select>
-            </div>
-            <div>
-              <label for="cfg-input" class="mini-label">CFG Scale</label>
-              <input type="number" id="cfg-input" name="cfg" class="mono" step="0.1" min="0" max="15" value="1.0">
-            </div>
-          </div>
+          <label for="sampler-select" class="mini-label">Sampler</label>
+          <select id="sampler-select" name="sampler" class="studio-select compact">
+            <option value="lcm">lcm (Pika 6-Step ★)</option>
+            <option value="euler">euler (Base / Image / AnyFlow2)</option>
+            <option value="res_2s">res_2s (RES4LYF คมชัดสูง · ใหม่ ★)</option>
+            <option value="piflow">piflow (pi-H3 DWD เร็วพิเศษ)</option>
+            <option value="er_sde">er_sde (รายละเอียดพื้นผิวสูง)</option>
+          </select>
         </div>
 
-        <div class="three-col-fields">
+        <div class="four-col-params">
           <div>
             <label for="steps-input" class="mini-label">Steps</label>
             <input type="number" id="steps-input" name="steps" class="mono" min="1" max="60" value="6">
@@ -942,6 +966,10 @@
           <div>
             <label for="shift-input" class="mini-label">Shift</label>
             <input type="text" id="shift-input" name="shift" class="mono" value="12/3">
+          </div>
+          <div>
+            <label for="cfg-input" class="mini-label">CFG Scale</label>
+            <input type="number" id="cfg-input" name="cfg" class="mono" step="0.1" min="0" max="15" value="1.0">
           </div>
           <div>
             <label for="seed-input" class="mini-label">Seed (-1=สุ่ม)</label>
@@ -1240,7 +1268,7 @@
     </div>
 
     <div class="hw-right-group">
-      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.3</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
+      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.4</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
     </div>
   </footer>
 
@@ -1628,7 +1656,6 @@
         <div class="version-card-head">
           <div>
             <div class="version-card-title">⚡ Tela Core Engine (C++/CUDA)</div>
-            <div class="version-card-sub">เอ็นจินประมวลผลหลักจาก <code>sfumato-ai/tela</code></div>
           </div>
         </div>
 
@@ -1661,12 +1688,6 @@
         <div class="version-card-head">
           <div>
             <div class="version-card-title">🎨 UI Version (Tela Studio Pro)</div>
-            <div class="version-card-sub">Modified by: Khumsub Reel (<code>@khumsubreel</code>)</div>
-            <div class="creator-social-links">
-              <a class="creator-social-pill is-fb" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">📘 Facebook: Khumsub Reel ↗</a>
-              <a class="creator-social-pill is-yt" href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">▶ YouTube: @khumsubreel ↗</a>
-              <a class="creator-social-pill is-gh" href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases" target="_blank" rel="noopener noreferrer">📦 เปิดหน้า GitHub Releases (Tela Studio Pro) ↗</a>
-            </div>
           </div>
         </div>
 
@@ -1689,6 +1710,46 @@
           <button type="button" class="btn-emerald" id="btn-apply-ui-update" hidden>⬆ อัปเดต UI ตอนนี้</button>
           <button type="button" class="mini-btn version-link-btn" id="btn-open-license">📜 สิทธิ์การใช้งาน (License)</button>
           <button type="button" class="mini-btn btn-coffee-support" id="btn-ver-open-donate" hidden>☕ เลี้ยงกาแฟผู้พัฒนา</button>
+          <div class="creator-logo-links">
+            <a
+              class="creator-logo-btn is-fb"
+              href="https://www.facebook.com/KhumsubReel"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook: Khumsub Reel"
+              title="Facebook: Khumsub Reel"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="11" fill="#1877F2"/>
+                <path fill="#FFFFFF" d="M15.12 15.1l.49-3.18h-3.05V9.86c0-.87.43-1.72 1.8-1.72h1.39V5.43s-1.26-.22-2.47-.22c-2.52 0-4.17 1.53-4.17 4.29v2.42H6.31v3.18h2.8V22.8a11.1 11.1 0 003.45 0V15.1h2.56z"/>
+              </svg>
+            </a>
+            <a
+              class="creator-logo-btn is-yt"
+              href="https://www.youtube.com/@khumsubreel"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="YouTube: @khumsubreel"
+              title="YouTube: @khumsubreel"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                <path fill="#FF0000" d="M22.54 6.42a2.78 2.78 0 00-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 00-1.95 1.96A29 29 0 001 12a29 29 0 00.46 5.58 2.78 2.78 0 001.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 001.95-1.96A29 29 0 0023 12a29 29 0 00-.46-5.58z"/>
+                <polygon fill="#FFFFFF" points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/>
+              </svg>
+            </a>
+            <a
+              class="creator-logo-btn is-gh"
+              href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub Releases: Tela Studio Pro"
+              title="GitHub Releases: Tela Studio Pro"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M12 1.27a11 11 0 00-3.48 21.46c.55.1.75-.24.75-.53v-1.85c-3.05.66-3.69-1.47-3.69-1.47-.5-1.27-1.22-1.6-1.22-1.6-.99-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.56 1.19 3.19.91.1-.71.38-1.19.69-1.46-2.44-.28-5-1.22-5-5.42 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .92-.3 3.02 1.13a10.5 10.5 0 015.5 0c2.1-1.43 3.02-1.13 3.02-1.13.6 1.51.22 2.63.11 2.91.7.77 1.13 1.75 1.13 2.95 0 4.21-2.57 5.14-5.02 5.41.39.34.74 1.01.74 2.04v3.02c0 .29.2.64.76.53A11 11 0 0012 1.27z"/>
+              </svg>
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -2093,6 +2154,33 @@
     </div>
   </dialog>
 
+  <!-- ================= GROUPED & FILTERABLE PRESET DROPDOWN POPOVER ================= -->
+  <div id="preset-picker-popover" popover="auto" class="lora-picker-popover preset-picker-popover">
+    <search class="lora-picker-search-bar">
+      <label for="preset-picker-search" class="visually-hidden">พิมพ์ค้นหา Preset</label>
+      <input
+        type="search"
+        id="preset-picker-search"
+        name="preset_search"
+        placeholder="🔍 ค้นหา Preset (เช่น พูดได้, ภาพนิ่ง, ตัวหนังสือ, 9:16, 2K)..."
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        autocomplete="off"
+        enterkeyhint="done"
+      >
+      <span class="pill-count pill-num-orange mono" id="preset-picker-match-count" role="status" aria-live="polite">0</span>
+    </search>
+    <div class="preset-cat-pills" id="preset-cat-pills" role="group" aria-label="กรองหมวดหมู่ Preset">
+      <button type="button" class="preset-cat-pill is-active" data-preset-cat="all" aria-pressed="true">ทั้งหมด</button>
+      <button type="button" class="preset-cat-pill" data-preset-cat="ref2va" aria-pressed="false">🎭 ตัวละครพูด</button>
+      <button type="button" class="preset-cat-pill" data-preset-cat="t2v" aria-pressed="false">🎬 ข้อความ/คีย์เฟรม</button>
+      <button type="button" class="preset-cat-pill" data-preset-cat="image" aria-pressed="false">🖼️ ภาพนิ่ง</button>
+      <button type="button" class="preset-cat-pill" data-preset-cat="mine" aria-pressed="false">⭐ ปักหมุด/ของฉัน</button>
+    </div>
+    <div class="lora-picker-options preset-picker-options" id="preset-picker-options"></div>
+  </div>
+
   <!-- ================= SEARCHABLE CHECKPOINT DROPDOWN POPOVER ================= -->
   <div id="ckpt-picker-popover" popover="auto" class="lora-picker-popover ckpt-picker-popover">
     <search class="lora-picker-search-bar">
@@ -2108,7 +2196,7 @@
         autocomplete="off"
         enterkeyhint="done"
       >
-      <span class="pill-count mono" id="ckpt-picker-match-count" role="status" aria-live="polite">0 โมเดล</span>
+      <span class="pill-count pill-num-orange mono" id="ckpt-picker-match-count" role="status" aria-live="polite">0</span>
     </search>
     <div class="lora-picker-options" id="ckpt-picker-options"></div>
   </div>
@@ -2128,7 +2216,7 @@
         autocomplete="off"
         enterkeyhint="done"
       >
-      <span class="pill-count mono" id="lora-picker-match-count" role="status" aria-live="polite">0 ไฟล์</span>
+      <span class="pill-count pill-num-orange mono" id="lora-picker-match-count" role="status" aria-live="polite">0</span>
     </search>
     <div class="lora-picker-options" id="lora-picker-options"></div>
   </div>
@@ -2271,25 +2359,6 @@
       </form>
     </div>
 
-    <div class="license-credits-banner">
-      <div class="license-credit-col">
-        <div class="license-credit-role">🎨 Web UI &amp; Portable Studio</div>
-        <div class="license-credit-name">Khumsub Reel (<code>@khumsubreel</code>) · MIT License</div>
-        <div class="creator-social-links">
-          <a class="creator-social-pill is-fb" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">📘 Facebook Page ↗</a>
-          <a class="creator-social-pill is-yt" href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">▶ YouTube Channel ↗</a>
-          <a class="creator-social-pill" href="https://github.com/pong159/Tela-Studio-Pro-Portable" target="_blank" rel="noopener noreferrer">📦 GitHub Repo ↗</a>
-        </div>
-      </div>
-      <div class="license-credit-col">
-        <div class="license-credit-role">🚀 Core C++/CUDA Inference Engine</div>
-        <div class="license-credit-name">Sfumato AI — Tela · Business Source License 1.1</div>
-        <div class="creator-social-links">
-          <a class="creator-social-pill" href="https://github.com/sfumato-ai/tela" target="_blank" rel="noopener noreferrer">⚡ sfumato-ai/tela (GitHub) ↗</a>
-        </div>
-      </div>
-    </div>
-
     <div class="license-filter-bar" role="group" aria-label="เลือกดูส่วนของสัญญาอนุญาต">
       <button type="button" class="license-tab-btn is-active" data-lic-part="combined" aria-pressed="true">📄 ฉบับเต็มรวมทั้งหมด</button>
       <button type="button" class="license-tab-btn" data-lic-part="ui" aria-pressed="false">🎨 สิทธิ์หน้าเว็บ UI (Khumsub Reel)</button>
@@ -2428,7 +2497,7 @@
     <div class="dialog-head">
       <div class="preset-mgr-head-left">
         <h1 id="preset-manager-title" class="dialog-title">⭐ รายการ Preset ทั้งหมด</h1>
-        <span class="pill-count mono" id="preset-mgr-badge">0 รายการ</span>
+        <span class="pill-count pill-num-orange mono" id="preset-mgr-badge">0</span>
       </div>
       <form method="dialog">
         <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างรายการ Preset">✕</button>
@@ -2444,6 +2513,13 @@
         autocomplete="off"
         spellcheck="false"
       >
+    </div>
+    <div class="preset-cat-pills preset-mgr-cat-pills" id="preset-mgr-cat-pills" role="group" aria-label="กรองหมวดหมู่ Preset ในหน้าจัดการ">
+      <button type="button" class="preset-cat-pill is-active" data-preset-mgr-cat="all" aria-pressed="true">ทั้งหมด</button>
+      <button type="button" class="preset-cat-pill" data-preset-mgr-cat="ref2va" aria-pressed="false">🎭 ตัวละครพูด</button>
+      <button type="button" class="preset-cat-pill" data-preset-mgr-cat="t2v" aria-pressed="false">🎬 ข้อความ/คีย์เฟรม</button>
+      <button type="button" class="preset-cat-pill" data-preset-mgr-cat="image" aria-pressed="false">🖼️ ภาพนิ่ง</button>
+      <button type="button" class="preset-cat-pill" data-preset-mgr-cat="mine" aria-pressed="false">⭐ ปักหมุด/ของฉัน</button>
     </div>
 
     <div id="preset-mgr-list" class="preset-mgr-list" role="list"></div>
@@ -2462,7 +2538,7 @@
     <div class="param-help-rec" id="param-help-rec"></div>
   </div>
 
-  <script src="/i18n.js?v=1.3.3" defer></script>
-  <script src="/app.js?v=1.3.3" defer></script>
+  <script src="/i18n.js?v=1.3.4" defer></script>
+  <script src="/app.js?v=1.3.4" defer></script>
 </body>
 </html>

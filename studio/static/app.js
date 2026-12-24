@@ -7,7 +7,6 @@
         { value: "736x1312", label: "736 × 1312 (0.97 MP ★ แนะนำ)" },
         { value: "832x1504", label: "832 × 1504 (1.25 MP คมชัด)" },
         { value: "576x1024", label: "576 × 1024 (0.59 MP เร็ว)" },
-        { value: "736x1024", label: "736 × 1024 (3:4 Portrait)" },
         { value: "1088x1920", label: "1088 × 1920 (Full HD 9:16)" },
       ],
       "16:9": [
@@ -32,39 +31,39 @@
     },
     image: {
       "9:16": [
-        { value: "1216x1664", label: "1216 × 1664 (2.02 MP เร็ว)" },
-        { value: "1728x2304", label: "1728 × 2304 (3.98 MP)" },
-        { value: "2432x3328", label: "2432 × 3328 (8.09 MP Ultra)" },
-        { value: "3552x4736", label: "3552 × 4736 (16.82 MP ★ Native H3-Image)" },
+        { value: "1440x2560", label: "1440 × 2560 (3.69 MP ★ แนะนำ ผิวเนียนคมชัด)" },
+        { value: "1152x2048", label: "1152 × 2048 (2.36 MP เร็ว)" },
+        { value: "2304x4096", label: "2304 × 4096 (9.44 MP Ultra 4K)" },
+        { value: "3072x5472", label: "3072 × 5472 (16.81 MP ★ Native H3-Image)" },
       ],
       "16:9": [
-        { value: "1664x1216", label: "1664 × 1216 (2.02 MP เร็ว)" },
-        { value: "2304x1728", label: "2304 × 1728 (3.98 MP)" },
-        { value: "3328x2432", label: "3328 × 2432 (8.09 MP Ultra)" },
-        { value: "4736x3552", label: "4736 × 3552 (16.82 MP ★ Native H3-Image)" },
+        { value: "2560x1440", label: "2560 × 1440 (3.69 MP ★ แนะนำ ผิวเนียนคมชัด)" },
+        { value: "2048x1152", label: "2048 × 1152 (2.36 MP เร็ว)" },
+        { value: "4096x2304", label: "4096 × 2304 (9.44 MP Ultra 4K)" },
+        { value: "5472x3072", label: "5472 × 3072 (16.81 MP ★ Native H3-Image)" },
       ],
       "1:1": [
+        { value: "2048x2048", label: "2048 × 2048 (4.19 MP ★ แนะนำ ผิวเนียนคมชัด)" },
         { value: "1024x1024", label: "1024 × 1024 (1.05 MP เร็ว)" },
-        { value: "2048x2048", label: "2048 × 2048 (4.19 MP)" },
-        { value: "2880x2880", label: "2880 × 2880 (8.29 MP)" },
+        { value: "2880x2880", label: "2880 × 2880 (8.29 MP Ultra)" },
         { value: "4096x4096", label: "4096 × 4096 (16.78 MP ★ Native 1:1)" },
       ],
       "21:9": [
-        { value: "2240x960", label: "2240 × 960 (2.05 MP เร็ว)" },
-        { value: "3136x1344", label: "3136 × 1344 (4.02 MP Cinema 21:9)" },
-        { value: "4480x1920", label: "4480 × 1920 (8.20 MP Ultra 21:9)" },
-        { value: "6272x2688", label: "6272 × 2688 (16.08 MP ★ Native H3-Image)" },
+        { value: "3136x1344", label: "3136 × 1344 (4.21 MP ★ แนะนำ Cinema 21:9)" },
+        { value: "2240x960", label: "2240 × 960 (2.15 MP เร็ว)" },
+        { value: "4480x1920", label: "4480 × 1920 (8.60 MP Ultra 21:9)" },
+        { value: "6272x2688", label: "6272 × 2688 (16.86 MP ★ Native H3-Image)" },
       ],
     },
     ideogram: {
       "9:16": [
-        { value: "768x1408", label: "768 × 1408 (1.08 MP ★ 1K แนะนำ)" },
-        { value: "1024x1408", label: "1024 × 1408 (1.44 MP คมชัด)" },
+        { value: "736x1312", label: "736 × 1312 (0.97 MP ★ 1K แนะนำ)" },
+        { value: "864x1536", label: "864 × 1536 (1.33 MP คมชัด)" },
         { value: "1152x2048", label: "1152 × 2048 (2.36 MP 2K Ultra)" },
       ],
       "16:9": [
-        { value: "1312x736", label: "1312 × 736 (0.97 MP เร็ว)" },
-        { value: "1408x768", label: "1408 × 768 (1.08 MP ★ 1K แนะนำ)" },
+        { value: "1312x736", label: "1312 × 736 (0.97 MP ★ 1K แนะนำ)" },
+        { value: "1536x864", label: "1536 × 864 (1.33 MP คมชัด)" },
         { value: "2048x1152", label: "2048 × 1152 (2.36 MP 2K Ultra)" },
       ],
       "1:1": [
@@ -123,12 +122,19 @@
     ],
     seedLocked: false,
     lastActualSeed: null,
+    currentOutputUrl: "",
+    currentOutputPath: "",
+    currentOutputKind: "video",
+    lastAppliedStatusOutputUrl: "",
+    recentOutputs: [],
     autoScrollLog: true,
     checkpoints: [],
     lorasCatalog: [],
     dwdAdapters: [],
     quantizeSources: [],
     hasOstrisVae: false,
+    hasTaomate2k: false,
+    autoSwitchedUpscalerFromVideo: "",
     loraDirs: [],
     loraDirStats: [],
     defaultLoraDirs: [
@@ -173,6 +179,9 @@
     gpuVramTotalMb: 0,
     gpuInfo: { name: "", cc: 0 },
     hasUiUpdate: false,
+    pinnedPresets: [],
+    activePresetCat: "all",
+    activePresetMgrCat: "all",
     downloadCatalog: null,
     selectedRequiredDlIds: new Set(),
     selectedOptionalDlIds: new Set(),
@@ -707,8 +716,10 @@
 
   function updateStageBadgeFromInput() {
     if (state.wasRunning || state.currentOutputUrl) return;
+    const badge = $("#stage-res-badge");
+    if (!badge) return;
     const v = $("#size-input").value.trim().replace(/[xX]/g, " × ");
-    $("#stage-res-badge").textContent = v;
+    badge.textContent = v;
   }
 
   function syncAspectButtons(activeAspect) {
@@ -829,6 +840,36 @@
     const snapBox = $("#ideogram-snapback-box");
     if (snapBox) snapBox.hidden = !isIdeo;
     syncViggleMissingBox();
+    syncConvertThaiButtonUI();
+  }
+
+  function pickBestIdeogramUpscaler() {
+    const ups = state.upscalers || [];
+    const hasSeed3b = ups.some(
+      (u) => (u.name || "").toLowerCase().includes("seedvr") && !(u.name || "").toLowerCase().includes("7b")
+    );
+    if (hasSeed3b) return "seedvr2:x2";
+    const hasSeed7b = ups.some(
+      (u) => (u.name || "").toLowerCase().includes("seedvr") && (u.name || "").toLowerCase().includes("7b")
+    );
+    if (hasSeed7b) return "seedvr2-7b:x2";
+    return "off";
+  }
+
+  function applyRecommendedImageEngineDefaults() {
+    populateResolutionSelect(false);
+    populateNativeUpscalerSelect();
+    const upSel = $("#native-upscaler-select");
+    if (state.imageEngine === "ideogram") {
+      const bestUp = pickBestIdeogramUpscaler();
+      if (upSel) upSel.value = bestUp;
+      if (bestUp === "off") {
+        if (state.aspect === "9:16") applySizeValueToResolutionControls("864x1536");
+        else if (state.aspect === "16:9") applySizeValueToResolutionControls("1536x864");
+      }
+    } else if (upSel) {
+      upSel.value = "off";
+    }
   }
 
   function setImageEngine(eng, autoPickModel = true) {
@@ -848,11 +889,12 @@
         $("#sampler-select").value = "euler";
         $("#steps-input").value = "6";
         $("#shift-input").value = "3/3";
+        $("#cfg-input").value = "1.0";
       }
       state.loraRows = [];
       renderLoraRows();
       updateCheckpointBadges();
-      populateResolutionSelect(false);
+      applyRecommendedImageEngineDefaults();
     }
   }
 
@@ -942,7 +984,12 @@
       applySmartLoraPairingForCheckpoint({ silent: true });
     }
 
-    populateResolutionSelect(false);
+    if (isImg && autoPickModel) {
+      applyRecommendedImageEngineDefaults();
+    } else {
+      populateResolutionSelect(false);
+      populateNativeUpscalerSelect();
+    }
     updateLoraSmartBanner();
   }
 
@@ -1176,8 +1223,21 @@
       }
     }
 
-    // 4. Auto-pair / clean LoRAs for the newly selected checkpoint
+    // 4. Auto-pair / clean LoRAs & sync upscaler compatibility for the newly selected checkpoint
     applySmartLoraPairingForCheckpoint({ silent: false });
+    populateNativeUpscalerSelect();
+    if (ckptProf.modality === "ideogram" || ckptProf.modality === "image") {
+      const upSel = $("#native-upscaler-select");
+      if (ckptProf.modality === "ideogram") {
+        const bestUp = pickBestIdeogramUpscaler();
+        if (upSel) upSel.value = bestUp;
+        if (bestUp !== "off") {
+          syncNotes.push(isEn ? `enabled ${bestUp === "seedvr2:x2" ? "SeedVR2 3B ×2" : "SeedVR2 7B ×2"} smooth skin upscale` : "เปิด SeedVR2 ×2 เกลี่ยผิวเนียนให้อัตโนมัติ");
+        }
+      } else if (upSel) {
+        upSel.value = "off";
+      }
+    }
 
     // 5. Build clear inline feedback right beneath Checkpoint selector (Layer 1)
     const afterLoras = state.loraRows.filter((r) => r && (r.file || "").trim());
@@ -2112,8 +2172,8 @@
 
     if (loraPickerMatchCount) {
       loraPickerMatchCount.textContent = tokens.length
-        ? `${filteredLoraItems.length} / ${state.lorasCatalog.length}`
-        : `${state.lorasCatalog.length} ไฟล์`;
+        ? `${filteredLoraItems.length}/${state.lorasCatalog.length}`
+        : `${state.lorasCatalog.length}`;
     }
 
     loraPickerOptions.innerHTML = "";
@@ -2350,8 +2410,8 @@
 
     if (ckptPickerMatchCount) {
       ckptPickerMatchCount.textContent = tokens.length
-        ? `${filteredCkptItems.length} / ${state.checkpoints.length}`
-        : `${state.checkpoints.length} โมเดล`;
+        ? `${filteredCkptItems.length}/${state.checkpoints.length}`
+        : `${state.checkpoints.length}`;
     }
 
     ckptPickerOptions.innerHTML = "";
@@ -5009,7 +5069,7 @@
   });
 
   for (const [cardSel, labelTh, labelEn] of [
-    ["#card-extend-dub", "ต่อความยาวคลิป (--extend) & พากย์เสียงทับ (--dub)", "Video Extend (--extend) & Audio Dubbing (--dub)"],
+    ["#card-extend-dub", "ต่อคลิป (--extend) & พากย์เสียงทับ (--dub)", "Video Extend (--extend) & Audio Dubbing (--dub)"],
     ["#card-inpaint", "แก้เฉพาะจุด (Inpaint) & ซ่อมใบหน้า (--facefix)", "Localized Inpaint & High-Detail FaceFix"],
     ["#card-viggle", "สลับตัวละครตามคลิป (Viggle Remake)", "Viggle Remake Character Swap"],
   ]) {
@@ -5199,7 +5259,7 @@
     const mode = $("#video-tool-mode-select")?.value || "off";
     if (
       mode !== "off" &&
-      !requireProFeature("ต่อความยาวคลิป (--extend) & พากย์เสียงทับ (--dub)", "Video Extend & Audio Dubbing", () => {
+      !requireProFeature("ต่อคลิป (--extend) & พากย์เสียงทับ (--dub)", "Video Extend & Audio Dubbing", () => {
         e.target.value = mode;
         syncVideoToolUI();
         const card = $("#card-extend-dub");
@@ -5483,6 +5543,9 @@
     const activePics = state.picSlots.filter(Boolean);
     return {
       tab: state.tab,
+      image_engine: state.imageEngine,
+      checkpoint: $("#checkpoint-select")?.value || "",
+      snapback: $("#chk-ideogram-snapback")?.checked !== false,
       duration_s: state.durationS,
       num_pics: activePics.length,
       pic_paths: activePics.map((s) => s.path).filter(Boolean),
@@ -5655,6 +5718,41 @@
     appendLogLine("➕ แทรกตัวคั่นจังหวะ ' || ' แล้ว — พิมพ์บทพูดของช่วงถัดไปต่อจากเครื่องหมาย || ได้เลยครับ");
   });
 
+  function getActivePromptTargetNames() {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    if (isIdeogramActive()) {
+      return {
+        shortName: "Ideogram Prompt",
+        btnConvert: isEn ? "✨ Thai → Ideogram Prompt" : "✨ แปลงไทย → Ideogram Prompt",
+        btnWarnConvert: isEn ? "✨ Convert to Ideogram Prompt Now" : "✨ แปลงไทย → Ideogram Prompt ตอนนี้",
+        warnTitle: isEn
+          ? "⚠️ Prompt is still in Thai (not converted to Ideogram Prompt)"
+          : "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น Ideogram Prompt)",
+        logName: "Ideogram 4.6 Prompt",
+      };
+    }
+    if (state.tab === "image") {
+      return {
+        shortName: "H3-Image Prompt",
+        btnConvert: isEn ? "✨ Thai → H3-Image Prompt" : "✨ แปลงไทย → H3-Image Prompt",
+        btnWarnConvert: isEn ? "✨ Convert to H3-Image Prompt Now" : "✨ แปลงไทย → H3-Image Prompt ตอนนี้",
+        warnTitle: isEn
+          ? "⚠️ Prompt is still in Thai (not converted to H3-Image Prompt)"
+          : "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3-Image Prompt)",
+        logName: "H3-Image Prompt",
+      };
+    }
+    return {
+      shortName: "H3 Prompt",
+      btnConvert: isEn ? "✨ Thai → H3 Prompt" : "✨ แปลงไทย → H3 Prompt",
+      btnWarnConvert: isEn ? "✨ Convert Thai → H3 Prompt Now" : "✨ แปลงไทย → H3 Prompt ตอนนี้",
+      warnTitle: isEn
+        ? "⚠️ Prompt is still in Thai (not converted to H3 Prompt)"
+        : "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3 Prompt)",
+      logName: "โครงสร้าง H3 Prompt",
+    };
+  }
+
   function syncConvertThaiButtonUI() {
     const btn = $("#btn-convert-thai");
     if (!btn || btn.disabled) return;
@@ -5665,13 +5763,16 @@
           ? Array.isArray(state.savedStoryboardThaiDrafts) && state.savedStoryboardThaiDrafts.some((s) => (s || "").trim())
           : (state.savedThaiDraft || "").trim())
     );
+    const targetNames = getActivePromptTargetNames();
     btn.classList.toggle("is-undo-mode", canUndo);
     btn.setAttribute("aria-pressed", canUndo ? "true" : "false");
     if (canUndo) {
       btn.textContent = isEn ? "↩ Restore Thai Prompt" : "↩ คืนพร้อมต์ไทย";
     } else {
-      btn.textContent = isEn ? "✨ Thai → H3 Prompt" : "✨ แปลงไทย → H3 Prompt";
+      btn.textContent = targetNames.btnConvert;
     }
+    const warnBtn = $("#btn-warn-convert-now");
+    if (warnBtn) warnBtn.textContent = targetNames.btnWarnConvert;
   }
 
   function setUndoThaiMode(enabled) {
@@ -5769,8 +5870,9 @@
       state.isUndoThaiMode = true;
       ta.value = joinedOut;
       ta.focus();
+      const targetNames = getActivePromptTargetNames();
       appendLogLine(
-        `✨ [${engineLbl}] แปลงภาษาไทยเป็นโครงสร้าง H3 Prompt เรียบร้อย (${outSegs.length > 1 ? outSegs.length + " ช่วงจังหวะ · " : ""}ใช้สกิลจาก ${skillSrc})`
+        `✨ [${engineLbl}] แปลงภาษาไทยเป็น ${targetNames.logName} เรียบร้อย (${outSegs.length > 1 ? outSegs.length + " ช่วงจังหวะ · " : ""}ใช้สกิลจาก ${skillSrc})`
       );
       for (const nt of notes) {
         appendLogLine(`💡 หมายเหตุผู้กำกับ: ${nt}`);
@@ -5867,9 +5969,288 @@
   }
 
   // -------------------------------------------------------------------------
-  // Presets Load / Save / Apply / Delete
+  // Presets Load / Save / Apply / Delete + Grouped & Filterable Preset Popover
   // -------------------------------------------------------------------------
   let presetDisplayToKey = {};
+
+  const RETIRED_LEGACY_BUILTIN_PRESETS = new Set([
+    "anyflow2 4-step · ref2va เร็วพิเศษ (16:9)",
+    "anyflow2 4-step · fl2va,t2v เร็วพิเศษ (16:9)",
+    "ref2va nvfp4 + realism portrait 9:16",
+    "pi-h3 dwd 2-step · พรีวิวด่วนพิเศษ ~15 วิ (16:9)",
+    "pi-h3 dwd 4-step · พรีวิวเร็วพร้อมเสียง ~25 วิ (16:9)",
+    "viggle remake · สลับตัวละครตามคลิปต้นแบบ (6-step)",
+    "high-detail 12-step + liteca · คมชัดสูงเร่งสปีด 1.8× (16:9)",
+    "cinema 2k · anyflow2 + อัพสเกล taomate-refvsr (16:9)",
+    "h3-image 16.82mp ภาพนิ่งคมชัดสูง (nvfp4)",
+    "ideogram 4.6 · ภาพนิ่ง & ตัวอักษรคมชัด (12-step)",
+    "h3-image · ภาพถ่ายผิวเนียนสมจริง 2.5k (9:16)",
+    "h3-image · ภาพนิ่งคมชัดสูงสตูดิโอ 2.5k (16:9)",
+    "ideogram 4.6 · ภาพนิ่ง & ตัวอักษรผิวเนียน + seedvr2 (9:16)",
+    "ideogram 4.6 · ภาพนิ่ง & ตัวอักษรผิวเนียน + seedvr2 (16:9)",
+    "วิดีโอตัวละครพูดได้ · เร็วมาตรฐาน (แนวนอน 16:9)",
+    "วิดีโอตัวละครพูดได้ · สมจริงแนวตั้ง reels/tiktok (9:16)",
+    "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2k (แนวนอน 16:9)",
+    "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-step (แนวนอน 16:9)",
+    "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (แนวนอน 16:9)",
+    "เช็คมุมกล้องด่วน ~15 วิ · พรีวิว 2-step (แนวนอน 16:9)",
+    "พรีวิววิดีโอพร้อมเสียง ~25 วิ · 4-step (แนวนอน 16:9)",
+    "สลับคนในคลิปตามต้นแบบ · viggle remake (แนวนอน 16:9)",
+    "ภาพถ่ายคนจริงผิวเนียน 2.5k · h3-image (แนวตั้ง 9:16)",
+    "ภาพถ่ายสตูดิโอคมชัด 2.5k · h3-image (แนวนอน 16:9)",
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · ideogram + เกลี่ยผิว (แนวตั้ง 9:16)",
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · ideogram + เกลี่ยผิว (แนวนอน 16:9)",
+    "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-step (16:9)",
+  ]);
+
+  const BUILTIN_PRESET_KEY_ORDER = [
+    "วิดีโอตัวละครพูดได้ · เร็วมาตรฐาน (16:9)",
+    "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)",
+    "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)",
+    "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)",
+    "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (16:9)",
+    "วิดีโอจากข้อความ/คีย์เฟรม · Reels/TikTok (9:16)",
+    "วิดีโอต่อเนื่อง Long-Take 20 วิ · Pro (16:9)",
+    "เช็คมุมกล้องด่วน ~15 วิ · พรีวิว 2-Step (16:9)",
+    "พรีวิววิดีโอพร้อมเสียง ~25 วิ · 4-Step (16:9)",
+    "สลับคนในคลิปตามต้นแบบ · Viggle Remake (16:9)",
+    "ภาพถ่ายคนจริงผิวเนียน 2.5K · H3-Image (9:16)",
+    "ภาพถ่ายสตูดิโอคมชัด 2.5K · H3-Image (16:9)",
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (9:16)",
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (16:9)",
+  ];
+  const BUILTIN_PRESET_KEY_SET = new Set(BUILTIN_PRESET_KEY_ORDER.map((k) => k.toLowerCase()));
+
+  function loadPinnedPresetsFromStorage() {
+    try {
+      const raw = localStorage.getItem("tela_pinned_presets_v1");
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          state.pinnedPresets = arr.filter((x) => typeof x === "string" && x.trim());
+        }
+      }
+    } catch {}
+  }
+  loadPinnedPresetsFromStorage();
+
+  function savePinnedPresetsToStorage() {
+    try {
+      localStorage.setItem("tela_pinned_presets_v1", JSON.stringify(state.pinnedPresets));
+    } catch {}
+    scheduleSaveWorkspacePreferences();
+  }
+
+  function isPresetPinned(key) {
+    return state.pinnedPresets.includes(key);
+  }
+
+  function togglePresetPin(key) {
+    if (!key) return;
+    const idx = state.pinnedPresets.indexOf(key);
+    if (idx >= 0) {
+      state.pinnedPresets.splice(idx, 1);
+    } else {
+      state.pinnedPresets.unshift(key);
+    }
+    savePinnedPresetsToStorage();
+    renderPresetPickerOptions(presetPickerSearch?.value || "");
+    const mgrDlg = $("#preset-manager-dialog");
+    if (mgrDlg?.open) {
+      renderPresetManagerList($("#preset-mgr-search")?.value || "");
+    }
+  }
+
+  function sanitizePresetsCatalogMap(rawMap) {
+    if (!rawMap || typeof rawMap !== "object") return {};
+    const hasNewBuiltins = Object.keys(rawMap).some((k) => BUILTIN_PRESET_KEY_SET.has(k.toLowerCase()));
+    const out = {};
+    for (const [k, v] of Object.entries(rawMap)) {
+      if (hasNewBuiltins && RETIRED_LEGACY_BUILTIN_PRESETS.has(k.toLowerCase())) {
+        continue;
+      }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  function classifyPresetEntry(key, p) {
+    const obj = p && typeof p === "object" ? p : {};
+    const ckLow = String(obj.checkpoint || "").toLowerCase();
+    const keyLow = String(key || "").toLowerCase();
+    const isBuiltin = Boolean(obj._builtin) || Boolean(obj._upstream_file) || BUILTIN_PRESET_KEY_SET.has(keyLow);
+    const isCustom = !isBuiltin;
+    const isPinned = isPresetPinned(key);
+
+    let group = "ref2va";
+    if (obj.category === "remake" || obj.remake_mode || /viggle|remake/i.test(ckLow) || /viggle|remake/i.test(keyLow)) {
+      group = "remake";
+    } else if (
+      obj.category === "image" ||
+      obj.tab === "image" ||
+      /ideogram|h3[_-]?image/i.test(ckLow) ||
+      /ideogram|h3-image/i.test(keyLow)
+    ) {
+      group = "image";
+    } else if (obj.category === "t2v" || obj.tab === "t2v" || Boolean(obj.dwd_adapter)) {
+      group = "t2v";
+    }
+
+    const isIdeogram = group === "image" && (obj.image_engine === "ideogram" || /ideogram/i.test(ckLow) || /ideogram/i.test(keyLow));
+    const builtinRank = BUILTIN_PRESET_KEY_ORDER.findIndex((b) => b.toLowerCase() === keyLow);
+
+    return {
+      key,
+      data: obj,
+      group,
+      isIdeogram,
+      isCustom,
+      isPinned,
+      builtinRank: builtinRank >= 0 ? builtinRank : 999,
+    };
+  }
+
+  function getPresetSectionTitle(sectionId, isEn) {
+    switch (sectionId) {
+      case "pinned":
+        return isEn ? "📌 Pinned Favorites" : "📌 ปักหมุดที่ใช้บ่อย";
+      case "custom":
+        return isEn ? "⭐ My Saved Presets" : "⭐ ของฉัน (บันทึกเอง)";
+      case "ref2va":
+        return isEn ? "🎭 Talking Character Videos (Ref2VA)" : "🎭 วิดีโอตัวละครพูดได้ (ใส่รูปอ้างอิง · Ref2VA)";
+      case "t2v":
+        return isEn ? "🎬 Text & Keyframe Videos (T2V / FL2VA)" : "🎬 วิดีโอจากข้อความ / ภาพเปิด-ปิด (T2V & FL2VA)";
+      case "remake":
+        return isEn ? "🔄 Character Swap from Clip (Viggle)" : "🔄 สลับคนในคลิปตามต้นแบบ (Viggle Remake)";
+      case "image":
+        return isEn ? "🖼️ Crisp Still Photos & Text (Image)" : "🖼️ ภาพนิ่งคมชัด & ตัวหนังสือ (H3-Image & Ideogram)";
+      default:
+        return isEn ? "Presets" : "รายการ Preset";
+    }
+  }
+
+  function getPresetBadgeInfo(info, isEn) {
+    if (info.isCustom) {
+      return { text: isEn ? "My Preset" : "ของฉัน", cls: "cat-mine" };
+    }
+    if (info.group === "remake") {
+      return { text: isEn ? "Swap" : "สลับคน", cls: "cat-remake" };
+    }
+    if (info.group === "image") {
+      return {
+        text: info.isIdeogram ? (isEn ? "Text+Photo" : "ภาพ+ตัวหนังสือ") : (isEn ? "Portrait H3" : "ภาพถ่าย H3"),
+        cls: "cat-image",
+      };
+    }
+    if (info.group === "t2v") {
+      return { text: isEn ? "Text/Keyframe" : "ข้อความ/คีย์เฟรม", cls: "cat-t2v" };
+    }
+    return { text: isEn ? "Ref2VA" : "ตัวละครพูด", cls: "cat-ref2va" };
+  }
+
+  function buildPresetFriendlyMeta(info, isEn) {
+    const p = info.data || {};
+    const parts = [];
+    if (p.aspect) {
+      parts.push(p.aspect);
+    }
+    const rawSz = String(p.size || "");
+    const upLow = String(p.native_upscaler || "off").toLowerCase();
+    const mWh = rawSz.match(/^(\d+)x(\d+)$/i);
+    if (mWh && upLow !== "off" && !upLow.includes("auto")) {
+      const factor = upLow.includes("x4") ? 4 : 2;
+      const outW = Number(mWh[1]) * factor;
+      const outH = Number(mWh[2]) * factor;
+      const upTag = upLow.includes("taomate")
+        ? "TaoMate 2K"
+        : upLow.includes("seedvr")
+          ? "SeedVR2 ×2"
+          : `Upscale ×${factor}`;
+      parts.push(`${outW}×${outH} (${upTag})`);
+    } else if (rawSz) {
+      parts.push(rawSz.replace(/x/i, "×"));
+    }
+    if (p.steps) {
+      parts.push(`${p.steps} Steps`);
+    }
+    if (p.dwd_adapter) {
+      parts.push("pi-H3 DWD");
+    } else if (Array.isArray(p.loras) && p.loras.length > 0) {
+      const firstLora = String(p.loras[0]?.file || "").toLowerCase();
+      if (firstLora.includes("anyflow")) parts.push("AnyFlow2");
+      else if (firstLora.includes("pika")) parts.push("Pika");
+    }
+    return parts.join(" · ");
+  }
+
+  function getGroupedSortedPresetEntries({ filterCat = "all", queryStr = "" } = {}) {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const tokens = (queryStr || "")
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const allInfos = Object.keys(state.presets || {}).map((k) => classifyPresetEntry(k, state.presets[k]));
+
+    const filtered = allInfos.filter((info) => {
+      if (filterCat === "mine") {
+        if (!info.isPinned && !info.isCustom) return false;
+      } else if (filterCat === "ref2va") {
+        if (info.group !== "ref2va" && info.group !== "remake") return false;
+      } else if (filterCat === "t2v") {
+        if (info.group !== "t2v") return false;
+      } else if (filterCat === "image") {
+        if (info.group !== "image") return false;
+      }
+
+      if (!tokens.length) return true;
+      const disp = isEn ? tr(info.key) : info.key;
+      const p = info.data || {};
+      const loraStr = Array.isArray(p.loras) ? p.loras.map((l) => l.file || "").join(" ") : "";
+      const hay = `${info.key} ${disp} ${info.group} ${p.checkpoint || ""} ${loraStr} ${p.aspect || ""} ${p.size || ""} ${p.native_upscaler || ""} ${p.dwd_adapter || ""}`.toLowerCase();
+      return tokens.every((tk) => hay.includes(tk));
+    });
+
+    const sortWithinGroup = (a, b) => {
+      if (a.group === "image" && b.group === "image" && a.isIdeogram !== b.isIdeogram) {
+        return a.isIdeogram ? 1 : -1;
+      }
+      if (a.builtinRank !== b.builtinRank) return a.builtinRank - b.builtinRank;
+      return a.key.localeCompare(b.key, "th");
+    };
+
+    const sections = [];
+    const usedKeys = new Set();
+
+    const pushSection = (secId, list) => {
+      if (!list.length) return;
+      sections.push({
+        id: secId,
+        title: getPresetSectionTitle(secId, isEn),
+        items: list,
+      });
+      list.forEach((it) => usedKeys.add(it.key));
+    };
+
+    if (filterCat === "all" || filterCat === "mine") {
+      const pinnedList = filtered
+        .filter((x) => x.isPinned)
+        .sort((a, b) => state.pinnedPresets.indexOf(a.key) - state.pinnedPresets.indexOf(b.key));
+      pushSection("pinned", pinnedList);
+
+      const customList = filtered.filter((x) => !usedKeys.has(x.key) && x.isCustom).sort(sortWithinGroup);
+      pushSection("custom", customList);
+    }
+
+    const groupOrder = ["ref2va", "t2v", "remake", "image"];
+    for (const g of groupOrder) {
+      const gItems = filtered.filter((x) => !usedKeys.has(x.key) && x.group === g).sort(sortWithinGroup);
+      pushSection(g, gItems);
+    }
+
+    return { sections, tokens, totalCount: allInfos.length, matchedCount: filtered.length };
+  }
 
   function resolvePresetKey(inputVal) {
     const v = (inputVal || "").trim();
@@ -5880,18 +6261,14 @@
   }
 
   function refreshPresetUI() {
+    state.presets = sanitizePresetsCatalogMap(state.presets);
     const names = Object.keys(state.presets);
-    $("#preset-count").textContent = `${names.length} รายการ`;
-    const dl = $("#preset-datalist");
-    dl.innerHTML = "";
-    presetDisplayToKey = {};
     const isEn = window.TelaI18n?.getLang() === "en";
+    $("#preset-count").textContent = String(names.length);
+    presetDisplayToKey = {};
     names.forEach((n) => {
       const disp = isEn ? tr(n) : n;
       presetDisplayToKey[disp] = n;
-      const opt = document.createElement("option");
-      opt.value = disp;
-      dl.appendChild(opt);
     });
     const inp = $("#preset-input");
     if (inp && inp.value.trim()) {
@@ -5899,6 +6276,9 @@
       if (state.presets[origKey]) {
         inp.value = isEn ? tr(origKey) : origKey;
       }
+    }
+    if (isPresetPickerOpen()) {
+      renderPresetPickerOptions(presetPickerSearch?.value || "");
     }
     const mgrDlg = $("#preset-manager-dialog");
     if (mgrDlg?.open) {
@@ -5919,6 +6299,58 @@
         refreshPresetUI();
       }
     } catch {}
+  }
+
+  function resolveInstalledLoraRowsForPreset(rawRows) {
+    if (!Array.isArray(rawRows) || !rawRows.length) return [];
+    const cat = state.lorasCatalog || [];
+    if (!cat.length) return rawRows.map((x) => ({ ...x }));
+
+    const findExactOrBase = (fileStr) => {
+      const f = String(fileStr || "").trim();
+      if (!f) return null;
+      const fLow = f.toLowerCase();
+      const baseLow = fLow.split(/[\\/]/).pop();
+      return (
+        cat.find((c) => c.value === f || c.name === f) ||
+        cat.find((c) => (c.value || "").toLowerCase() === fLow || (c.name || "").toLowerCase() === baseLow) ||
+        null
+      );
+    };
+
+    const resolved = [];
+    for (const row of rawRows) {
+      if (!row || !row.file) continue;
+      const hit = findExactOrBase(row.file);
+      if (hit) {
+        resolved.push({ ...row, file: hit.value });
+        continue;
+      }
+      const low = String(row.file).toLowerCase();
+      let alias = null;
+      if (low.includes("pika") && low.includes("ref2va")) {
+        alias =
+          cat.find((c) => {
+            const n = (c.name || "").toLowerCase();
+            return n.includes("pika") && n.includes("ref2va") && !n.includes("lite");
+          }) ||
+          cat.find((c) => (c.name || "").toLowerCase().includes("pika") && (c.name || "").toLowerCase().includes("ref2va"));
+      } else if (low.includes("anyflow") && low.includes("ref2va")) {
+        alias = cat.find((c) => {
+          const n = (c.name || "").toLowerCase();
+          return n.includes("anyflow") && n.includes("ref2va");
+        });
+      } else if (low.includes("anyflow") && (low.includes("t2va") || low.includes("fl2v"))) {
+        alias = cat.find((c) => {
+          const n = (c.name || "").toLowerCase();
+          return n.includes("anyflow") && (n.includes("t2va") || n.includes("fl2v"));
+        });
+      }
+      if (alias) {
+        resolved.push({ ...row, file: alias.value });
+      }
+    }
+    return resolved;
   }
 
   function presetRequiresPro(p) {
@@ -5976,7 +6408,7 @@
       }
     }
     $("#quant-select").value = p.quant_preset || "auto";
-    state.loraRows = Array.isArray(p.loras) ? p.loras.map((x) => ({ ...x })) : [];
+    state.loraRows = resolveInstalledLoraRowsForPreset(p.loras);
     state.refmodRows = Array.isArray(p.refmods) ? p.refmods.map((x) => ({ ...x })) : [];
     renderLoraRows();
     renderRefmodRows();
@@ -5999,22 +6431,28 @@
     if (p.audio_mode) $("#audio-mode-select").value = p.audio_mode;
     if (typeof p.spark === "boolean") setSpark(p.spark);
     if ($("#ref-cache-select")) $("#ref-cache-select").value = p.ref_cache || "off";
+    let matchedDwd = "";
     if ($("#dwd-adapter-select")) {
-      $("#dwd-adapter-select").value = matchDwdAdapterValue(p.dwd_adapter || "");
+      matchedDwd = matchDwdAdapterValue(p.dwd_adapter || "");
+      $("#dwd-adapter-select").value = matchedDwd;
     }
-    if (p.sampler && $("#sampler-select")) {
-      const sel = $("#sampler-select");
-      sel.value = [...sel.options].some((o) => o.value === p.sampler) ? p.sampler : "euler";
+    if (p.dwd_adapter && !matchedDwd) {
+      applySmartLoraPairingForCheckpoint({ silent: true });
+    } else {
+      if (p.sampler && $("#sampler-select")) {
+        const sel = $("#sampler-select");
+        sel.value = [...sel.options].some((o) => o.value === p.sampler) ? p.sampler : "euler";
+      }
+      if (p.steps != null) $("#steps-input").value = String(p.steps);
+      if (p.shift) $("#shift-input").value = p.shift;
+      if (p.cfg != null) $("#cfg-input").value = String(p.cfg);
     }
-    if (p.steps != null) $("#steps-input").value = String(p.steps);
-    if (p.shift) $("#shift-input").value = p.shift;
-    if (p.cfg != null) $("#cfg-input").value = String(p.cfg);
     if (p.crf != null && $("#crf-input")) $("#crf-input").value = String(p.crf);
     if (p.pix_fmt && $("#pix-fmt-select")) $("#pix-fmt-select").value = p.pix_fmt;
     if ($("#cuda-graph-select")) $("#cuda-graph-select").value = p.cuda_graph || "off";
     if (p.seed != null) {
       if (Number(p.seed) < 0) {
-        if (!state.seedLocked) rollNewSeed();
+        if (!state.seedLocked && $("#seed-input")) $("#seed-input").value = "-1";
       } else {
         $("#seed-input").value = String(p.seed);
       }
@@ -6025,7 +6463,31 @@
     }
     if ($("#ram-budget-select")) $("#ram-budget-select").value = p.ram_budget || "auto";
     if ($("#swiglu-quant-select")) $("#swiglu-quant-select").value = p.swiglu_quant || "auto";
-    if ($("#native-upscaler-select")) $("#native-upscaler-select").value = p.native_upscaler || "off";
+    state.autoSwitchedUpscalerFromVideo = "";
+    populateNativeUpscalerSelect();
+    let targetPresetUp = p.native_upscaler || "off";
+    if (/^seedvr2/i.test(targetPresetUp)) {
+      const bestSeed = pickBestIdeogramUpscaler();
+      if (bestSeed === "off") {
+        targetPresetUp = "off";
+        if (p.size === "736x1312") applySizeValueToResolutionControls("864x1536");
+        else if (p.size === "1312x736") applySizeValueToResolutionControls("1536x864");
+      } else if (targetPresetUp.toLowerCase() === "seedvr2:x2" && bestSeed !== "seedvr2:x2") {
+        targetPresetUp = bestSeed;
+      }
+    } else if (/^taomate/i.test(targetPresetUp)) {
+      const ups = state.upscalers || [];
+      const hasTaomate =
+        Boolean(state.hasTaomate2k) || ups.some((u) => /taomate|latent_upscaler/i.test(u.family || u.name || ""));
+      if (!hasTaomate) {
+        const hasRelayX2 = ups.some((u) => {
+          const low = (u.family || u.name || "").toLowerCase();
+          return low.includes("relay") && !low.includes("x4");
+        });
+        targetPresetUp = hasRelayX2 ? "relayvsr:x2" : "off";
+      }
+    }
+    if ($("#native-upscaler-select")) $("#native-upscaler-select").value = targetPresetUp;
     if ($("#audio-lock-range-input")) $("#audio-lock-range-input").value = p.audio_lock_range || "";
     syncAudioLockVisibility();
     if ($("#window-select")) $("#window-select").value = p.window_blend || "auto";
@@ -6141,6 +6603,348 @@
     };
   }
 
+  const presetPickerPopover = $("#preset-picker-popover");
+  const presetComboWrap = $("#preset-combobox-wrap");
+  const presetToggleBtn = $("#btn-toggle-preset-popover");
+  const presetPickerSearch = $("#preset-picker-search");
+  const presetPickerOptions = $("#preset-picker-options");
+  const presetPickerMatchCount = $("#preset-picker-match-count");
+
+  let flatFilteredPresets = [];
+  let highlightedPresetIdx = 0;
+  let suppressPresetReopenUntil = 0;
+
+  function isPresetPickerOpen() {
+    if (!presetPickerPopover) return false;
+    return hasNativePopover
+      ? presetPickerPopover.matches(":popover-open")
+      : presetPickerPopover.classList.contains("is-manual-open");
+  }
+
+  function closePresetPicker() {
+    if (!presetPickerPopover) return;
+    if (hasNativePopover) {
+      if (presetPickerPopover.matches(":popover-open")) {
+        presetPickerPopover.hidePopover();
+      }
+    } else {
+      presetPickerPopover.classList.remove("is-manual-open");
+      presetPickerPopover.hidden = true;
+    }
+    presetToggleBtn?.setAttribute("aria-expanded", "false");
+  }
+
+  function selectPresetFromPicker(key) {
+    suppressPresetReopenUntil = performance.now() + 260;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    if ($("#preset-input")) {
+      $("#preset-input").value = isEn ? tr(key) : key;
+    }
+    closePresetPicker();
+    applyPreset(key);
+    scheduleSaveWorkspacePreferences();
+  }
+
+  function syncPresetCategoryPillUI() {
+    $$("#preset-cat-pills .preset-cat-pill").forEach((btn) => {
+      const active = (btn.dataset.presetCat || "all") === state.activePresetCat;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    $$("#preset-mgr-cat-pills .preset-cat-pill").forEach((btn) => {
+      const active = (btn.dataset.presetMgrCat || "all") === state.activePresetMgrCat;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function renderPresetPickerOptions(queryStr = "") {
+    if (!presetPickerOptions) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const curSelectedKey = resolvePresetKey($("#preset-input")?.value || "");
+    const { sections, tokens, totalCount, matchedCount } = getGroupedSortedPresetEntries({
+      filterCat: state.activePresetCat,
+      queryStr,
+    });
+
+    if (presetPickerMatchCount) {
+      presetPickerMatchCount.textContent =
+        tokens.length || state.activePresetCat !== "all"
+          ? `${matchedCount}/${totalCount}`
+          : `${totalCount}`;
+    }
+
+    presetPickerOptions.innerHTML = "";
+    flatFilteredPresets = [];
+
+    if (sections.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "lora-picker-empty";
+      if (state.activePresetCat === "mine" && !tokens.length) {
+        empty.textContent = isEn
+          ? "No pinned or custom presets yet — click ☆ next to any preset to pin it here, or type a new name and click 💾 Save."
+          : "ยังไม่มีรายการที่ปักหมุดหรือสร้างเอง — กดดาว ☆ ท้ายรายการที่ใช้บ่อยเพื่อปักหมุดไว้ที่นี่ หรือพิมพ์ชื่อใหม่แล้วกด 💾 เซฟ ได้เลยครับ";
+      } else {
+        empty.textContent = isEn
+          ? `No presets match "${queryStr.trim()}"`
+          : `ไม่พบ Preset ที่ตรงกับ "${queryStr.trim()}"`;
+      }
+      presetPickerOptions.appendChild(empty);
+      highlightedPresetIdx = -1;
+      return;
+    }
+
+    sections.forEach((sec) => {
+      const hdr = document.createElement("div");
+      hdr.className = "preset-group-header";
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = sec.title;
+      const cntSpan = document.createElement("span");
+      cntSpan.className = "mono";
+      cntSpan.textContent = `${sec.items.length}`;
+      hdr.append(titleSpan, cntSpan);
+      presetPickerOptions.appendChild(hdr);
+
+      sec.items.forEach((info) => {
+        const flatIdx = flatFilteredPresets.length;
+        const dispName = isEn ? tr(info.key) : info.key;
+        const badge = getPresetBadgeInfo(info, isEn);
+        const metaTxt = buildPresetFriendlyMeta(info, isEn);
+
+        const row = document.createElement("div");
+        row.className = "preset-option-row" + (info.key === curSelectedKey ? " is-selected" : "");
+
+        const mainBtn = document.createElement("button");
+        mainBtn.type = "button";
+        mainBtn.className = "preset-option-main";
+        mainBtn.title = `${dispName}\n${metaTxt}`;
+
+        const topRow = document.createElement("div");
+        topRow.className = "preset-option-top";
+
+        const titleEl = document.createElement("span");
+        titleEl.className = "preset-option-title";
+        appendHighlightedText(titleEl, dispName, tokens);
+
+        const badgeEl = document.createElement("span");
+        badgeEl.className = `preset-mode-badge ${badge.cls}`;
+        badgeEl.textContent = badge.text;
+
+        topRow.append(titleEl, badgeEl);
+
+        const subRow = document.createElement("div");
+        subRow.className = "preset-option-sub mono";
+        subRow.textContent = metaTxt;
+
+        mainBtn.append(topRow, subRow);
+        mainBtn.addEventListener("click", () => selectPresetFromPicker(info.key));
+
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "preset-pin-btn" + (info.isPinned ? " is-pinned" : "");
+        pinBtn.textContent = info.isPinned ? "★" : "☆";
+        pinBtn.title = info.isPinned
+          ? isEn
+            ? "Unpin from favorites"
+            : "เลิกปักหมุดรายการนี้"
+          : isEn
+            ? "Pin to top of preset list"
+            : "ปักหมุดไว้บนสุดของรายการ";
+        pinBtn.setAttribute("aria-label", pinBtn.title);
+        pinBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          togglePresetPin(info.key);
+        });
+
+        row.append(mainBtn, pinBtn);
+        presetPickerOptions.appendChild(row);
+        flatFilteredPresets.push({ key: info.key, rowEl: row });
+      });
+    });
+
+    if (!tokens.length) {
+      const selIdx = flatFilteredPresets.findIndex((x) => x.key === curSelectedKey);
+      highlightedPresetIdx = selIdx >= 0 ? selIdx : 0;
+    } else {
+      highlightedPresetIdx = Math.min(Math.max(0, highlightedPresetIdx), flatFilteredPresets.length - 1);
+    }
+    flatFilteredPresets.forEach((item, idx) => {
+      item.rowEl.classList.toggle("is-highlighted", idx === highlightedPresetIdx);
+    });
+    flatFilteredPresets[highlightedPresetIdx]?.rowEl?.scrollIntoView({ block: "nearest" });
+  }
+
+  function movePresetHighlight(delta) {
+    if (!flatFilteredPresets.length) return;
+    highlightedPresetIdx = (highlightedPresetIdx + delta + flatFilteredPresets.length) % flatFilteredPresets.length;
+    flatFilteredPresets.forEach((item, idx) => {
+      item.rowEl.classList.toggle("is-highlighted", idx === highlightedPresetIdx);
+    });
+    flatFilteredPresets[highlightedPresetIdx]?.rowEl?.scrollIntoView({ block: "nearest" });
+  }
+
+  function openPresetPicker({ focusSearch = true } = {}) {
+    if (!presetPickerPopover || !presetComboWrap) return;
+    if (performance.now() < suppressPresetReopenUntil) return;
+
+    const rect = presetComboWrap.getBoundingClientRect();
+    const popW = Math.min(540, window.innerWidth - 24);
+    const estH = 390;
+    let left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
+    let top = rect.bottom + 5;
+    if (top + estH > window.innerHeight - 10 && rect.top > estH) {
+      top = Math.max(10, rect.top - estH - 5);
+    }
+    presetPickerPopover.style.setProperty("--picker-left", `${Math.round(left)}px`);
+    presetPickerPopover.style.setProperty("--picker-top", `${Math.round(top)}px`);
+
+    if (presetPickerSearch) presetPickerSearch.value = "";
+    syncPresetCategoryPillUI();
+    renderPresetPickerOptions("");
+
+    if (!isPresetPickerOpen()) {
+      if (hasNativePopover) {
+        try {
+          presetPickerPopover.showPopover({ source: presetComboWrap });
+        } catch {
+          presetPickerPopover.showPopover();
+        }
+      } else {
+        presetPickerPopover.hidden = false;
+        presetPickerPopover.classList.add("is-manual-open");
+      }
+    }
+    presetToggleBtn?.setAttribute("aria-expanded", "true");
+    if (focusSearch) {
+      requestAnimationFrame(() => {
+        presetPickerSearch?.focus();
+      });
+    }
+  }
+
+  let wasPresetOpenOnToggleDown = false;
+
+  if (presetPickerPopover && hasNativePopover) {
+    presetPickerPopover.addEventListener("toggle", (ev) => {
+      const openNow = ev.newState === "open";
+      presetToggleBtn?.setAttribute("aria-expanded", openNow ? "true" : "false");
+    });
+  } else if (presetPickerPopover && !hasNativePopover) {
+    presetPickerPopover.hidden = true;
+    document.addEventListener("pointerdown", (e) => {
+      if (
+        presetPickerPopover.classList.contains("is-manual-open") &&
+        !presetPickerPopover.contains(e.target) &&
+        !presetComboWrap?.contains(e.target)
+      ) {
+        closePresetPicker();
+      }
+    });
+  }
+
+  presetToggleBtn?.addEventListener("pointerdown", () => {
+    wasPresetOpenOnToggleDown = isPresetPickerOpen();
+  });
+
+  presetToggleBtn?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    if (wasPresetOpenOnToggleDown || isPresetPickerOpen()) {
+      closePresetPicker();
+    } else {
+      openPresetPicker({ focusSearch: true });
+    }
+    wasPresetOpenOnToggleDown = false;
+  });
+
+  let wasPresetOpenOnInputDown = false;
+  $("#preset-input")?.addEventListener("pointerdown", () => {
+    wasPresetOpenOnInputDown = isPresetPickerOpen();
+  });
+
+  $("#preset-input")?.addEventListener("click", () => {
+    if (!wasPresetOpenOnInputDown && !isPresetPickerOpen()) {
+      openPresetPicker({ focusSearch: false });
+    }
+    wasPresetOpenOnInputDown = false;
+  });
+
+  $("#preset-input")?.addEventListener("input", (e) => {
+    const val = e.target.value || "";
+    suppressPresetReopenUntil = 0;
+    if (!isPresetPickerOpen()) {
+      openPresetPicker({ focusSearch: false });
+    }
+    if (presetPickerSearch) presetPickerSearch.value = val;
+    renderPresetPickerOptions(val);
+  });
+
+  $("#preset-input")?.addEventListener("keydown", (ev) => {
+    if (ev.isComposing) return;
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      if (!isPresetPickerOpen()) openPresetPicker({ focusSearch: false });
+      else movePresetHighlight(1);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      if (!isPresetPickerOpen()) openPresetPicker({ focusSearch: false });
+      else movePresetHighlight(-1);
+    } else if (ev.key === "Enter") {
+      const exactKey = resolvePresetKey($("#preset-input").value);
+      if (state.presets[exactKey]) {
+        ev.preventDefault();
+        selectPresetFromPicker(exactKey);
+      } else if (isPresetPickerOpen() && flatFilteredPresets[highlightedPresetIdx] && !$("#preset-input").value.trim()) {
+        ev.preventDefault();
+        selectPresetFromPicker(flatFilteredPresets[highlightedPresetIdx].key);
+      }
+    } else if (ev.key === "Escape" && isPresetPickerOpen()) {
+      ev.preventDefault();
+      closePresetPicker();
+    }
+  });
+
+  presetPickerSearch?.addEventListener("input", (e) => {
+    highlightedPresetIdx = 0;
+    renderPresetPickerOptions(e.target.value || "");
+  });
+
+  presetPickerSearch?.addEventListener("keydown", (ev) => {
+    if (ev.isComposing) return;
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      movePresetHighlight(1);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      movePresetHighlight(-1);
+    } else if (ev.key === "Enter") {
+      if (flatFilteredPresets[highlightedPresetIdx]) {
+        ev.preventDefault();
+        selectPresetFromPicker(flatFilteredPresets[highlightedPresetIdx].key);
+      }
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      closePresetPicker();
+      $("#preset-input")?.focus();
+    }
+  });
+
+  $$("#preset-cat-pills .preset-cat-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activePresetCat = btn.dataset.presetCat || "all";
+      syncPresetCategoryPillUI();
+      renderPresetPickerOptions(presetPickerSearch?.value || "");
+    });
+  });
+
+  $$("#preset-mgr-cat-pills .preset-cat-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activePresetMgrCat = btn.dataset.presetMgrCat || "all";
+      syncPresetCategoryPillUI();
+      renderPresetManagerList($("#preset-mgr-search")?.value || "");
+    });
+  });
+
   $("#preset-input").addEventListener("change", () => {
     const key = resolvePresetKey($("#preset-input").value);
     if (state.presets[key]) applyPreset(key);
@@ -6148,6 +6952,8 @@
 
   $("#btn-clear-preset").addEventListener("click", () => {
     $("#preset-input").value = "";
+    if (presetPickerSearch) presetPickerSearch.value = "";
+    if (isPresetPickerOpen()) renderPresetPickerOptions("");
     $("#preset-input").focus();
   });
 
@@ -6159,6 +6965,7 @@
       $("#preset-input").focus();
       return;
     }
+    closePresetPicker();
     const presetData = collectCurrentPresetData();
     delete presetData.prompt;
     delete presetData.shots;
@@ -6192,6 +6999,11 @@
     const d = await res.json();
     if (d.ok) {
       state.presets = d.presets;
+      const pinIdx = state.pinnedPresets.indexOf(name);
+      if (pinIdx >= 0) {
+        state.pinnedPresets.splice(pinIdx, 1);
+        savePinnedPresetsToStorage();
+      }
       const curSelected = resolvePresetKey($("#preset-input")?.value || "");
       if (curSelected === name && $("#preset-input")) {
         $("#preset-input").value = "";
@@ -6224,6 +7036,7 @@
         // Fallback if running an older un-restarted server process without /api/presets/rename
         const entryCopy = { ...state.presets[oldName] };
         delete entryCopy._upstream_file;
+        delete entryCopy._builtin;
         const saveRes = await fetch("/api/presets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -6249,6 +7062,11 @@
         }
         state.presets = d.presets;
       }
+      const pinIdx = state.pinnedPresets.indexOf(oldName);
+      if (pinIdx >= 0) {
+        state.pinnedPresets[pinIdx] = newName;
+        savePinnedPresetsToStorage();
+      }
       const curSelected = resolvePresetKey($("#preset-input")?.value || "");
       if (curSelected === oldName && $("#preset-input")) {
         const isEn = window.TelaI18n?.getLang() === "en";
@@ -6266,170 +7084,207 @@
 
   let editingPresetKey = "";
 
-  function formatPresetSummaryMeta(p) {
-    if (!p || typeof p !== "object") return "";
-    const tabLbl = p.tab === "image" ? "Image" : p.tab === "t2v" ? "FL2VA,T2V" : "Ref2VA";
-    const parts = [tabLbl];
-    if (p.aspect) parts.push(p.aspect);
-    if (p.size) parts.push(String(p.size).replace("x", "×"));
-    if (p.steps) parts.push(`${p.steps} Steps`);
-    if (p.sampler) parts.push(p.sampler);
-    return parts.join(" · ");
-  }
-
   function renderPresetManagerList(filterText = "") {
     const listEl = $("#preset-mgr-list");
     const badgeEl = $("#preset-mgr-badge");
     if (!listEl) return;
     const isEn = window.TelaI18n?.getLang() === "en";
-    const allKeys = Object.keys(state.presets || {});
-    if (badgeEl) {
-      badgeEl.textContent = isEn ? `${allKeys.length} Presets` : `${allKeys.length} รายการ`;
-    }
-    const q = (filterText || "").trim().toLowerCase();
     const curSelected = resolvePresetKey($("#preset-input")?.value || "");
-    const matchedKeys = allKeys.filter((k) => {
-      if (!q) return true;
-      const disp = isEn ? tr(k) : k;
-      return k.toLowerCase().includes(q) || disp.toLowerCase().includes(q);
+    const { sections, totalCount, matchedCount } = getGroupedSortedPresetEntries({
+      filterCat: state.activePresetMgrCat,
+      queryStr: filterText,
     });
 
+    if (badgeEl) {
+      badgeEl.textContent =
+        filterText.trim() || state.activePresetMgrCat !== "all"
+          ? `${matchedCount}/${totalCount}`
+          : `${totalCount}`;
+    }
+
     listEl.innerHTML = "";
-    if (matchedKeys.length === 0) {
+    if (sections.length === 0) {
       const empty = document.createElement("div");
       empty.className = "preset-mgr-empty";
-      empty.textContent = allKeys.length === 0
-        ? (isEn ? "No saved presets yet." : "ยังไม่มีรายการ Preset ที่บันทึกไว้")
-        : (isEn ? "No presets match your search." : "ไม่พบ Preset ที่ตรงกับคำค้นหา");
+      empty.textContent =
+        state.activePresetMgrCat === "mine" && !filterText.trim()
+          ? isEn
+            ? "No pinned or custom presets yet — click ☆ next to any preset to pin it here."
+            : "ยังไม่มีรายการปักหมุดหรือสร้างเอง — กดดาว ☆ ท้ายรายการที่ใช้บ่อยเพื่อปักหมุดไว้ที่นี่ได้ครับ"
+          : totalCount === 0
+            ? isEn
+              ? "No saved presets yet."
+              : "ยังไม่มีรายการ Preset ที่บันทึกไว้"
+            : isEn
+              ? "No presets match your search."
+              : "ไม่พบ Preset ที่ตรงกับคำค้นหา";
       listEl.appendChild(empty);
       return;
     }
 
-    matchedKeys.forEach((key) => {
-      const pData = state.presets[key];
-      const dispName = isEn ? tr(key) : key;
-      const row = document.createElement("div");
-      row.className = "preset-mgr-row" + (curSelected === key ? " is-active-preset" : "");
-      row.setAttribute("role", "listitem");
+    sections.forEach((sec) => {
+      const hdr = document.createElement("div");
+      hdr.className = "preset-group-header";
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = sec.title;
+      const cntSpan = document.createElement("span");
+      cntSpan.className = "mono";
+      cntSpan.textContent = `${sec.items.length}`;
+      hdr.append(titleSpan, cntSpan);
+      listEl.appendChild(hdr);
 
-      if (editingPresetKey === key) {
-        const form = document.createElement("div");
-        form.className = "preset-mgr-edit-form";
+      sec.items.forEach((info) => {
+        const key = info.key;
+        const dispName = isEn ? tr(key) : key;
+        const badge = getPresetBadgeInfo(info, isEn);
+        const row = document.createElement("div");
+        row.className = "preset-mgr-row" + (curSelected === key ? " is-active-preset" : "");
+        row.setAttribute("role", "listitem");
 
-        const inp = document.createElement("input");
-        inp.type = "text";
-        inp.value = key;
-        inp.setAttribute("aria-label", isEn ? "New preset name" : "ชื่อ Preset ใหม่");
+        if (editingPresetKey === key) {
+          const form = document.createElement("div");
+          form.className = "preset-mgr-edit-form";
 
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "button";
-        saveBtn.className = "btn-emerald";
-        saveBtn.textContent = isEn ? "💾 Save" : "💾 บันทึก";
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.value = key;
+          inp.setAttribute("aria-label", isEn ? "New preset name" : "ชื่อ Preset ใหม่");
 
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "mini-btn";
-        cancelBtn.textContent = isEn ? "Cancel" : "ยกเลิก";
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "btn-emerald";
+          saveBtn.textContent = isEn ? "💾 Save" : "💾 บันทึก";
 
-        const commitRename = async () => {
-          saveBtn.disabled = true;
-          const out = await renamePresetByName(key, inp.value);
-          saveBtn.disabled = false;
-          if (out.ok) {
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "mini-btn";
+          cancelBtn.textContent = isEn ? "Cancel" : "ยกเลิก";
+
+          const commitRename = async () => {
+            saveBtn.disabled = true;
+            const out = await renamePresetByName(key, inp.value);
+            saveBtn.disabled = false;
+            if (out.ok) {
+              editingPresetKey = "";
+              renderPresetManagerList($("#preset-mgr-search")?.value || "");
+            } else {
+              inp.focus();
+            }
+          };
+
+          saveBtn.addEventListener("click", commitRename);
+          cancelBtn.addEventListener("click", () => {
             editingPresetKey = "";
             renderPresetManagerList($("#preset-mgr-search")?.value || "");
-          } else {
-            inp.focus();
-          }
-        };
+          });
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              commitRename();
+            } else if (ev.key === "Escape") {
+              ev.preventDefault();
+              ev.stopPropagation();
+              editingPresetKey = "";
+              renderPresetManagerList($("#preset-mgr-search")?.value || "");
+            }
+          });
 
-        saveBtn.addEventListener("click", commitRename);
-        cancelBtn.addEventListener("click", () => {
-          editingPresetKey = "";
+          form.append(inp, saveBtn, cancelBtn);
+          row.appendChild(form);
+          listEl.appendChild(row);
+          requestAnimationFrame(() => {
+            inp.focus();
+            inp.select();
+          });
+          return;
+        }
+
+        const selectBtn = document.createElement("button");
+        selectBtn.type = "button";
+        selectBtn.className = "preset-mgr-select-btn";
+        selectBtn.title = isEn ? "Click to load this preset" : "คลิกเพื่อเลือกใช้งาน Preset นี้";
+
+        const topWrap = document.createElement("div");
+        topWrap.className = "preset-option-top";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "preset-mgr-name";
+        nameEl.textContent = dispName;
+
+        const badgeEl = document.createElement("span");
+        badgeEl.className = `preset-mode-badge ${badge.cls}`;
+        badgeEl.textContent = badge.text;
+
+        topWrap.append(nameEl, badgeEl);
+
+        const metaEl = document.createElement("span");
+        metaEl.className = "preset-mgr-meta mono";
+        metaEl.textContent = buildPresetFriendlyMeta(info, isEn);
+
+        selectBtn.append(topWrap, metaEl);
+        selectBtn.addEventListener("click", () => {
+          if ($("#preset-input")) {
+            $("#preset-input").value = dispName;
+          }
+          applyPreset(key);
+          scheduleSaveWorkspacePreferences();
+          $("#preset-manager-dialog")?.close("selected");
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "preset-mgr-actions";
+
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "preset-pin-btn" + (info.isPinned ? " is-pinned" : "");
+        pinBtn.textContent = info.isPinned ? "★" : "☆";
+        pinBtn.title = info.isPinned
+          ? isEn
+            ? "Unpin from favorites"
+            : "เลิกปักหมุดรายการนี้"
+          : isEn
+            ? "Pin to top of preset list"
+            : "ปักหมุดไว้บนสุดของรายการ";
+        pinBtn.addEventListener("click", () => togglePresetPin(key));
+
+        const useBtn = document.createElement("button");
+        useBtn.type = "button";
+        useBtn.className = "btn-add-emerald";
+        useBtn.textContent = isEn ? "Use" : "เลือก";
+        useBtn.addEventListener("click", () => selectBtn.click());
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "mini-btn";
+        editBtn.textContent = isEn ? "✎ Rename" : "✎ แก้ชื่อ";
+        editBtn.addEventListener("click", () => {
+          editingPresetKey = key;
           renderPresetManagerList($("#preset-mgr-search")?.value || "");
         });
-        inp.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter") {
-            ev.preventDefault();
-            commitRename();
-          } else if (ev.key === "Escape") {
-            ev.preventDefault();
-            ev.stopPropagation();
-            editingPresetKey = "";
-            renderPresetManagerList($("#preset-mgr-search")?.value || "");
-          }
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger-icon";
+        delBtn.textContent = "🗑️";
+        delBtn.title = isEn ? "Delete this preset" : "ลบ Preset นี้";
+        delBtn.addEventListener("click", async () => {
+          await deletePresetByName(key);
         });
 
-        form.append(inp, saveBtn, cancelBtn);
-        row.appendChild(form);
+        actions.append(pinBtn, useBtn, editBtn, delBtn);
+        row.append(selectBtn, actions);
         listEl.appendChild(row);
-        requestAnimationFrame(() => {
-          inp.focus();
-          inp.select();
-        });
-        return;
-      }
-
-      const selectBtn = document.createElement("button");
-      selectBtn.type = "button";
-      selectBtn.className = "preset-mgr-select-btn";
-      selectBtn.title = isEn ? "Click to load this preset" : "คลิกเพื่อเลือกใช้งาน Preset นี้";
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "preset-mgr-name";
-      nameEl.textContent = dispName;
-
-      const metaEl = document.createElement("span");
-      metaEl.className = "preset-mgr-meta mono";
-      metaEl.textContent = formatPresetSummaryMeta(pData);
-
-      selectBtn.append(nameEl, metaEl);
-      selectBtn.addEventListener("click", () => {
-        if ($("#preset-input")) {
-          $("#preset-input").value = dispName;
-        }
-        applyPreset(key);
-        scheduleSaveWorkspacePreferences();
-        $("#preset-manager-dialog")?.close("selected");
       });
-
-      const actions = document.createElement("div");
-      actions.className = "preset-mgr-actions";
-
-      const useBtn = document.createElement("button");
-      useBtn.type = "button";
-      useBtn.className = "btn-add-emerald";
-      useBtn.textContent = isEn ? "Use" : "เลือก";
-      useBtn.addEventListener("click", () => selectBtn.click());
-
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "mini-btn";
-      editBtn.textContent = isEn ? "✎ Rename" : "✎ แก้ชื่อ";
-      editBtn.addEventListener("click", () => {
-        editingPresetKey = key;
-        renderPresetManagerList($("#preset-mgr-search")?.value || "");
-      });
-
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn-danger-icon";
-      delBtn.textContent = "🗑️";
-      delBtn.title = isEn ? "Delete this preset" : "ลบ Preset นี้";
-      delBtn.addEventListener("click", async () => {
-        await deletePresetByName(key);
-      });
-
-      actions.append(useBtn, editBtn, delBtn);
-      row.append(selectBtn, actions);
-      listEl.appendChild(row);
     });
   }
 
   function openPresetManagerDialog() {
     const dlg = $("#preset-manager-dialog");
     if (!dlg) return;
+    closePresetPicker();
     editingPresetKey = "";
+    state.activePresetMgrCat = "all";
+    syncPresetCategoryPillUI();
     const searchInp = $("#preset-mgr-search");
     if (searchInp) searchInp.value = "";
     renderPresetManagerList("");
@@ -6746,16 +7601,24 @@
     }
 
     if (pathStr) $("#output-path-text").textContent = pathStr;
-    if (sizeLabel) $("#stage-res-badge").textContent = sizeLabel;
+    const resBadge = $("#stage-res-badge");
+    if (sizeLabel && resBadge) resBadge.textContent = sizeLabel;
+    const isVideoFile =
+      kind !== "image" && Boolean(pathStr) && /\.(mp4|mov|mkv|webm)$/i.test(String(pathStr).trim());
     const upStageBtn = $("#btn-upscale-stage");
-    if (upStageBtn) upStageBtn.hidden = !pathStr;
+    if (upStageBtn) upStageBtn.hidden = !isVideoFile;
+    syncHistorySelectToCurrentPath();
     requestAnimationFrame(() => applyStageFrameZoom());
   }
 
   $("#btn-upscale-stage")?.addEventListener("click", async () => {
     if (!state.currentOutputPath) return;
     const chosenSel = $("#native-upscaler-select")?.value || "off";
-    const upSpec = chosenSel && chosenSel !== "off" ? chosenSel : "relayvsr:x2";
+    const isStageImg = state.currentOutputKind === "image" || /\.(png|jpe?g|webp)$/i.test(state.currentOutputPath);
+    const upSpec =
+      chosenSel && chosenSel !== "off" && !(isStageImg && /^taomate/i.test(chosenSel))
+        ? chosenSel
+        : "auto:x2";
     try {
       const res = await fetch("/api/upscale-standalone", {
         method: "POST",
@@ -6783,6 +7646,23 @@
     }
   });
 
+  function syncHistorySelectToCurrentPath() {
+    const sel = $("#history-select");
+    if (!sel || !Array.isArray(state.recentOutputs) || state.recentOutputs.length === 0) return;
+    const curLow = String(state.currentOutputPath || "").trim().toLowerCase();
+    const hitIdx = curLow
+      ? state.recentOutputs.findIndex((it) => String(it.path || "").trim().toLowerCase() === curLow)
+      : -1;
+    const phOpt = sel.querySelector('option[value="__none__"]');
+    if (hitIdx >= 0) {
+      sel.value = String(hitIdx);
+      if (phOpt) phOpt.hidden = true;
+    } else if (phOpt) {
+      phOpt.hidden = false;
+      sel.value = "__none__";
+    }
+  }
+
   function populateHistorySelect(outputs) {
     state.recentOutputs = outputs || [];
     const sel = $("#history-select");
@@ -6796,17 +7676,27 @@
       return;
     }
     sel.hidden = false;
+    const phOpt = document.createElement("option");
+    phOpt.value = "__none__";
+    phOpt.textContent = "📂 เลือกดูผลงานในโฟลเดอร์...";
+    phOpt.hidden = true;
+    sel.appendChild(phOpt);
     state.recentOutputs.forEach((item, idx) => {
       const opt = document.createElement("option");
       opt.value = String(idx);
       opt.textContent = `${item.kind === "video" ? "🎬" : "🖼️"} ${item.name}`;
       sel.appendChild(opt);
     });
+    syncHistorySelectToCurrentPath();
   }
 
   $("#history-select").addEventListener("change", (e) => {
+    if (e.target.value === "__none__" || e.target.value === "") return;
     const item = state.recentOutputs[Number(e.target.value)];
-    if (item) showOutputMedia(item.url, item.path, item.kind, undefined, { autoplay: false });
+    if (item) {
+      const bustUrl = item.url.includes("?") ? item.url : `${item.url}?t=${item.mtime || Date.now()}`;
+      showOutputMedia(bustUrl, item.path, item.kind, undefined, { autoplay: false });
+    }
   });
 
   const stageViewportEl = $("#stage-viewport");
@@ -6817,8 +7707,7 @@
   let stageNaturalVpHeight = 0;
 
   function normalizeStageFrameMode(val) {
-    if (val === 50 || val === "50") return 50;
-    if (val === 100 || val === "100" || val === true || val === "1") return 100;
+    if (val === 50 || val === "50" || val === true || val === "1") return 50;
     return 0;
   }
 
@@ -6861,22 +7750,15 @@
     const h0 = natH * fitScale;
 
     if (w0 < vpW - 6) {
-      // Portrait or Square media (black bars on Left & Right at mode 0):
-      // 50% expands width halfway to full frame; 100% expands to 100% full width without cropping head/feet.
-      if (mode === 50) {
-        const w50 = Math.round(w0 + 0.5 * (vpW - w0));
-        activeEl.style.width = `${w50}px`;
-        activeEl.style.height = "auto";
-        activeEl.style.objectFit = "contain";
-      } else {
-        activeEl.style.width = "100%";
-        activeEl.style.height = "auto";
-        activeEl.style.objectFit = "contain";
-      }
+      // Portrait or Square media: 50% expands width halfway toward full frame without cropping head/feet.
+      const w50 = Math.round(w0 + 0.5 * (vpW - w0));
+      activeEl.style.width = `${w50}px`;
+      activeEl.style.height = "auto";
+      activeEl.style.objectFit = "contain";
     } else {
-      // Landscape / Ultrawide media (touches left/right, black bars on Top & Bottom or compact height):
+      // Landscape / Ultrawide media: 50% expands height halfway toward fullTargetH.
       const fullTargetH = Math.max(baseVpH, Math.round(h0 * 1.24));
-      const targetH = mode === 50 ? Math.round(h0 + 0.5 * (fullTargetH - h0)) : fullTargetH;
+      const targetH = Math.round(h0 + 0.5 * (fullTargetH - h0));
       activeEl.style.width = "100%";
       activeEl.style.height = `${targetH}px`;
       activeEl.style.objectFit = "cover";
@@ -6884,14 +7766,19 @@
   }
 
   function updateStageFullFrameButtonLabel(mode) {
-    if (!stageFullFrameLbl) return;
-    const isEn = (document.documentElement.lang || "").toLowerCase().startsWith("en");
-    if (mode === 50) {
-      stageFullFrameLbl.textContent = isEn ? "Fill 50%" : "เต็มเฟรม 50%";
-    } else if (mode === 100) {
-      stageFullFrameLbl.textContent = isEn ? "Fill 100%" : "เต็มเฟรม 100%";
-    } else {
-      stageFullFrameLbl.textContent = isEn ? "Fill Frame" : "เปิดเต็มเฟรม";
+    const isEn = window.TelaI18n ? window.TelaI18n.getLang() === "en" : (document.documentElement.lang || "").toLowerCase().startsWith("en");
+    if (stageFullFrameLbl) {
+      stageFullFrameLbl.textContent = isEn ? "Zoom" : "ขยาย";
+    }
+    if (stageFullFrameBtn) {
+      stageFullFrameBtn.title =
+        mode === 50
+          ? isEn
+            ? "Zoom (50% active — click to restore 0%)"
+            : "ขยาย (กำลังขยาย 50% — คลิกเพื่อกลับขนาดปกติ 0%)"
+          : isEn
+            ? "Zoom (0% normal — click to zoom 50%)"
+            : "ขยาย (ปกติ 0% — คลิกเพื่อขยาย 50%)";
     }
   }
 
@@ -6900,22 +7787,12 @@
     state.stageFrameMode = mode;
     state.stageFullFrame = mode > 0;
     if (stageViewportEl) {
-      if (mode === 0) {
-        stageViewportEl.classList.remove("is-half-frame", "is-full-frame");
-      } else if (mode === 50) {
-        stageViewportEl.classList.add("is-half-frame");
-        stageViewportEl.classList.remove("is-full-frame");
-      } else {
-        stageViewportEl.classList.remove("is-half-frame");
-        stageViewportEl.classList.add("is-full-frame");
-      }
+      stageViewportEl.classList.remove("is-full-frame");
+      stageViewportEl.classList.toggle("is-half-frame", mode === 50);
     }
     if (stageFullFrameBtn) {
-      stageFullFrameBtn.classList.toggle("is-on", mode > 0);
-      stageFullFrameBtn.setAttribute(
-        "aria-pressed",
-        mode === 100 ? "true" : mode === 50 ? "mixed" : "false"
-      );
+      stageFullFrameBtn.classList.toggle("is-on", mode === 50);
+      stageFullFrameBtn.setAttribute("aria-pressed", mode === 50 ? "true" : "false");
       updateStageFullFrameButtonLabel(mode);
     }
     applyStageFrameZoom();
@@ -6927,17 +7804,19 @@
     }
   }
 
-  try {
-    const savedMode = localStorage.getItem("stage-frame-mode");
-    setStageFullFrame(savedMode !== null ? Number(savedMode) : 0, false);
-  } catch {}
+  // Always start at 0% (normal unexpanded size) on load
+  setStageFullFrame(0, false);
 
-  // Cycle 3 steps: 0 (Original) -> 50 (Expand 50%) -> 100 (Full Frame 100%) -> 0 (Original)
+  // Toggle 2 steps: 0 (0% normal) <-> 50 (Expand 50%)
   stageFullFrameBtn?.addEventListener("click", () => {
     const cur = state.stageFrameMode || 0;
-    const next = cur === 0 ? 50 : cur === 50 ? 100 : 0;
+    const next = cur === 0 ? 50 : 0;
     state.userExplicitStageMode = true;
     setStageFullFrame(next, true);
+  });
+
+  window.addEventListener("tela:langchange", () => {
+    updateStageFullFrameButtonLabel(state.stageFrameMode || 0);
   });
 
   $("#stage-video")?.addEventListener("loadedmetadata", applyStageFrameZoom);
@@ -6977,7 +7856,7 @@
     fetch("/api/open-folder", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: state.currentOutputPath || "" }),
+      body: JSON.stringify({ path: "" }),
     });
   });
 
@@ -7094,15 +7973,20 @@
     const dlg = $("#thai-prompt-warn-dialog");
     const locEl = $("#thai-warn-location");
     const snipEl = $("#thai-warn-snippet");
+    const titleEl = $("#thai-prompt-warn-title");
+    const warnBtn = $("#btn-warn-convert-now");
+    const targetNames = getActivePromptTargetNames();
+    if (titleEl) titleEl.textContent = targetNames.warnTitle;
+    if (warnBtn) warnBtn.textContent = targetNames.btnWarnConvert;
     if (locEl) locEl.textContent = tr(issue.locationLabel);
     if (snipEl) snipEl.textContent = issue.snippet || "-";
     if (dlg && typeof dlg.showModal === "function") {
       dlg.showModal();
     } else {
       const wantConvert = confirm(
-        `⚠️ Prompt ยังเป็นภาษาไทย (${issue.locationLabel})\n\n` +
-          `ตรวจพบข้อความภาษาไทยที่ยังไม่ได้แปลงเป็น H3 Prompt ภาษาอังกฤษ:\n"${issue.snippet}"\n\n` +
-          `กด OK เพื่อแปลงเป็น H3 Prompt ตอนนี้ หรือกด Cancel เพื่อกลับไปแก้ไข`
+        `${targetNames.warnTitle} (${issue.locationLabel})\n\n` +
+          `ตรวจพบข้อความภาษาไทยที่ยังไม่ได้แปลงเป็น ${targetNames.shortName} ภาษาอังกฤษ:\n"${issue.snippet}"\n\n` +
+          `กด OK เพื่อแปลงเป็น ${targetNames.shortName} ตอนนี้ หรือกด Cancel เพื่อกลับไปแก้ไข`
       );
       if (wantConvert) {
         runConvertThaiToH3Flow();
@@ -7505,9 +8389,6 @@
       }
       if (d.actual_seed != null) {
         state.lastActualSeed = d.actual_seed;
-        if (Number($("#seed-input").value) < 0) {
-          $("#seed-input").value = String(d.actual_seed);
-        }
       }
       state.lastCommand = d.command || "";
       pollRenderStatus();
@@ -7600,23 +8481,30 @@
         }
       }
 
-      const isNewStageOutput = Boolean(s.output_url && s.output_url !== state.currentOutputUrl);
-      if (isNewStageOutput) {
-        showOutputMedia(s.output_url, s.output_path, s.output_kind, s.output_size_label, {
-          autoplay: false,
-        });
-      }
-
-      if (!s.running && s.phase === "done" && (state.wasRunning || (!isInitialSync && isNewStageOutput))) {
-        if (!state.userExplicitStageMode && (state.stageFrameMode || 0) === 0) {
-          setStageFullFrame(100, true);
-        } else {
-          requestAnimationFrame(() => applyStageFrameZoom());
+      const isFreshStatusOutput = Boolean(s.output_url && s.output_url !== state.lastAppliedStatusOutputUrl);
+      if (isFreshStatusOutput) {
+        state.lastAppliedStatusOutputUrl = s.output_url;
+        const statusPathLow = String(s.output_path || "").trim().toLowerCase();
+        const deletedSinceRender =
+          isInitialSync &&
+          !s.running &&
+          Array.isArray(state.recentOutputs) &&
+          state.recentOutputs.length > 0 &&
+          statusPathLow &&
+          !state.recentOutputs.some((it) => String(it.path || "").trim().toLowerCase() === statusPathLow);
+        if (!deletedSinceRender) {
+          showOutputMedia(s.output_url, s.output_path, s.output_kind, s.output_size_label, {
+            autoplay: false,
+          });
         }
       }
 
+      if (!s.running && s.phase === "done" && (state.wasRunning || (!isInitialSync && isFreshStatusOutput))) {
+        requestAnimationFrame(() => applyStageFrameZoom());
+      }
+
       if (state.wasRunning && !s.running && s.phase === "done") {
-        if (!state.seedLocked) {
+        if (!state.seedLocked && Number($("#seed-input")?.value) >= 0) {
           rollNewSeed();
         }
         loadModelsCatalog(false);
@@ -7740,7 +8628,13 @@
     if (exact) return exact.value;
     const low = t.toLowerCase();
     const byName = state.dwdAdapters.find((d) => d.name.toLowerCase() === low || low.endsWith(d.name.toLowerCase()));
-    return byName ? byName.value : "";
+    if (byName) return byName.value;
+    const wantSteps = low.includes("2step") ? 2 : low.includes("4step") ? 4 : 0;
+    if (wantSteps > 0) {
+      const byStep = state.dwdAdapters.find((d) => Number(d.steps) === wantSteps);
+      if (byStep) return byStep.value;
+    }
+    return "";
   }
 
   function populateDwdSelect() {
@@ -7838,6 +8732,7 @@
     state.dwdAdapters = data.dwd_adapters || [];
     state.quantizeSources = data.quantize_sources || [];
     state.hasOstrisVae = Boolean(data.has_ostris_image_vae);
+    state.hasTaomate2k = Boolean(data.has_taomate_2k);
     state.loraDirs = data.lora_dirs || state.loraDirs;
     state.loraDirStats = data.lora_dir_stats || state.loraDirStats;
     state.defaultLoraDirs = data.default_lora_dirs || state.defaultLoraDirs;
@@ -7914,7 +8809,7 @@
 
     const loraBadge = $("#lora-count-badge");
     if (loraBadge) {
-      loraBadge.textContent = `${state.lorasCatalog.length} ไฟล์`;
+      loraBadge.textContent = String(state.lorasCatalog.length);
       loraBadge.title = `สแกนพบ ${state.lorasCatalog.length} ไฟล์ จาก:\n${(state.loraDirs || []).join("\n")}`;
     }
 
@@ -7939,7 +8834,7 @@
 
     const ckptBadge = $("#ckpt-count-badge");
     if (ckptBadge) {
-      ckptBadge.textContent = `${state.checkpoints.length} โมเดล`;
+      ckptBadge.textContent = String(state.checkpoints.length);
     }
 
     const ckptSel = $("#checkpoint-select");
@@ -7978,7 +8873,8 @@
     populateHistorySelect(data.recent_outputs || []);
     if (!state.currentOutputUrl && data.recent_outputs?.length > 0) {
       const latest = data.recent_outputs[0];
-      showOutputMedia(latest.url, latest.path, latest.kind, undefined, { autoplay: false });
+      const bustUrl = latest.url.includes("?") ? latest.url : `${latest.url}?t=${latest.mtime || Date.now()}`;
+      showOutputMedia(bustUrl, latest.path, latest.kind, undefined, { autoplay: false });
     }
 
     updateCheckpointBadges();
@@ -7993,48 +8889,120 @@
     }
   }
 
+  $("#native-upscaler-select")?.addEventListener("change", () => {
+    state.autoSwitchedUpscalerFromVideo = "";
+  });
+
   function populateNativeUpscalerSelect() {
     const sel = $("#native-upscaler-select");
     if (!sel) return;
-    const prev = sel.value || "off";
+    const isEn = window.TelaI18n?.getLang() === "en";
+    let prev = sel.value || "off";
+    const ckptName = ($("#checkpoint-select")?.value || "").toLowerCase();
+    const isImgMode =
+      state.tab === "image" ||
+      ckptName.includes("ideogram") ||
+      ckptName.includes("h3_image") ||
+      ckptName.includes("h3-image");
+
     const ups = state.upscalers || [];
-    const hasRelay = ups.some((u) => (u.family || u.name || "").toLowerCase().includes("relay"));
-    const hasTaomate = ups.some((u) => /taomate|latent_upscaler/i.test(u.family || u.name || ""));
-    const hasSeed3b = ups.some((u) => (u.name || "").toLowerCase().includes("seedvr") && !(u.name || "").toLowerCase().includes("7b"));
-    const hasSeed7b = ups.some((u) => (u.name || "").toLowerCase().includes("seedvr") && (u.name || "").toLowerCase().includes("7b"));
+    const hasRelayX2 = ups.some((u) => {
+      const low = (u.family || u.name || "").toLowerCase();
+      return low.includes("relay") && !low.includes("x4");
+    });
+    const hasRelayX4 = ups.some((u) => {
+      const low = (u.family || u.name || "").toLowerCase();
+      return low.includes("relay") && low.includes("x4");
+    });
+    const hasTaomate =
+      Boolean(state.hasTaomate2k) || ups.some((u) => /taomate|latent_upscaler/i.test(u.family || u.name || ""));
+    const hasSeed3b = ups.some(
+      (u) => (u.name || "").toLowerCase().includes("seedvr") && !(u.name || "").toLowerCase().includes("7b")
+    );
+    const hasSeed7b = ups.some(
+      (u) => (u.name || "").toLowerCase().includes("seedvr") && (u.name || "").toLowerCase().includes("7b")
+    );
+
+    let autoTarget = "";
+    if (isImgMode && hasSeed3b) {
+      autoTarget = "SeedVR2 3B";
+    } else if (isImgMode && hasSeed7b) {
+      autoTarget = "SeedVR2 7B";
+    } else if (hasRelayX2) {
+      autoTarget = "RelayVSR ×2";
+    } else if (!isImgMode && hasTaomate) {
+      autoTarget = "TaoMate 2K";
+    } else if (hasSeed3b) {
+      autoTarget = "SeedVR2 3B";
+    } else if (hasSeed7b) {
+      autoTarget = "SeedVR2 7B";
+    }
+
+    const autoLabel = isEn
+      ? `✨ Auto ×2 (${autoTarget ? `Matches model → ${autoTarget}` : "Auto-matches installed upscaler"})`
+      : `✨ อัตโนมัติ ×2 (${autoTarget ? `จับคู่ตามโมเดล → ${autoTarget}` : "เลือกตัวที่เข้ากับโมเดลในเครื่องให้เอง"})`;
 
     const opts = [
-      { value: "off", label: "ปิด — เรนเดอร์ขนาดปกติ" },
+      { value: "off", label: isEn ? "Off — Standard native size" : "ปิด — เรนเดอร์ขนาดปกติ" },
+      { value: "auto:x2", label: autoLabel },
       {
         value: "relayvsr:x2",
-        label: `⚡ RelayVSR ×2 (C++ เร็วพิเศษ ~3–5 วิ${hasRelay ? " · ✓ พร้อมใช้" : ""})`,
+        label: isEn
+          ? `⚡ RelayVSR ×2 (Ultra-fast C++ ~3–5s${hasRelayX2 ? " · ✓ Ready" : ""})`
+          : `⚡ RelayVSR ×2 (C++ เร็วพิเศษ ~3–5 วิ${hasRelayX2 ? " · ✓ พร้อมใช้" : ""})`,
       },
       {
         value: "taomate:x2",
-        label: `🎬 TaoMate-RefVSR ×2 (2K Latent Upscaler คมกริบ · ใหม่ v0.5.25${hasTaomate ? " · ✓ พร้อมใช้" : ""})`,
+        disabled: isImgMode,
+        label: isImgMode
+          ? isEn
+            ? "🎬 TaoMate-RefVSR ×2 (H3 Video only)"
+            : "🎬 TaoMate-RefVSR ×2 (เฉพาะงานวิดีโอ H3)"
+          : isEn
+            ? `🎬 TaoMate-RefVSR ×2 (2K Video Latent Upscaler${hasTaomate ? " · ✓ Ready" : ""})`
+            : `🎬 TaoMate-RefVSR ×2 (2K Latent Upscaler คมกริบ${hasTaomate ? " · ✓ พร้อมใช้" : ""})`,
       },
       {
         value: "relayvsr:x4",
-        label: "⚡ RelayVSR ×4 (ขยาย 4 เท่าความเร็วสูง)",
+        label: isEn
+          ? `⚡ RelayVSR ×4 (Fast 4× C++ Upscale${hasRelayX4 ? " · ✓ Ready" : ""})`
+          : `⚡ RelayVSR ×4 (ขยาย 4 เท่าความเร็วสูง${hasRelayX4 ? " · ✓ พร้อมใช้" : ""})`,
       },
       {
         value: "seedvr2:x2",
-        label: `🔍 SeedVR2 3B ×2 (C++ รายละเอียดผิว/เส้นผมคมชัด${hasSeed3b ? " · ✓ พร้อมใช้" : ""})`,
+        label: isEn
+          ? `🔍 SeedVR2 3B ×2 (Crisp skin & hair detail${hasSeed3b ? " · ✓ Ready" : ""})`
+          : `🔍 SeedVR2 3B ×2 (C++ รายละเอียดผิว/เส้นผมคมชัด${hasSeed3b ? " · ✓ พร้อมใช้" : ""})`,
       },
       {
         value: "seedvr2-7b:x2",
-        label: `🔍 SeedVR2 7B INT8 ×2 (คมชัดสูงสุดระดับมาสเตอร์${hasSeed7b ? " · ✓ พร้อมใช้" : ""})`,
+        label: isEn
+          ? `🔍 SeedVR2 7B INT8 ×2 (Master studio detail${hasSeed7b ? " · ✓ Ready" : ""})`
+          : `🔍 SeedVR2 7B INT8 ×2 (คมชัดสูงสุดระดับมาสเตอร์${hasSeed7b ? " · ✓ พร้อมใช้" : ""})`,
       },
     ];
+
+    // Auto-switch away from video-only TaoMate when entering Still Image mode (and restore if returning untouched)
+    if (isImgMode && prev === "taomate:x2") {
+      state.autoSwitchedUpscalerFromVideo = "taomate:x2";
+      prev = hasRelayX2 || hasSeed3b || hasSeed7b ? "auto:x2" : "off";
+    } else if (!isImgMode && state.autoSwitchedUpscalerFromVideo === "taomate:x2" && (prev === "auto:x2" || prev === "off")) {
+      prev = "taomate:x2";
+      state.autoSwitchedUpscalerFromVideo = "";
+    }
+
     sel.innerHTML = "";
     for (const o of opts) {
       const el = document.createElement("option");
       el.value = o.value;
       el.textContent = o.label;
+      if (o.disabled) el.disabled = true;
       sel.appendChild(el);
     }
-    if ([...sel.options].some((o) => o.value === prev)) {
+    if ([...sel.options].some((o) => o.value === prev && !o.disabled)) {
       sel.value = prev;
+    } else {
+      sel.value = "off";
     }
   }
 
@@ -8496,13 +9464,42 @@
     }
   }
 
+  function simplifyUiBulletText(rawLine) {
+    let s = String(rawLine || "").trim();
+    if (!s) return "";
+    // Strip trailing parenthetical technical explanations so bullets stay short & 1-line
+    s = s.replace(/\s*\([^()]{12,}\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+    // Trim detailed technical clause after colon if the lead summary is already clear
+    const colonIdx = s.indexOf(": ");
+    if (colonIdx >= 14) {
+      s = s.slice(0, colonIdx).trim();
+    }
+    return s;
+  }
+
+  function getConciseCurrentUiHighlights(isEn) {
+    return isEn
+      ? [
+          "⭐ Grouped 14 easy Presets with category filters & ★ pinning",
+          "🎨 Thai → Ideogram 4.6 prompt mode & smooth-skin 2.5K presets",
+          "🖼️ Clean stage controls: Zoom 50%, Fullscreen & foreground outputs folder",
+          "🎲 Default random Seed (-1) & streamlined compact UI layout",
+        ]
+      : [
+          "⭐ จัดหมวดหมู่ 14 Preset ใหม่เข้าใจง่าย ค้นหาไว และปักหมุด ★ ได้",
+          "🎨 แปลงไทย → Ideogram 4.6 แม่นยำ พร้อม Preset ภาพนิ่งผิวเนียน 2.5K",
+          "🖼️ ปุ่ม ขยาย 50%, เปิดเต็มจอ และเปิดโฟลเดอร์ outputs ขึ้นหน้าสุดทันที",
+          "🎲 ตั้งค่าเริ่มต้น Seed = -1 (สุ่ม) อัตโนมัติ และจัดหน้าจอกระชับขึ้น",
+        ];
+  }
+
   function renderUiPatchNotes(info) {
     const isEn = window.TelaI18n?.getLang() === "en";
     const notes = isEn ? info?.notes_en || info?.notes_th : info?.notes_th || info?.notes_en;
     const changedFiles = Array.isArray(info?.changed_files) ? info.changed_files : [];
     const hasNotes = Array.isArray(notes) && notes.length > 0;
-    const showBox = Boolean(info && (hasNotes || changedFiles.length > 0));
-    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.2.0"}`;
+    const showBox = Boolean(info && (hasNotes || changedFiles.length > 0 || !info?.has_update));
+    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.3.4"}`;
 
     for (const [wrapSel, headSel, listSel] of [
       ["#sys-ui-notes-wrap", "#sys-ui-notes-heading", "#sys-ui-notes-list"],
@@ -8518,12 +9515,14 @@
       }
       if (head) {
         head.textContent = info?.has_update
-          ? (isEn ? `✨ UI Patch ${verTxt} Highlights:` : `✨ รายการแก้ไขใน UI ${verTxt}:`)
-          : (isEn ? `✨ Latest UI Notes (${verTxt}):` : `✨ รายการแก้ไข UI ล่าสุด (${verTxt}):`);
+          ? (isEn ? `✨ New UI Update (${verTxt}):` : `✨ สรุปอัปเดตใหม่ (${verTxt}):`)
+          : (isEn ? `✨ Latest Update Summary (${verTxt}):` : `✨ สรุปอัปเดตล่าสุด (${verTxt}):`);
       }
-      const bullets = hasNotes
-        ? notes
-        : changedFiles.map((f) => (isEn ? `Updated file: ${f}` : `อัปเดตไฟล์: ${f}`));
+      const bullets = !info?.has_update
+        ? getConciseCurrentUiHighlights(isEn)
+        : hasNotes
+          ? notes.map(simplifyUiBulletText).filter(Boolean).slice(0, 4)
+          : changedFiles.slice(0, 4).map((f) => (isEn ? `Updated: ${f}` : `อัปเดตไฟล์: ${f}`));
       populateHighlightBullets(list, bullets);
       wrap.hidden = false;
     }
@@ -9788,6 +10787,7 @@
         .filter((r) => r && r.name && r.name.trim())
         .map((r) => ({ name: r.name, strength: r.strength ?? "1.0", copies: r.copies ?? 1 })),
       preset_name: resolvePresetKey($("#preset-input")?.value || ""),
+      pinned_presets: Array.isArray(state.pinnedPresets) ? state.pinnedPresets.slice(0, 50) : [],
       aspect: state.aspect || "16:9",
       render_stages: 1,
       native_upscaler: $("#native-upscaler-select")?.value || "off",
@@ -9898,6 +10898,9 @@
     }
     updateCheckpointBadges();
 
+    if (Array.isArray(wp.pinned_presets) && wp.pinned_presets.length > 0 && state.pinnedPresets.length === 0) {
+      state.pinnedPresets = wp.pinned_presets.filter((x) => typeof x === "string" && x.trim());
+    }
     if (typeof wp.preset_name === "string" && $("#preset-input")) {
       const isEn = window.TelaI18n?.getLang() === "en";
       $("#preset-input").value =
@@ -9936,14 +10939,10 @@
     if (wp.shift && $("#shift-input")) $("#shift-input").value = String(wp.shift);
 
     setLivePreviewEnabled(true);
-    if (wp.seed_locked) {
-      if (Number(wp.seed) > 0 && $("#seed-input")) {
-        $("#seed-input").value = String(wp.seed);
-      }
-      setSeedLocked(true);
-    } else {
-      setSeedLocked(false);
-      rollNewSeed();
+    // Always start each session with Seed = -1 (random) as requested
+    setSeedLocked(false);
+    if ($("#seed-input")) {
+      $("#seed-input").value = "-1";
     }
 
     setSelectIfValid("#ref-cache-select", wp.ref_cache);
@@ -10017,7 +11016,9 @@
     setRenderStages(1);
     setDuration(6);
     setSeedLocked(false);
-    rollNewSeed();
+    if ($("#seed-input")) {
+      $("#seed-input").value = "-1";
+    }
 
     // Restore user's last-chosen workspace settings (saved in settings.json + %APPDATA% across updates)
     const didRestoreWs = restoreWorkspacePreferences();
@@ -10029,6 +11030,7 @@
     window.addEventListener("tela:langchange", () => {
       updateLoraSmartBanner();
       syncProLockUI();
+      populateNativeUpscalerSelect();
       if (proUnlockDialog?.open) syncProDialogTexts();
     });
     isBootstrappingWorkspace = false;
@@ -10733,7 +11735,7 @@
       rec_en: `★ Recommended: Use a clean 3–15s speech clip without loud background music.`,
     },
     extend_dub: {
-      title_th: `ต่อความยาวคลิป (--extend) & พากย์เสียงทับ (--dub)`,
+      title_th: `ต่อคลิป (--extend) & พากย์เสียงทับ (--dub)`,
       desc_th: `เครื่องมือถ่ายต่อจากท้ายคลิปเดิมให้ยาวขึ้นแบบไร้รอยต่อ หรือพากย์เสียงใหม่ทับคลิปเดิมโดยภาพไม่เสีย`,
       rec_th: `★ แนะนำ: ปิดไว้เมื่อสร้างคลิปใหม่ · เปิดเมื่ออยากต่อคลิปบนจอหรือเปลี่ยนเสียงพากย์`,
       title_en: `Extend Video (--extend) & Audio Dub (--dub)`,
@@ -10895,12 +11897,12 @@
       rec_en: `★ Recommended: Keep enabled (orange text) to inspect framing and motion early without waiting.`,
     },
     btn_upscale_stage: {
-      title_th: `อัพสเกลผลงานบนจอ ×2 ด่วน`,
-      desc_th: `ขยายวิดีโอหรือภาพล่าสุดบนจอให้คมชัดขึ้น 2 เท่าด้วยเอ็นจิน C++ ความเร็วสูง พร้อมคงเสียงพูดเดิม 100%`,
-      rec_th: `★ แนะนำ: เจนขนาดปกติให้ถูกใจก่อน แล้วกดปุ่มนี้ขยายเป็นระดับ 2K เฉพาะช็อตที่เลือกใช้จริง`,
-      title_en: `Quick ×2 Stage Upscale`,
-      desc_en: `Upscales the current stage video or image by 2× in fast native C++ while preserving 100% of audio.`,
-      rec_en: `★ Recommended: Render at standard size first, then 1-click upscale your favorite takes to 2K.`,
+      title_th: `อัพสเกลวิดีโอบนจอ ×2 ด่วน`,
+      desc_th: `ขยายคลิปวิดีโอบนจอให้คมชัดขึ้น 2 เท่าด้วยเอ็นจิน C++ ความเร็วสูง พร้อมคงเสียงพูดเดิม 100%`,
+      rec_th: `★ แนะนำ: เจนคลิปขนาดปกติให้ถูกใจก่อน แล้วกดปุ่มนี้ขยายเป็นระดับ 2K เฉพาะช็อตที่เลือกใช้จริง`,
+      title_en: `Quick ×2 Video Upscale`,
+      desc_en: `Upscales the current stage video (.mp4) by 2× in fast native C++ while preserving 100% of audio.`,
+      rec_en: `★ Recommended: Render video at standard size first, then 1-click upscale your favorite takes to 2K.`,
     },
     btn_reveal_file: {
       title_th: `เปิดโฟลเดอร์เก็บไฟล์ผลงาน (Outputs)`,
@@ -10911,18 +11913,18 @@
       rec_en: `★ Recommended: Click anytime you want to grab your finished .mp4 or .png file.`,
     },
     btn_stage_fullframe: {
-      title_th: `ขยายเต็มเฟรม 3 ระดับ (50% → 100% → ขนาดเดิม)`,
-      desc_th: `กดครั้งที่ 1 ขยายภาพ 50% · กดครั้งที่ 2 ขยายเต็มเฟรมกรอบสีดำ 100% · กดครั้งที่ 3 ย่อกลับมาขนาดเดิม (ไม่ขยาย)`,
-      rec_th: `★ แนะนำ: เลือกระดับ 50% สำหรับดูคลิปแนวตั้งให้ใหญ่พอดีสายตา หรือ 100% เมื่อต้องการดูเต็มกรอบไร้ขอบดำ`,
-      title_en: `3-Step Frame Zoom (50% → 100% → Original)`,
-      desc_en: `1st click expands 50% · 2nd click fills 100% of the black stage frame · 3rd click restores original unexpanded fit.`,
-      rec_en: `★ Recommended: Use 50% for comfortable portrait viewing, or 100% for edge-to-edge full-frame inspection.`,
+      title_th: `ขยายภาพบนจอ (0% ↔ 50%)`,
+      desc_th: `ค่าเริ่มต้นคือ 0% (ขนาดปกติ) · กดปุ่ม "ขยาย" เพื่อซูมภาพบนจอขึ้น 50% และกดอีกครั้งเพื่อย่อกลับเป็นขนาดเดิม 0%`,
+      rec_th: `★ แนะนำ: กดขยาย 50% เมื่อต้องการส่องดูรายละเอียดคลิปหรือภาพแนวตั้งให้ใหญ่ขึ้นพอดีสายตา`,
+      title_en: `Stage Zoom Toggle (0% ↔ 50%)`,
+      desc_en: `Defaults to 0% (normal fit). Click "Zoom" to expand the stage view by 50%, and click again to return to 0%.`,
+      rec_en: `★ Recommended: Use 50% zoom for comfortable viewing of portrait clips and still images.`,
     },
     btn_stage_fullscreen: {
-      title_th: `ขยายจอดำเต็มสกรีน (Fullscreen Stage)`,
+      title_th: `เปิดเต็มจอ (Fullscreen)`,
       desc_th: `ขยายพื้นที่แสดงภาพพื้นสีดำ (Output Stage) ให้เต็มหน้าจอมอนิเตอร์ 100% ดูได้ทั้งคลิป ภาพนิ่ง และพรีวิวสด`,
       rec_th: `★ แนะนำ: กดดูภาพพรีวิวสดหรือผลงานแบบเต็มจอมอนิเตอร์ (กดปุ่ม Esc หรือปุ่มมุมขวาบนเพื่อออก)`,
-      title_en: `Fullscreen Output Stage`,
+      title_en: `Fullscreen`,
       desc_en: `Expands the black Output Stage display area to fill 100% of your monitor for videos, images, and Live Preview.`,
       rec_en: `★ Recommended: Press Esc or click the top-right Exit button anytime to return.`,
     },
@@ -11011,10 +12013,10 @@
     "native-upscaler-select": {
       title_th: `อัพสเกล C++ อัตโนมัติหลังเรนเดอร์`,
       desc_th: `ขยายวิดีโอหรือภาพนิ่งให้คมชัดระดับ Full HD / 2K / 4K ทันทีหลังเรนเดอร์เสร็จ พร้อมคงเสียงเดิม 100%`,
-      rec_th: `★ แนะนำ: ปิดไว้ตอนเทสต์ · งานจริงเลือก RelayVSR ×2 (ไวมาก) หรือ TaoMate-RefVSR 2K ×2`,
+      rec_th: `★ แนะนำ: ปิดไว้ตอนเทสต์ · งานจริงเลือก ✨ อัตโนมัติ ×2 (โปรแกรมเลือกตัวที่เหมาะกับโมเดลให้เอง)`,
       title_en: `Auto Native C++ Upscaler`,
       desc_en: `Automatically upscales finished renders to crisp 2K/4K in native C++/CUDA while keeping 100% of audio.`,
-      rec_en: `★ Recommended: Off while testing; pick RelayVSR ×2 (fastest) or TaoMate-RefVSR 2K ×2 for final exports.`,
+      rec_en: `★ Recommended: Off while testing; pick ✨ Auto ×2 so the studio selects the best compatible upscaler automatically.`,
     },
     "stage1-mp-input": {
       title_th: `Stage 1 · ต้นแบบ (MP)`,

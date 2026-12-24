@@ -711,6 +711,10 @@ def compile_thai_to_h3(payload: dict) -> dict:
         return {"ok": True, "prompt": patched, "already_formatted": not mod, "skill_dir": skill_dir_str}
 
     tab = (payload.get("tab") or "ref2va").strip()
+    image_engine = str(payload.get("image_engine") or "").strip().lower()
+    ckpt_low = str(payload.get("checkpoint") or "").strip().lower()
+    snapback_on = bool(payload.get("snapback", True))
+    is_ideogram = tab == "image" and (image_engine == "ideogram" or "ideogram" in ckpt_low)
     num_pics = int(payload.get("num_pics") or 0)
     num_vids = int(payload.get("num_vids") or 0)
     num_refmods = int(payload.get("num_refmods") or 0)
@@ -719,6 +723,25 @@ def compile_thai_to_h3(payload: dict) -> dict:
     ui_duration_s = max(3, int(payload.get("duration_s") or 15))
 
     cleaned_input, duration_s = _strip_duration_directives(raw_input, ui_duration_s)
+
+    # In Still Image mode (especially Ideogram 4.6), quoted text ("KHUMSUB CAFE", 'OPEN') is visible typography/signage, NOT spoken <d> dialogue!
+    preserved_signs: dict[str, str] = {}
+    if tab == "image":
+        def _capture_sign_quote(qm: re.Match) -> str:
+            txt = (qm.group(1) or qm.group(2) or "").strip()
+            if not txt:
+                return qm.group(0)
+            idx_s = len(preserved_signs) + 1
+            tok = f"__SIGNTXT_{idx_s}__"
+            preserved_signs[tok] = txt
+            return f' text reading {tok} '
+
+        cleaned_input = re.sub(
+            r'(?:คำว่า|ข้อความว่า|เขียนว่า|อ่านว่า|ป้ายชื่อ|ป้ายไฟ|ป้าย)?\s*(?:"([^"\n]{1,120})"|“([^”\n]{1,120})”)',
+            _capture_sign_quote,
+            cleaned_input,
+        )
+
     working_with_entities, entities = _extract_named_ref_entities(cleaned_input)
 
     # Also detect inline `รูป 1` / `ภาพ 2` / `ref1` mentions
@@ -749,7 +772,10 @@ def compile_thai_to_h3(payload: dict) -> dict:
             active_mode = "t2va"
 
     # Extract ALL dialogues once across the entire clip so speaker IDs (S1), (S2) stay 100% stable across shots (§7 line 210)
-    text_no_dlg, all_dialogues = extract_dialogues(working_with_entities)
+    if tab == "image":
+        text_no_dlg, all_dialogues = working_with_entities, []
+    else:
+        text_no_dlg, all_dialogues = extract_dialogues(working_with_entities)
 
     # Assign stable (S1), (S2)... in order of first vocal event, linking to __SUBJ_K__ when known
     speaker_for_subj: dict[int, int] = {}
@@ -831,6 +857,8 @@ def compile_thai_to_h3(payload: dict) -> dict:
             out = re.sub(r"(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*(\d+)", r"<Subject \1>", out, flags=re.IGNORECASE)
         elif active_mode == "fl2va":
             out = re.sub(r"(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*(\d+)", r"Picture \1", out, flags=re.IGNORECASE)
+        elif active_mode == "image" and is_ideogram:
+            out = re.sub(r"(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*(\d+)", r"the reference image", out, flags=re.IGNORECASE)
         else:
             out = re.sub(r"(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*(\d+)", r"<Picture \1>", out, flags=re.IGNORECASE)
 
@@ -846,6 +874,9 @@ def compile_thai_to_h3(payload: dict) -> dict:
             if active_mode == "fl2va":
                 noun = "woman" if ent.get("gender") == "F" else ("man" if ent.get("gender") == "M" else "person")
                 return f"the {noun} shown in Picture 1, exactly as they appear there," if shot_idx == 0 and k == 1 else f"the {noun} from Picture 1"
+            if active_mode == "image" and is_ideogram:
+                noun = "woman" if ent.get("gender") == "F" else ("man" if ent.get("gender") == "M" else "subject")
+                return f"the {noun} in the reference image"
             if active_mode in {"i2va", "image"}:
                 noun = "woman" if ent.get("gender") == "F" else ("man" if ent.get("gender") == "M" else "person")
                 return f"the {noun} shown in <Picture 1>, exactly as they appear there," if shot_idx == 0 and k == 1 else f"the {noun} from <Picture 1>"
@@ -921,16 +952,40 @@ def compile_thai_to_h3(payload: dict) -> dict:
     soundscape, music = infer_ambience_floor(raw_input)
 
     # -----------------------------------------------------------------------
-    # 1. IMAGE STILL MODE
+    # 1. IMAGE STILL MODE (Ideogram 4.6 vs MiniMax H3-Image)
     # -----------------------------------------------------------------------
     if active_mode == "image":
         body = " ".join(action for _, action in compiled_pairs)
         body = re.sub(r"<d>.*?</d>", "", body).strip()
-        anchor = "The subject shown in <Picture 1>, " if (eff_pics >= 1 or num_refmods >= 1) else ""
-        img_prompt = (
-            f"{style_lead} medium-format editorial still photograph. {anchor}{body} "
-            "Natural physical lighting, crisp prime lens optical clarity, zero on-screen text or watermarks."
+        for tok, orig_sign in preserved_signs.items():
+            body = body.replace(tok, f'"{orig_sign}"')
+            body = body.replace(tok.lower(), f'"{orig_sign}"')
+        has_typography = bool(preserved_signs) or any(
+            kw in raw_input for kw in ("ป้าย", "ตัวอักษร", "ตัวหนังสือ", "ข้อความ", "โลโก้", "ชื่อร้าน")
         )
+        if is_ideogram:
+            if eff_pics >= 1:
+                anchor = (
+                    "Using the provided reference image while preserving the original subject identity, pose, lighting, and untouched background intact, "
+                    if snapback_on
+                    else "Featuring the exact subject from the reference image, "
+                )
+            else:
+                anchor = ""
+            tail = (
+                "Crisp accurate typography with no extra unintended background lettering, natural flattering lighting, smooth skin texture, and clean 85mm optical clarity."
+                if has_typography
+                else "Soft flattering natural lighting, smooth realistic skin texture, natural hand anatomy, and crisp 85mm prime lens clarity."
+            )
+            img_prompt = f"{style_lead} editorial photograph. {anchor}{body} {tail}"
+        else:
+            anchor = "The subject shown in <Picture 1>, " if (eff_pics >= 1 or num_refmods >= 1) else ""
+            tail = (
+                "Natural physical lighting, crisp prime lens optical clarity, and clean accurate signage."
+                if has_typography
+                else "Natural physical lighting, crisp prime lens optical clarity, zero on-screen text or watermarks."
+            )
+            img_prompt = f"{style_lead} medium-format editorial still photograph. {anchor}{body} {tail}"
         return {"ok": True, "prompt": re.sub(r"\s{2,}", " ", img_prompt).strip(), "skill_dir": skill_dir_str}
 
     def _inject_referring_anchor(sentence_no_dot: str, pic_token: str) -> str:
@@ -1741,6 +1796,10 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
         )
 
     tab = (payload.get("tab") or "ref2va").strip()
+    image_engine = str(payload.get("image_engine") or "").strip().lower()
+    ckpt_low = str(payload.get("checkpoint") or "").strip().lower()
+    snapback_on = bool(payload.get("snapback", True))
+    is_ideogram = tab == "image" and (image_engine == "ideogram" or "ideogram" in ckpt_low)
     num_pics = int(payload.get("num_pics") or 0)
     num_vids = int(payload.get("num_vids") or 0)
     num_refmods = int(payload.get("num_refmods") or 0)
@@ -1755,7 +1814,7 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
     eff_pics = max(num_pics, max_mentioned_pic)
 
     if tab == "image":
-        active_mode = "IMAGE_STILL"
+        active_mode = "IDEOGRAM_IMAGE" if is_ideogram else "IMAGE_STILL"
     elif tab == "t2v":
         if has_first and has_last:
             active_mode = "FL2VA"
@@ -1772,11 +1831,33 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
             active_mode = "T2VA"
 
     # Build runtime attachment & format directive complementing SKILL.md
-    if active_mode == "IMAGE_STILL":
+    if active_mode == "IDEOGRAM_IMAGE":
+        ref_rule = (
+            f"- Attached reference images: {eff_pics} (`--snapback {'on' if snapback_on else 'off'}`).\n"
+            + (
+                "- REFERENCE EDITING (`--snapback on` pixel-locked background): Refer naturally in plain English to `the person/subject in the reference image` (NEVER use `<Picture 1>` or `<Subject 1>` tags!). Clearly state the requested edit (e.g., new outfit, held object, sign text, or color change) while keeping the original identity, pose, lighting, and untouched background consistent with the reference image.\n"
+                if (eff_pics > 0 and snapback_on)
+                else (
+                    "- REFERENCE CHARACTER (`--snapback off`): Refer naturally to `the exact person/subject from the reference image` (NEVER use `<Picture 1>` or `<Subject 1>` tags!) placed naturally into the newly described scene.\n"
+                    if eff_pics > 0
+                    else "- Standalone still-image generation (0 reference images): do NOT mention reference images.\n"
+                )
+            )
+        )
+        mode_directive = (
+            "ACTIVE STUDIO MODE: IDEOGRAM_IMAGE (Ideogram 4.6 dev Still Photograph, Typography & Reference Editing — OVERRIDES MiniMax-H3 tag rules!).\n"
+            f"{ref_rule}"
+            "- Output ONE natural, rich single-paragraph English still-image prompt inside ONE ```text code block.\n"
+            "- STRICTLY NO MiniMax-H3 video/tag syntax: NEVER output `integrated_multimodal_description:`, `subject_definitions:`, `[Shot 1]`, `(S1)`, `<d>...</d>`, `<Picture 1>`, or `<Subject 1>`.\n"
+            "- TYPOGRAPHY & SIGNS: Whenever the user asks for visible text, signage, neon signs, logos, titles, or labels, enclose the EXACT requested lettering verbatim inside straight double quotes `\"...\"` (e.g., `a warm-gold glowing neon sign reading \"KHUMSUB CAFE\"`), specify font style/material/placement clearly, and state `with no other extra text or menus in the background` so background details stay clean.\n"
+            "- SKIN & OPTICAL QUALITY: For human portraits, specify flattering diffused lighting, prime lens optics (e.g. `50mm` or `85mm f/1.4`), `smooth glowing healthy skin`, and `natural finger anatomy`. Avoid gritty oversharpening buzzwords (`8K`, `hyperrealistic`, `ultra-sharpened`)."
+        )
+    elif active_mode == "IMAGE_STILL":
         mode_directive = (
             "ACTIVE STUDIO MODE: IMAGE_STILL (MiniMax-H3-Image 1-frame still photograph).\n"
             f"- Attached reference pictures: {eff_pics} (`<Picture 1>`.. if > 0).\n"
-            "- Output ONE rich single-paragraph English still-photograph prompt inside one ```text code block (NO `integrated_multimodal_description:`, NO `[Shot N]`, NO `<d>` speech tags)."
+            "- Output ONE rich single-paragraph English still-photograph prompt inside one ```text code block (NO `integrated_multimodal_description:`, NO `[Shot N]`, NO `<d>` speech tags).\n"
+            "- If the user asks for visible text or a sign (e.g. neon sign), place the exact text inside straight double quotes `\"...\"` cleanly as visible signage (NOT spoken `<d>` dialogue)."
         )
     elif active_mode == "REF2VA":
         mode_directive = (
@@ -1842,19 +1923,25 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
         if p1:
             user_parts.append({"text": "[Attached <Picture 1>]:"})
             user_parts.append(p1)
-    elif active_mode in ("REF2VA", "IMAGE_STILL"):
+    elif active_mode in ("REF2VA", "IMAGE_STILL", "IDEOGRAM_IMAGE"):
         pic_paths = payload.get("pic_paths") or []
         if isinstance(pic_paths, list):
             for idx, p_str in enumerate(pic_paths[:4], start=1):
                 part = _encode_image_part_if_small(str(p_str or ""))
                 if part:
-                    user_parts.append({"text": f"[Attached <Picture {idx}>]:"})
+                    lbl = f"[Attached Reference Image {idx}]:" if active_mode == "IDEOGRAM_IMAGE" else f"[Attached <Picture {idx}>]:"
+                    user_parts.append({"text": lbl})
                     user_parts.append(part)
 
+    user_req_header = (
+        "Target output: Single still image (1 frame).\n"
+        if active_mode in ("IMAGE_STILL", "IDEOGRAM_IMAGE")
+        else f"Target clip duration: {eff_dur} seconds.\n"
+    )
     user_parts.append(
         {
             "text": (
-                f"Target clip duration: {eff_dur} seconds.\n"
+                f"{user_req_header}"
                 f"User's Thai scene/direction request:\n{raw_input}"
             )
         }

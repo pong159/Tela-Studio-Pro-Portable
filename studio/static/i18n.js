@@ -306,10 +306,12 @@
       "Upscale current stage video or image ×2 via C++ RelayVSR / SeedVR2 (~3–5s, preserves synced audio)",
     "⚡ อัพสเกล ×2": "⚡ Upscale ×2",
     "แสดงไฟล์นี้ใน Windows Explorer": "Reveal this file in Windows Explorer",
+    "ขยาย": "Zoom",
     "เปิดเต็มเฟรม": "Fill Frame",
     "เต็มเฟรม 50%": "Fill 50%",
     "เต็มเฟรม 100%": "Fill 100%",
-    "เปิดเต็มสกรีน": "Fullscreen Stage",
+    "เปิดเต็มจอ": "Fullscreen",
+    "เปิดเต็มสกรีน": "Fullscreen",
     "✕ ออกเต็มสกรีน (Esc)": "✕ Exit Fullscreen (Esc)",
     "ออกจากโหมดเต็มสกรีน (Esc)": "Exit fullscreen stage (Esc)",
     "พร้อมเรนเดอร์": "Ready to render",
@@ -597,6 +599,9 @@
     "⏳ กำลังเช็ก...": "⏳ Checking...",
     "⬆ อัปเดต Tela Engine": "⬆ Update Tela Engine",
     "📦 เปิดหน้า GitHub Releases (Tela Studio Pro) ↗": "📦 Open GitHub Releases (Tela Studio Pro) ↗",
+    "📦 GitHub ↗": "📦 GitHub ↗",
+    "📘 Facebook ↗": "📘 Facebook ↗",
+    "▶ YouTube ↗": "▶ YouTube ↗",
     "🎨 อัปเดตหน้าเว็บ UI ย่อย (Tela Studio Pro)": "🎨 Lightweight UI Patch Updater (Tela Studio Pro)",
     "ดึงเฉพาะไฟล์ที่แก้ไขจากหน้าแรก GitHub (": "Fetches only changed files from GitHub main (",
     "กดปุ่มเช็กอัปเดต UI เพื่อตรวจสอบไฟล์แก้ไขล่าสุดจาก GitHub": "Click Check UI Update to check GitHub for lightweight patches",
@@ -904,6 +909,8 @@
     "↻ เช็กไฟล์ในเครื่องใหม่": "↻ Rescan Installed Files",
     "⏩ ต่อคลิปไร้รอยต่อ (--extend) & พากย์เสียงทับ (--dub)":
       "⏩ Seamless Video Continuation (--extend) & Lossless Dubbing (--dub)",
+    "⏩ ต่อคลิป (--extend) & พากย์เสียงทับ (--dub)":
+      "⏩ Video Continuation (--extend) & Audio Dubbing (--dub)",
     "⏩ ต่อความยาวคลิป (--extend) & พากย์เสียงทับ (--dub)":
       "⏩ Video Continuation (--extend) & Lossless Dubbing (--dub)",
     "⏩ ต่อความยาวคลิปเดิม (--extend) & พากย์เสียงทับไม่เสียความคมชัด (--dub)":
@@ -1031,7 +1038,55 @@
       "Ideogram 4.6 dev is a gated model on HuggingFace — please save your HuggingFace Access Token (hf_...) in ⚙ System Settings → ⬇ Download Models first.",
     "ไม่สามารถเริ่มดาวน์โหลดโมเดลได้": "Unable to start model download.",
     "ไม่สามารถเริ่มอัปเดต UI ได้": "Unable to start UI update.",
-    // Built-in v1.3.0 Preset titles
+    "✨ แปลงไทย → Ideogram Prompt": "✨ Thai → Ideogram Prompt",
+    "✨ แปลงไทย → H3-Image Prompt": "✨ Thai → H3-Image Prompt",
+    "✨ แปลงไทย → Ideogram Prompt ตอนนี้": "✨ Convert to Ideogram Prompt Now",
+    "✨ แปลงไทย → H3-Image Prompt ตอนนี้": "✨ Convert to H3-Image Prompt Now",
+    // Built-in Beginner-Friendly Preset titles & Category headers
+    "คลิกเลือก Preset หรือพิมพ์ชื่อใหม่เพื่อเซฟ...": "Click to browse Presets or type a new name to save...",
+    "🔍 ค้นหา Preset (เช่น พูดได้, ภาพนิ่ง, ตัวหนังสือ, 9:16, 2K)...":
+      "🔍 Search Presets (e.g. talking, portrait, text, 9:16, 2K)...",
+    "ทั้งหมด": "All",
+    "🎭 ตัวละครพูด": "🎭 Talking Video",
+    "🎬 ข้อความ/คีย์เฟรม": "🎬 Text/Keyframe",
+    "🖼️ ภาพนิ่ง": "🖼️ Still Photo",
+    "⭐ ปักหมุด/ของฉัน": "⭐ Pinned / Mine",
+    "วิดีโอตัวละครพูดได้ · เร็วมาตรฐาน (16:9)":
+      "Talking Character Video · Fast Standard (16:9)",
+    "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)":
+      "Talking Character Video · Realistic Reels/TikTok (9:16)",
+    "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)":
+      "Talking Character Video · Crisp 2K Upscaled (16:9)",
+    "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)":
+      "Talking Character Video · Max-Detail 20-Step Base (16:9)",
+    "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-Step (16:9)":
+      "Talking Character Video · High-Detail 12-Step (16:9)",
+    "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (16:9)":
+      "Text / Keyframe Video · Fast Standard (16:9)",
+    "วิดีโอจากข้อความ/คีย์เฟรม · Reels/TikTok (9:16)":
+      "Text / Keyframe Video · Reels/TikTok (9:16)",
+    "วิดีโอต่อเนื่อง Long-Take 20 วิ · Pro (16:9)":
+      "Seamless Long-Take 20s Video · Pro (16:9)",
+    "เช็คมุมกล้องด่วน ~15 วิ · พรีวิว 2-Step (16:9)":
+      "Quick Camera Test ~15s · 2-Step Preview (16:9)",
+    "พรีวิววิดีโอพร้อมเสียง ~25 วิ · 4-Step (16:9)":
+      "Fast Video+Audio Preview ~25s · 4-Step (16:9)",
+    "สลับคนในคลิปตามต้นแบบ · Viggle Remake (16:9)":
+      "Character Swap from Guide Clip · Viggle Remake (16:9)",
+    "ภาพถ่ายคนจริงผิวเนียน 2.5K · H3-Image (9:16)":
+      "Smooth Realistic Portrait Photo 2.5K · H3-Image (9:16)",
+    "ภาพถ่ายสตูดิโอคมชัด 2.5K · H3-Image (16:9)":
+      "Crisp Studio Still Photo 2.5K · H3-Image (16:9)",
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (9:16)":
+      "Sharp Text & Smooth Portrait · Ideogram + SeedVR2 (9:16)",
+    "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (16:9)":
+      "Sharp Text & Smooth Design · Ideogram + SeedVR2 (16:9)",
+    "H3-Image · ภาพถ่ายผิวเนียนสมจริง 2.5K (9:16)": "H3-Image · Smooth Realistic Portrait 2.5K (9:16)",
+    "H3-Image · ภาพนิ่งคมชัดสูงสตูดิโอ 2.5K (16:9)": "H3-Image · Smooth Studio Still 2.5K (16:9)",
+    "Ideogram 4.6 · ภาพนิ่ง & ตัวอักษรผิวเนียน + SeedVR2 (9:16)":
+      "Ideogram 4.6 · Smooth Skin & Crisp Text + SeedVR2 (9:16)",
+    "Ideogram 4.6 · ภาพนิ่ง & ตัวอักษรผิวเนียน + SeedVR2 (16:9)":
+      "Ideogram 4.6 · Smooth Skin & Crisp Text + SeedVR2 (16:9)",
     "Ideogram 4.6 · ภาพนิ่ง & ตัวอักษรคมชัด (12-Step)": "Ideogram 4.6 · Sharp Still & Typography (12-Step)",
     "Viggle Remake · สลับตัวละครตามคลิปต้นแบบ (6-Step)": "Viggle Remake · Character Swap from Guide Video (6-Step)",
     "High-Detail 12-Step + LiteCa · คมชัดสูงเร่งสปีด 1.8× (16:9)": "High-Detail 12-Step + LiteCa · 1.8× Faster Sharp Video (16:9)",

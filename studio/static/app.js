@@ -101,6 +101,7 @@
 
   const state = {
     tab: "ref2va",
+    proUnlocked: false,
     showHoverTips: true,
     imageEngine: "h3",
     livePreview: true,
@@ -334,29 +335,48 @@
     const longGrid = $("#longtake-grid");
     if (longGrid) {
       longGrid.innerHTML = "";
+      const locked = !state.proUnlocked;
       for (const s of LONG_DURATION_OPTIONS) {
         const btn = document.createElement("button");
         btn.type = "button";
-        const active = !customDurationModeOpen && s === state.durationS;
-        btn.className = "dur-btn" + (active ? " is-active" : "");
+        const active = !locked && !customDurationModeOpen && s === state.durationS;
+        btn.className = "dur-btn" + (active ? " is-active" : "") + (locked ? " is-pro-locked" : "");
         btn.dataset.dur = String(s);
         btn.setAttribute("aria-pressed", active ? "true" : "false");
-        btn.textContent = `${s}s`;
-        btn.title = `คลิปลองเทค ${s} วินาที (ใช้ปุ่ม '➕ คั่นจังหวะ ||' ในช่อง Prompt เพื่อแบ่งบทพูดแต่ละช่วง)`;
-        btn.addEventListener("click", () => setDuration(s, { keepCustomOpen: false }));
+        btn.textContent = locked ? `🔒 ${s}s` : `${s}s`;
+        btn.title = locked
+          ? `🔒 คลิปลองเทค ${s} วินาที — คลิกเพื่อปลดล็อกฟรีถาวร (กดติดตามเพจ Khumsub Reel)`
+          : `คลิปลองเทค ${s} วินาที (ใช้ปุ่ม '➕ คั่นจังหวะ ||' ในช่อง Prompt เพื่อแบ่งบทพูดแต่ละช่วง)`;
+        btn.addEventListener("click", () => {
+          if (
+            !requireProFeature(
+              `คลิปลองเทคยาว ${s} วินาที`,
+              `${s}s Long-Take Video`,
+              () => setDuration(s, { keepCustomOpen: false })
+            )
+          ) {
+            return;
+          }
+          setDuration(s, { keepCustomOpen: false });
+        });
         longGrid.appendChild(btn);
       }
 
       const customBtn = document.createElement("button");
       customBtn.type = "button";
       customBtn.id = "btn-custom-duration";
-      const customActive = customDurationModeOpen || !ALL_DURATION_OPTIONS.includes(state.durationS);
-      customBtn.className = "dur-btn is-custom-dur-btn" + (customActive ? " is-active" : "");
+      const isEn = window.TelaI18n?.getLang() === "en";
+      const customActive = !locked && (customDurationModeOpen || !ALL_DURATION_OPTIONS.includes(state.durationS));
+      customBtn.className =
+        "dur-btn is-custom-dur-btn" + (customActive ? " is-active" : "") + (locked ? " is-pro-locked" : "");
       customBtn.dataset.dur = "custom";
       customBtn.setAttribute("aria-pressed", customActive ? "true" : "false");
-      customBtn.textContent = "✎ กำหนดเอง";
-      customBtn.title = "กำหนดความยาววิดีโอเองอย่างอิสระ (1 – 120 วินาที)";
-      customBtn.addEventListener("click", () => {
+      const baseCustomLbl = isEn ? "✎ Custom" : "✎ กำหนดเอง";
+      customBtn.textContent = locked ? `🔒 ${baseCustomLbl}` : baseCustomLbl;
+      customBtn.title = locked
+        ? "🔒 กำหนดความยาวคลิปลองเทคเองสูงสุด 120 วินาที — คลิกเพื่อปลดล็อกฟรีถาวร"
+        : "กำหนดความยาววิดีโอเองอย่างอิสระ (1 – 120 วินาที)";
+      const activateCustomDur = () => {
         const inp = $("#custom-duration-input");
         const initialVal = !ALL_DURATION_OPTIONS.includes(state.durationS)
           ? state.durationS
@@ -366,6 +386,18 @@
           inp?.focus();
           inp?.select();
         });
+      };
+      customBtn.addEventListener("click", () => {
+        if (
+          !requireProFeature(
+            "กำหนดความยาวคลิปลองเทคเอง (สูงสุด 120 วินาที)",
+            "Custom Long-Take Duration (up to 120s)",
+            activateCustomDur
+          )
+        ) {
+          return;
+        }
+        activateCustomDur();
       });
       longGrid.appendChild(customBtn);
     }
@@ -375,7 +407,7 @@
 
   function syncCustomDurationUI() {
     const isPreset = ALL_DURATION_OPTIONS.includes(state.durationS);
-    const showCustom = customDurationModeOpen || !isPreset;
+    const showCustom = state.proUnlocked && (customDurationModeOpen || !isPreset);
     const wrap = $("#custom-duration-wrap");
     const inp = $("#custom-duration-input");
     const hint = $("#custom-duration-hint");
@@ -395,7 +427,11 @@
   }
 
   function setDuration(sec, { keepCustomOpen = false } = {}) {
-    const clamped = clampVideoDuration(sec);
+    let clamped = clampVideoDuration(sec);
+    if (!state.proUnlocked && clamped > 15) {
+      clamped = 15;
+      keepCustomOpen = false;
+    }
     state.durationS = clamped;
     const isPreset = ALL_DURATION_OPTIONS.includes(clamped);
     customDurationModeOpen = Boolean(keepCustomOpen) || !isPreset;
@@ -2283,6 +2319,13 @@
 
   function selectCkptFromPicker(item) {
     suppressPickerReopenUntil = performance.now() + 260;
+    if (/viggle|remake/i.test(item.name || "") && !state.proUnlocked) {
+      closeCkptPicker();
+      requireProFeature("สลับตัวละครตามคลิป (Viggle Remake)", "Viggle Remake Character Swap", () => {
+        setCheckpointValue(item.name, true);
+      });
+      return;
+    }
     setCheckpointValue(item.name, true);
     closeCkptPicker();
     ckptPickerTrigger?.focus();
@@ -4709,8 +4752,303 @@
     renderAllSlots();
   });
 
-  $("#chk-inpaint-enabled")?.addEventListener("change", updateInpaintAndVigglePills);
-  $("#chk-facefix")?.addEventListener("change", () => {
+  // -------------------------------------------------------------------------
+  // Pro Features Free Unlock System (Facebook Page Follow + Auto-Reply Code)
+  // -------------------------------------------------------------------------
+  const proUnlockDialog = $("#pro-unlock-dialog");
+  attachDialogClosedByFallback(proUnlockDialog);
+  let pendingProUnlockCallback = null;
+  let proFbCountdownTimer = null;
+  let proFbStepDone = false;
+  try {
+    proFbStepDone = localStorage.getItem("tela_pro_fb_visited") === "1";
+  } catch {}
+
+  if (proUnlockDialog) {
+    proUnlockDialog.addEventListener("close", () => {
+      proUnlockDialog.returnValue = "";
+    });
+  }
+
+  function syncProDialogTexts() {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const titleEl = $("#pro-unlock-title");
+    if (titleEl) {
+      titleEl.textContent = isEn ? "🎁 Unlock Pro Features Free" : "🎁 ปลดล็อกฟีเจอร์ Pro ฟรีถาวร";
+    }
+    const s1Title = $("#pro-step1-title");
+    if (s1Title) {
+      s1Title.textContent = isEn
+        ? "Follow Page & Get Code via Chat"
+        : "กดติดตามเพจ & ทักแชทรับรหัสอัตโนมัติ";
+    }
+    const s1Btn = $("#btn-pro-step1-fb");
+    if (s1Btn) {
+      s1Btn.textContent = isEn ? "📘 Follow Page ↗" : "📘 กดติดตามเพจ ↗";
+    }
+    const s2Btn = $("#btn-pro-step2-chat");
+    if (s2Btn) {
+      s2Btn.textContent = isEn ? "💬 Get Code in Chat ↗" : "💬 ทักแชทรับรหัส ↗";
+    }
+    const s2Desc = $("#pro-step2-desc");
+    if (s2Desc) {
+      s2Desc.innerHTML = isEn
+        ? 'Tap the FAQ question in chat or send <strong>UNLOCK</strong> for an instant code.'
+        : 'กดปุ่มคำถามในแชท หรือพิมพ์ส่งคำว่า <strong>UNLOCK</strong> ระบบเพจจะส่งรหัสให้ทันที';
+    }
+    const s3Title = $("#pro-step3-title");
+    if (s3Title) {
+      s3Title.textContent = isEn ? "Enter Unlock Code" : "นำรหัสที่ได้มาวางเพื่อปลดล็อก";
+    }
+    const subBtn = $("#btn-pro-submit");
+    if (subBtn && !subBtn.dataset.busy) {
+      subBtn.textContent = isEn ? "✨ Unlock" : "✨ ปลดล็อก";
+    }
+    syncProStep1GateUI();
+  }
+
+  function syncProStep1GateUI() {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const card1 = $("#pro-step1-card");
+    const badge1 = $("#pro-step1-badge");
+    const codeInp = $("#pro-unlock-code-input");
+    const subBtn = $("#btn-pro-submit");
+    if (card1) card1.classList.toggle("is-step-done", proFbStepDone);
+    if (badge1) {
+      badge1.hidden = !proFbStepDone;
+      badge1.classList.toggle("is-done", proFbStepDone);
+      if (proFbStepDone) {
+        badge1.textContent = isEn ? "✓ Ready" : "✓ เปิดเพจแล้ว";
+      }
+    }
+    if (codeInp) {
+      codeInp.disabled = !proFbStepDone;
+      codeInp.placeholder = proFbStepDone
+        ? (isEn ? "Paste unlock code here..." : "วางรหัสจากแชทเพจที่นี่...")
+        : (isEn ? "Click Follow Page above first..." : "กดปุ่มติดตามเพจด้านบนก่อนกรอกรหัส...");
+    }
+    if (subBtn && !subBtn.dataset.busy) {
+      subBtn.disabled = !proFbStepDone;
+    }
+  }
+
+  function syncProLockUI() {
+    const locked = !state.proUnlocked;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    $$("[data-pro-lock-badge]").forEach((el) => {
+      el.hidden = !locked;
+      if (el.id === "btn-longtake-pro-pill") {
+        el.textContent = isEn ? "🔒 Pro · Free Unlock" : "🔒 Pro · ปลดล็อกฟรี";
+      } else {
+        el.textContent = isEn ? "🔒 Free Pro" : "🔒 Pro ฟรี";
+      }
+    });
+    const sbBtn = $("#btn-toggle-storyboard");
+    if (sbBtn) {
+      sbBtn.classList.toggle("is-pro-locked", locked);
+      const baseSb = isEn ? "🎬 Multi-Shot (Storyboard)" : "🎬 หลายช็อต (Storyboard)";
+      sbBtn.textContent = locked ? `🔒 ${baseSb}` : baseSb;
+    }
+    if (locked) {
+      for (const sel of ["#card-extend-dub", "#card-inpaint", "#card-viggle"]) {
+        const det = $(sel);
+        if (det && "open" in det) det.open = false;
+      }
+      if (state.storyboardEnabled) setStoryboardEnabled(false);
+      if (state.durationS > 15) setDuration(15);
+      if ($("#chk-inpaint-enabled")) $("#chk-inpaint-enabled").checked = false;
+      if ($("#chk-facefix")) $("#chk-facefix").checked = false;
+      if ($("#chk-remake-mode") && $("#chk-remake-mode").checked) {
+        $("#chk-remake-mode").checked = false;
+      }
+      if ($("#video-tool-mode-select") && $("#video-tool-mode-select").value !== "off") {
+        $("#video-tool-mode-select").value = "off";
+      }
+    }
+    buildDurationButtons();
+    updateInpaintAndVigglePills();
+  }
+
+  function openProUnlockDialog(featureTh = "", featureEn = "", onUnlockedFn = null) {
+    pendingProUnlockCallback = typeof onUnlockedFn === "function" ? onUnlockedFn : null;
+    syncProDialogTexts();
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const ctxEl = $("#pro-unlock-context");
+    if (ctxEl) {
+      ctxEl.innerHTML = isEn
+        ? `Follow <strong>Khumsub Reel</strong> & message us on Facebook for your free lifetime unlock code.`
+        : `กดติดตามเพจ <strong>Khumsub Reel</strong> และทักแชทเพื่อรับรหัสปลดล็อกฟรี (ทำครั้งเดียวใช้ได้ถาวร)`;
+    }
+    const fbEl = $("#pro-unlock-feedback");
+    if (fbEl) {
+      fbEl.hidden = true;
+      fbEl.textContent = "";
+    }
+    if (proUnlockDialog && !proUnlockDialog.open) {
+      proUnlockDialog.showModal();
+      if (proFbStepDone) {
+        requestAnimationFrame(() => $("#pro-unlock-code-input")?.focus());
+      }
+    }
+  }
+
+  function requireProFeature(featureTh, featureEn = "", onUnlockedFn = null) {
+    if (state.proUnlocked) return true;
+    openProUnlockDialog(featureTh, featureEn, onUnlockedFn);
+    return false;
+  }
+
+  $("#btn-longtake-pro-pill")?.addEventListener("click", () => {
+    openProUnlockDialog("คลิปลองเทคยาวพิเศษ 20s – 120s", "Long-Take Video (20s – 120s)");
+  });
+
+  function triggerProPageVisitUnlock() {
+    if (proFbStepDone) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const badge1 = $("#pro-step1-badge");
+    if (proFbCountdownTimer) clearInterval(proFbCountdownTimer);
+    let remain = 3;
+    if (badge1) {
+      badge1.hidden = false;
+      badge1.textContent = isEn ? `${remain}s...` : `รอ ${remain} วิ...`;
+    }
+    proFbCountdownTimer = setInterval(() => {
+      remain -= 1;
+      if (remain > 0) {
+        if (badge1) {
+          badge1.textContent = isEn ? `${remain}s...` : `รอ ${remain} วิ...`;
+        }
+      } else {
+        clearInterval(proFbCountdownTimer);
+        proFbCountdownTimer = null;
+        proFbStepDone = true;
+        try {
+          localStorage.setItem("tela_pro_fb_visited", "1");
+        } catch {}
+        syncProStep1GateUI();
+        $("#pro-unlock-code-input")?.focus();
+      }
+    }, 1000);
+  }
+
+  $("#btn-pro-step1-fb")?.addEventListener("click", triggerProPageVisitUnlock);
+
+  $("#pro-unlock-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!proFbStepDone) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const inp = $("#pro-unlock-code-input");
+    const subBtn = $("#btn-pro-submit");
+    const fbEl = $("#pro-unlock-feedback");
+    const codeVal = (inp?.value || "").trim();
+    if (!codeVal) {
+      if (fbEl) {
+        fbEl.className = "pro-unlock-feedback is-err";
+        fbEl.textContent = isEn
+          ? "Please enter the unlock code received from our Facebook Page chat."
+          : "กรุณาวางรหัสปลดล็อกที่ได้รับจากแชทเพจ Khumsub Reel ก่อนกดยืนยันครับ";
+        fbEl.hidden = false;
+      }
+      inp?.focus();
+      return;
+    }
+    if (subBtn) {
+      subBtn.disabled = true;
+      subBtn.dataset.busy = "1";
+      subBtn.textContent = isEn ? "Verifying..." : "กำลังตรวจสอบ...";
+    }
+    try {
+      const res = await fetch("/api/pro-unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: codeVal }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) {
+        if (fbEl) {
+          fbEl.className = "pro-unlock-feedback is-err";
+          fbEl.textContent = isEn
+            ? "✖ Invalid unlock code — please copy the exact code from Khumsub Reel Messenger chat."
+            : `✖ ${d.error || "รหัสปลดล็อกไม่ถูกต้อง กรุณาตรวจสอบรหัสจากแชทเพจอีกครั้งครับ"}`;
+          fbEl.hidden = false;
+        }
+        inp?.select();
+        return;
+      }
+      state.proUnlocked = true;
+      state.systemSettings.pro_unlocked = true;
+      syncProLockUI();
+      if (fbEl) {
+        fbEl.className = "pro-unlock-feedback is-ok";
+        fbEl.textContent = isEn
+          ? "🎉 Unlocked! All Pro Studio features are now permanently active!"
+          : "🎉 ปลดล็อกสำเร็จ! เปิดใช้งานฟีเจอร์ Pro ทั้งหมดให้ถาวรเรียบร้อยแล้วครับ";
+        fbEl.hidden = false;
+      }
+      appendLogLine("🎉 ปลดล็อกฟีเจอร์ Pro ครบชุดเรียบร้อยแล้ว (บันทึกสิทธิ์ถาวรในเครื่อง)");
+      const cb = pendingProUnlockCallback;
+      pendingProUnlockCallback = null;
+      setTimeout(() => {
+        proUnlockDialog?.close();
+        if (inp) inp.value = "";
+        if (typeof cb === "function") cb();
+      }, 650);
+    } catch (err) {
+      if (fbEl) {
+        fbEl.className = "pro-unlock-feedback is-err";
+        fbEl.textContent = (isEn ? "Connection error: " : "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ") + err.message;
+        fbEl.hidden = false;
+      }
+    } finally {
+      if (subBtn) {
+        delete subBtn.dataset.busy;
+        subBtn.disabled = !proFbStepDone;
+        subBtn.textContent = isEn ? "✨ Unlock" : "✨ ปลดล็อก";
+      }
+    }
+  });
+
+  for (const [cardSel, labelTh, labelEn] of [
+    ["#card-extend-dub", "ต่อความยาวคลิป (--extend) & พากย์เสียงทับ (--dub)", "Video Extend (--extend) & Audio Dubbing (--dub)"],
+    ["#card-inpaint", "แก้เฉพาะจุด (Inpaint) & ซ่อมใบหน้า (--facefix)", "Localized Inpaint & High-Detail FaceFix"],
+    ["#card-viggle", "สลับตัวละครตามคลิป (Viggle Remake)", "Viggle Remake Character Swap"],
+  ]) {
+    const detEl = $(cardSel);
+    const sumEl = detEl?.querySelector("summary");
+    sumEl?.addEventListener("click", (e) => {
+      if (!state.proUnlocked) {
+        e.preventDefault();
+        e.stopPropagation();
+        requireProFeature(labelTh, labelEn, () => {
+          detEl.open = true;
+        });
+      }
+    });
+  }
+
+  $("#chk-inpaint-enabled")?.addEventListener("change", (e) => {
+    if (e.target.checked && !requireProFeature("แก้เฉพาะจุด (Inpaint) & ซ่อมใบหน้า", "Inpaint & FaceFix", () => {
+      e.target.checked = true;
+      const c = $("#card-inpaint");
+      if (c && "open" in c) c.open = true;
+      updateInpaintAndVigglePills();
+    })) {
+      e.target.checked = false;
+      return;
+    }
+    updateInpaintAndVigglePills();
+  });
+  $("#chk-facefix")?.addEventListener("change", (e) => {
+    if (e.target.checked && !requireProFeature("ซ่อมใบหน้าคมชัดสูง (--facefix)", "High-Detail FaceFix", () => {
+      e.target.checked = true;
+      if ($("#chk-inpaint-enabled")) $("#chk-inpaint-enabled").checked = true;
+      const c = $("#card-inpaint");
+      if (c && "open" in c) c.open = true;
+      updateInpaintAndVigglePills();
+    })) {
+      e.target.checked = false;
+      return;
+    }
     if ($("#chk-facefix").checked) {
       if ($("#chk-inpaint-enabled")) $("#chk-inpaint-enabled").checked = true;
       const den = $("#inpaint-denoise-input");
@@ -4779,7 +5117,19 @@
     updateInpaintAndVigglePills();
   }
 
-  $("#chk-remake-mode")?.addEventListener("change", () => {
+  $("#chk-remake-mode")?.addEventListener("change", (e) => {
+    if (
+      e.target.checked &&
+      !requireProFeature("สลับตัวละครตามคลิป (Viggle Remake)", "Viggle Remake Character Swap", () => {
+        e.target.checked = true;
+        const c = $("#card-viggle");
+        if (c && "open" in c) c.open = true;
+        applyViggleRemakeToggle(true);
+      })
+    ) {
+      e.target.checked = false;
+      return;
+    }
     applyViggleRemakeToggle(Boolean($("#chk-remake-mode")?.checked));
   });
   $("#pins-input")?.addEventListener("input", updateInpaintAndVigglePills);
@@ -4845,9 +5195,22 @@
     appendLogLine(`📌 นำไฟล์บนจอ "${baseName}" มาตั้งเป็นต้นฉบับ Inpaint/FaceFix (--canvas) เรียบร้อยแล้ว`);
   });
 
-  $("#video-tool-mode-select")?.addEventListener("change", () => {
-    syncVideoToolUI();
+  $("#video-tool-mode-select")?.addEventListener("change", (e) => {
     const mode = $("#video-tool-mode-select")?.value || "off";
+    if (
+      mode !== "off" &&
+      !requireProFeature("ต่อความยาวคลิป (--extend) & พากย์เสียงทับ (--dub)", "Video Extend & Audio Dubbing", () => {
+        e.target.value = mode;
+        syncVideoToolUI();
+        const card = $("#card-extend-dub");
+        if (card && "open" in card) card.open = true;
+      })
+    ) {
+      e.target.value = "off";
+      syncVideoToolUI();
+      return;
+    }
+    syncVideoToolUI();
     const card = $("#card-extend-dub");
     if (mode !== "off" && card && "open" in card) {
       card.open = true;
@@ -5144,7 +5507,7 @@
   }
 
   function setStoryboardEnabled(enabled) {
-    state.storyboardEnabled = Boolean(enabled) && state.tab !== "image";
+    state.storyboardEnabled = Boolean(enabled) && state.proUnlocked && state.tab !== "image";
     const btn = $("#btn-toggle-storyboard");
     if (btn) btn.setAttribute("aria-pressed", state.storyboardEnabled ? "true" : "false");
     const singleP = $("#single-prompt-panel");
@@ -5270,6 +5633,15 @@
   }
 
   $("#btn-toggle-storyboard")?.addEventListener("click", () => {
+    if (!state.storyboardEnabled) {
+      if (
+        !requireProFeature("โหมดกำกับหลายช็อต (Multi-Shot Storyboard)", "Multi-Shot Storyboard", () =>
+          setStoryboardEnabled(true)
+        )
+      ) {
+        return;
+      }
+    }
     setStoryboardEnabled(!state.storyboardEnabled);
   });
 
@@ -5549,9 +5921,29 @@
     } catch {}
   }
 
+  function presetRequiresPro(p) {
+    if (!p || typeof p !== "object") return false;
+    return Boolean(
+      (Number(p.duration_s) || 0) > 15 ||
+        p.storyboard_enabled ||
+        p.remake_mode ||
+        /viggle/i.test(p.checkpoint || "") ||
+        p.inpaint_enabled ||
+        p.facefix ||
+        (p.video_tool_mode && p.video_tool_mode !== "off")
+    );
+  }
+
   function applyPreset(name) {
     const p = state.presets[name];
     if (!p) return;
+    if (!state.proUnlocked && presetRequiresPro(p)) {
+      requireProFeature(`Preset "${name}"`, `Preset "${name}"`, () => {
+        if ($("#preset-input")) $("#preset-input").value = name;
+        applyPreset(name);
+      });
+      return;
+    }
     hideCheckpointSyncBanner();
     state.activeKnots = typeof p.knots === "string" ? p.knots : "";
     if (p.image_engine) {
@@ -6145,11 +6537,11 @@
       $("#prompt-textarea").value = p.prompt;
     }
     if ($("#chk-seamless-loop")) $("#chk-seamless-loop").checked = Boolean(p.seamless_loop);
-    if ($("#chk-remake-mode")) $("#chk-remake-mode").checked = Boolean(p.remake_mode);
+    if ($("#chk-remake-mode")) $("#chk-remake-mode").checked = Boolean(p.remake_mode) && state.proUnlocked;
     if ($("#pins-input") && p.pins !== undefined) $("#pins-input").value = p.pins || "";
     if ($("#keyframe-until-input") && p.keyframe_until != null) $("#keyframe-until-input").value = String(p.keyframe_until);
-    if ($("#chk-inpaint-enabled")) $("#chk-inpaint-enabled").checked = Boolean(p.inpaint_enabled);
-    if ($("#chk-facefix")) $("#chk-facefix").checked = Boolean(p.facefix);
+    if ($("#chk-inpaint-enabled")) $("#chk-inpaint-enabled").checked = Boolean(p.inpaint_enabled) && state.proUnlocked;
+    if ($("#chk-facefix")) $("#chk-facefix").checked = Boolean(p.facefix) && state.proUnlocked;
     if ($("#chk-keep-canvas-audio") && p.keep_canvas_audio !== undefined) $("#chk-keep-canvas-audio").checked = Boolean(p.keep_canvas_audio);
     if ($("#inpaint-denoise-input") && p.denoise != null) $("#inpaint-denoise-input").value = String(p.denoise);
     if ($("#mask-feather-input") && p.mask_feather != null) $("#mask-feather-input").value = String(p.mask_feather);
@@ -7104,6 +7496,10 @@
       });
       const d = await res.json();
       if (!d.ok) {
+        if (d.pro_locked) {
+          openProUnlockDialog();
+          return;
+        }
         alert(d.error || "ไม่สามารถเริ่มเรนเดอร์ได้");
         return;
       }
@@ -7446,6 +7842,8 @@
     state.loraDirStats = data.lora_dir_stats || state.loraDirStats;
     state.defaultLoraDirs = data.default_lora_dirs || state.defaultLoraDirs;
     state.refmodsCatalog = data.refmods || [];
+    state.proUnlocked = Boolean(data.pro_unlocked || data.system_settings?.pro_unlocked);
+    syncProLockUI();
     if (data.warm_status) {
       applyWarmStatus(data.warm_status);
     }
@@ -9628,7 +10026,11 @@
     } else {
       updateLoraSmartBanner();
     }
-    window.addEventListener("tela:langchange", updateLoraSmartBanner);
+    window.addEventListener("tela:langchange", () => {
+      updateLoraSmartBanner();
+      syncProLockUI();
+      if (proUnlockDialog?.open) syncProDialogTexts();
+    });
     isBootstrappingWorkspace = false;
     wireWorkspacePreferenceWatchers();
 

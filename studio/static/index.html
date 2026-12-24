@@ -25,12 +25,12 @@
       }
     } catch {}
   </script>
-  <title>Tela Studio Pro v1.3.2 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
+  <title>Tela Studio Pro v1.3.3 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=1.3.2">
+  <link rel="stylesheet" href="/styles.css?v=1.3.3">
 </head>
 <body class="widescreen-fit">
   <!-- ================= TOP HEADER BAR ================= -->
@@ -452,6 +452,7 @@
         <summary class="collapsible-card-summary">
           <span class="card-title"><span class="dot"></span>⏩ ต่อความยาวคลิป (--extend) &amp; พากย์เสียงทับ (--dub)</span>
           <span class="collapsible-summary-right">
+            <span class="pro-lock-pill" data-pro-lock-badge hidden>🔒 Pro ฟรี</span>
             <span class="pill-count" id="extend-dub-active-pill" hidden></span>
             <span class="mini-btn expand-toggle-chip">
               <span class="lbl-expand">▾ ขยาย</span>
@@ -507,6 +508,7 @@
         <summary class="collapsible-card-summary">
           <span class="card-title"><span class="dot"></span>🖌️ แก้เฉพาะจุด Inpaint &amp; ซ่อมใบหน้า (FaceFix)</span>
           <span class="collapsible-summary-right">
+            <span class="pro-lock-pill" data-pro-lock-badge hidden>🔒 Pro ฟรี</span>
             <span class="pill-count" id="inpaint-active-pill" hidden></span>
             <span class="mini-btn expand-toggle-chip">
               <span class="lbl-expand">▾ ขยาย</span>
@@ -561,6 +563,7 @@
         <summary class="collapsible-card-summary">
           <span class="card-title"><span class="dot"></span>🎭 สลับตัวละครตามคลิป (Viggle Remake)</span>
           <span class="collapsible-summary-right">
+            <span class="pro-lock-pill" data-pro-lock-badge hidden>🔒 Pro ฟรี</span>
             <span class="pill-count" id="viggle-active-pill" hidden></span>
             <span class="mini-btn expand-toggle-chip">
               <span class="lbl-expand">▾ ขยาย</span>
@@ -846,7 +849,10 @@
         </div>
         <div class="duration-grid" id="duration-grid" role="group" aria-label="ความยาววิดีโอมาตรฐาน 3 ถึง 15 วินาที"></div>
         <div class="longtake-section" id="longtake-section">
-          <div class="longtake-label" id="longtake-heading">🎞️ คลิปลองเทคยาวพิเศษ (20s – 120s · กิน VRAM เท่าเดิม · แบ่งบทพูดด้วย ||)</div>
+          <div class="longtake-label" id="longtake-heading">
+            <span>🎞️ คลิปลองเทคยาวพิเศษ (20s – 120s · กิน VRAM เท่าเดิม · แบ่งบทพูดด้วย ||)</span>
+            <button type="button" class="pro-lock-pill is-clickable" id="btn-longtake-pro-pill" data-pro-lock-badge hidden>🔒 Pro · ปลดล็อกฟรี</button>
+          </div>
           <div class="longtake-grid" id="longtake-grid" role="group" aria-labelledby="longtake-heading"></div>
           <div class="custom-duration-wrap" id="custom-duration-wrap" hidden>
             <div class="custom-duration-row">
@@ -1234,7 +1240,7 @@
     </div>
 
     <div class="hw-right-group">
-      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.2</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
+      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.3</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
     </div>
   </footer>
 
@@ -1771,6 +1777,67 @@
   </dialog>
 
   <!-- ================= UNCONVERTED THAI PROMPT WARNING DIALOG ================= -->
+  <!-- ================= PRO FEATURES FREE UNLOCK DIALOG (CONCISE 2-STEP FLOW) ================= -->
+  <dialog id="pro-unlock-dialog" class="studio-dialog pro-unlock-dialog" closedby="any" aria-labelledby="pro-unlock-title">
+    <div class="dialog-head">
+      <h1 id="pro-unlock-title" class="dialog-title">🎁 ปลดล็อกฟีเจอร์ Pro ฟรีถาวร</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างปลดล็อกฟีเจอร์ Pro">✕</button>
+      </form>
+    </div>
+
+    <p class="pro-unlock-lead" id="pro-unlock-context">
+      กดติดตามเพจ <strong>Khumsub Reel</strong> และทักแชทเพื่อรับรหัสปลดล็อกฟรี (ทำครั้งเดียวใช้ได้ถาวร)
+    </p>
+
+    <div class="pro-steps-stack">
+      <div class="pro-step-card" id="pro-step1-card">
+        <div class="pro-step-head">
+          <span class="pro-step-num">1</span>
+          <strong id="pro-step1-title">กดติดตามเพจ &amp; ทักแชทรับรหัสอัตโนมัติ</strong>
+          <span class="pro-step-badge" id="pro-step1-badge" hidden>✓ เปิดเพจแล้ว</span>
+        </div>
+        <div class="pro-step-actions">
+          <a
+            href="https://www.facebook.com/KhumsubReel"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="pro-fb-btn"
+            id="btn-pro-step1-fb"
+          >📘 กดติดตามเพจ ↗</a>
+          <a
+            href="https://m.me/KhumsubReel"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="pro-chat-btn"
+            id="btn-pro-step2-chat"
+          >💬 ทักแชทรับรหัส ↗</a>
+        </div>
+        <p class="pro-step-sub" id="pro-step2-desc">กดปุ่มคำถามในแชท หรือพิมพ์ส่งคำว่า <strong>UNLOCK</strong> ระบบเพจจะส่งรหัสให้ทันที</p>
+      </div>
+
+      <form class="pro-step-card" id="pro-unlock-form">
+        <div class="pro-step-head">
+          <span class="pro-step-num">2</span>
+          <label for="pro-unlock-code-input"><strong id="pro-step3-title">นำรหัสที่ได้มาวางเพื่อปลดล็อก</strong></label>
+        </div>
+        <div class="pro-code-row">
+          <input
+            type="text"
+            id="pro-unlock-code-input"
+            class="mono pro-code-input"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="กดปุ่มติดตามเพจด้านบนก่อนกรอกรหัส..."
+            disabled
+          >
+          <button type="submit" class="btn-emerald pro-submit-btn" id="btn-pro-submit" disabled>✨ ปลดล็อก</button>
+        </div>
+        <div id="pro-unlock-feedback" class="pro-unlock-feedback" role="status" aria-live="polite" hidden></div>
+      </form>
+    </div>
+  </dialog>
+
   <dialog id="lora-pairing-warn-dialog" class="studio-dialog update-confirm-dialog" closedby="any" aria-labelledby="lora-pairing-warn-title">
     <div class="dialog-head">
       <h1 id="lora-pairing-warn-title" class="dialog-title">💡 คำแนะนำการจับคู่โมเดล &amp; LoRA</h1>
@@ -2395,7 +2462,7 @@
     <div class="param-help-rec" id="param-help-rec"></div>
   </div>
 
-  <script src="/i18n.js?v=1.3.2" defer></script>
-  <script src="/app.js?v=1.3.2" defer></script>
+  <script src="/i18n.js?v=1.3.3" defer></script>
+  <script src="/app.js?v=1.3.3" defer></script>
 </body>
 </html>

@@ -176,7 +176,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.2"
+UI_VERSION = "1.3.3"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -1511,6 +1511,48 @@ def normalize_font_scale(val: object) -> float:
     return 1.0
 
 
+_PRO_CODE_SALT = "TELA_STUDIO_PRO_UNLOCK_V1::"
+_PRO_CODE_SHA256_SET = {
+    "d2b7f27f4d2bdf83a148222c7ffcee2068ac1cfef4cfa12b8100364a2d7f21cc",
+    "86de17ffdb4cd7f52495560669a5494a5a0aeb9a38fc845cc8345a1ff3a71398",
+}
+
+
+def _expected_local_pro_token() -> str:
+    tag = _local_machine_tag()
+    return hashlib.sha256(f"TELA_STUDIO_PRO_MACHINE_V1::{tag}".encode("utf-8")).hexdigest()[:32]
+
+
+def verify_pro_unlock_code(raw_code: object) -> bool:
+    s = str(raw_code or "").strip().upper()
+    s = re.sub(r"[\s\u200b-\u200d\ufeff]+", "", s)
+    s = s.replace("–", "-").replace("—", "-").replace("_", "-")
+    if not s or len(s) > 64:
+        return False
+    digest = hashlib.sha256((_PRO_CODE_SALT + s).encode("utf-8")).hexdigest()
+    return digest in _PRO_CODE_SHA256_SET
+
+
+def is_pro_unlocked(cfg: dict | None = None) -> bool:
+    exp = _expected_local_pro_token()
+    if isinstance(cfg, dict) and str(cfg.get("pro_unlock_token") or "") == exp:
+        return True
+    try:
+        prof = _load_user_profile()
+        if str(prof.get("pro_unlock_token") or "") == exp:
+            return True
+    except Exception:
+        pass
+    if cfg is None and SETTINGS_FILE.is_file():
+        try:
+            raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            if str(raw.get("pro_unlock_token") or "") == exp:
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def get_default_system_settings() -> dict:
     return {
         "comfy_models_dir": str(DEFAULT_COMFY_MODELS),
@@ -1536,6 +1578,7 @@ def get_default_system_settings() -> dict:
         "selected_optional_downloads": [],
         "workspace_prefs": {},
         "deleted_presets": [],
+        "pro_unlock_token": "",
     }
 
 
@@ -1557,8 +1600,11 @@ def resolve_effective_hf_token(cfg: dict | None = None) -> str:
 
 def public_system_settings(cfg: dict | None = None) -> dict:
     s = dict(cfg if isinstance(cfg, dict) else load_settings())
+    pro_ok = is_pro_unlocked(s)
     s.pop("_machine_tag", None)
     s.pop("deleted_presets", None)
+    s.pop("pro_unlock_token", None)
+    s["pro_unlocked"] = pro_ok
     eff_key = resolve_effective_gemini_key(s)
     eff_hf = resolve_effective_hf_token(s)
     s["gemini_api_key"] = ""
@@ -1801,6 +1847,7 @@ def _sync_user_profile(data: dict, *, explicit_clear_key: bool = False, explicit
             "output_dir_custom": _custom_dir_or_prev("output_dir", DEFAULT_OUTPUT_DIR),
             "skills_dir_custom": _custom_dir_or_prev("skills_dir", DEFAULT_SKILLS_DIR),
             "extra_lora_dirs": extra_loras,
+            "pro_unlock_token": str(data.get("pro_unlock_token") or prev.get("pro_unlock_token") or ""),
             "updated_at": datetime.datetime.now().isoformat(timespec="seconds"),
         }
         tmp_p = USER_PROFILE_FILE.with_suffix(".json.tmp")
@@ -1976,6 +2023,13 @@ def load_settings() -> dict:
                 if is_foreign and prof:
                     restored_from_profile = True
 
+                exp_pro_tok = _expected_local_pro_token()
+                pro_tok = ""
+                if str(prof.get("pro_unlock_token") or "") == exp_pro_tok:
+                    pro_tok = exp_pro_tok
+                elif not is_foreign and str(raw.get("pro_unlock_token") or "") == exp_pro_tok:
+                    pro_tok = exp_pro_tok
+
                 loaded = {
                     "comfy_models_dir": str(comfy_p),
                     "tela_models_dir": str(tela_p),
@@ -2000,6 +2054,7 @@ def load_settings() -> dict:
                     "selected_optional_downloads": selected_opt_dl,
                     "workspace_prefs": workspace_prefs,
                     "deleted_presets": deleted_presets,
+                    "pro_unlock_token": pro_tok,
                 }
                 if restored_from_profile:
                     save_settings(loaded)
@@ -2061,6 +2116,8 @@ def load_settings() -> dict:
                 ex_s = str(ex_d or "").strip()
                 if ex_s and Path(ex_s).is_dir() and all(d.lower() != ex_s.lower() for d in defaults["lora_dirs"]):
                     defaults["lora_dirs"].append(ex_s)
+        if str(prof.get("pro_unlock_token") or "") == _expected_local_pro_token():
+            defaults["pro_unlock_token"] = _expected_local_pro_token()
         save_settings(defaults)
         return defaults
 
@@ -2721,6 +2778,7 @@ def discover_all() -> dict:
         "refmods": refmods,
         "skills_dir": str(TELA_SKILLS_DIR),
         "skills": h3_compiler.discover_tela_skills(),
+        "pro_unlocked": is_pro_unlocked(settings),
         "system_settings": public_system_settings(settings),
         "recent_outputs": outputs,
     }
@@ -4011,6 +4069,36 @@ class RenderManager:
             video_codec = (payload.get("video_codec") or "libx264").strip().lower()
             if video_codec not in {"libx264", "h264_nvenc", "auto"}:
                 video_codec = "libx264"
+
+            # Pro Feature Set A + Set B server-side verification
+            if not is_pro_unlocked():
+                is_longtake_req = (
+                    tab != "image"
+                    and not is_h3_image_ckpt
+                    and not is_ideogram_ckpt
+                    and not storyboard_enabled
+                    and not dub_enabled
+                    and (
+                        dur_s > 15.5
+                        or int(payload.get("frames") or seconds_to_h3_frames(dur_s)) > seconds_to_h3_frames(15.5)
+                    )
+                )
+                uses_pro_feature = (
+                    is_longtake_req
+                    or storyboard_enabled
+                    or extend_enabled
+                    or dub_enabled
+                    or inpaint_enabled
+                    or facefix_on
+                    or remake_mode
+                    or "viggle" in checkpoint.lower()
+                )
+                if uses_pro_feature:
+                    return {
+                        "ok": False,
+                        "pro_locked": True,
+                        "error": "ฟีเจอร์นี้อยู่ในชุด Pro (ปลดล็อกฟรีถาวรเมื่อกดติดตามเพจ Khumsub Reel) กรุณากดปลดล็อกบนหน้าเว็บก่อนเริ่มเรนเดอร์ครับ",
+                    }
 
             if tab == "image" or is_h3_image_ckpt or is_ideogram_ckpt:
                 frames = 1
@@ -6177,6 +6265,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "comfy_setup_mode": cur.get("comfy_setup_mode", ""),
                     "hide_welcome_splash": bool(cur.get("hide_welcome_splash", False)),
                     "download_profile": cur.get("download_profile", ""),
+                    "pro_unlocked": is_pro_unlocked(cur),
                 }
             )
             return
@@ -6496,6 +6585,25 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "url": "/media/_uploads/" + urllib.parse.quote(dst.name),
                 }
             )
+            return
+
+        if path == "/api/pro-unlock":
+            payload = self._read_json()
+            code = str(payload.get("code") or "").strip()
+            if not verify_pro_unlock_code(code):
+                time.sleep(0.35)
+                self._send_json(
+                    {
+                        "ok": False,
+                        "error": "รหัสปลดล็อกไม่ถูกต้อง กรุณาคัดลอกรหัสที่ได้จากแชทเพจ Khumsub Reel มาวางอีกครั้งครับ",
+                    },
+                    status=400,
+                )
+                return
+            cur = load_settings()
+            cur["pro_unlock_token"] = _expected_local_pro_token()
+            save_settings(cur)
+            self._send_json({"ok": True, "pro_unlocked": True})
             return
 
         if path == "/api/render":

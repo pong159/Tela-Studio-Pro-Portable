@@ -1,24 +1,24 @@
 {
-  "version": "1.3.2",
-  "published_at": "2026-12-23 19:55:36",
+  "version": "1.3.3",
+  "published_at": "2026-12-24 11:26:19",
   "notes_th": [
+    "🎁 เพิ่มระบบปลดล็อกฟีเจอร์ชุด Pro ฟรีถาวรสำหรับสมาชิกผู้ติดตามเพจ Facebook: Khumsub Reel",
     "🛡️ เพิ่มระบบป้องกัน Checkpoint ↔ LoRA 3 ชั้น: สแกนหัวไฟล์ .safetensors แยก LoRA ต่างค่าย, ซิงก์โหมดอัตโนมัติ และดักเตือนก่อนเรนเดอร์ 100%",
     "🎨 แก้ไขการโหลดโมเดล Ideogram 4.6 INT8 (จับคู่พารามิเตอร์ Text Encoder / DiT INT8 ให้อัตโนมัติ ไม่ฟ้องเตือนไฟล์หายผิดพลาด)",
-    "🖼️ อัปเกรดปุ่ม เปิดเต็มเฟรม เป็นแบบ 3 จังหวะ (กดครั้งที่ 1 ขยาย 50% · ครั้งที่ 2 ขยายเต็มเฟรม 100% · ครั้งที่ 3 กลับขนาดเดิม)",
-    "🎬 มีปุ่ม ▶ วิธีใช้งาน บนแถบเมนูบนสุด เปิดดูคลิปสอนบน YouTube ได้ทันที และรองรับทั้ง Windows / Linux"
+    "🖼️ อัปเกรดปุ่ม เปิดเต็มเฟรม เป็นแบบ 3 จังหวะ (กดครั้งที่ 1 ขยาย 50% · ครั้งที่ 2 ขยายเต็มเฟรม 100% · ครั้งที่ 3 กลับขนาดเดิม)"
   ],
   "notes_en": [
+    "🎁 Added Free Lifetime Pro Studio Unlock for Khumsub Reel Facebook Page followers",
     "🛡️ 3-Layer Checkpoint ↔ LoRA Smart Guard: .safetensors header architecture detection, automatic cross-mode sync, and 100% pre-render protection",
     "🎨 Fixed Ideogram 4.6 INT8 loading (automatically pairs dit=int8 & text=int8 without false missing-file alerts)",
-    "🖼️ Upgraded Fit Frame button to a 3-step zoom cycle (50% expand · 100% full frame · original unscaled size)",
-    "🎬 Includes Top Bar ▶ Tutorial YouTube playlist shortcut and full Windows / Linux cross-platform support"
+    "🖼️ Upgraded Fit Frame button to a 3-step zoom cycle (50% expand · 100% full frame · original unscaled size)"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "1d87b4adf4ed473db477844b5ede877d9fa46cc65c5fad1d559a43524c88111f",
-      "size": 333288
+      "sha256": "38d3d01e242b6a9a10b5db1a4a1562527ea745aa6254d68b1980d613b37880bc",
+      "size": 337920
     },
     {
       "path": "studio/h3_compiler.py",
@@ -53,26 +53,26 @@
     {
       "path": "studio/manual_th.html",
       "remote": "studio/manual_th.html",
-      "sha256": "adad1dbb4ea2f32b2d011db21280c7fc4fa3906e2cc6468f9bbbdd9b4c20c367",
+      "sha256": "15aac86d783eb834fc886e84529b1ba385935147ac3f1400baf86d1e6be3f67c",
       "size": 41993
     },
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "5d6ede676e6eb1276268daa7226f9790679473a59604d575dc92e9f2f22e8ff0",
-      "size": 159816
+      "sha256": "f5d79f2b23a2ec216b82e2c5a97de43634be6de02e748f098f85c4c6318f130e",
+      "size": 163512
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "535fb269b5beac9153171606a496bdefc3e08b3047baf23a016cca74ed968a11",
-      "size": 519676
+      "sha256": "a9adc4a436b681b0e8360c6ec378d0639b60996131b2f784221bf459eb22fe0b",
+      "size": 536109
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "25ee3d30a87c3d582b3f8931e787b969762203aaaaf08b6eecb48d8a48e58da7",
-      "size": 133857
+      "sha256": "5482e5b870e59875070060acf471fedf2d4fca6e5664516d5580ea874dd6cee4",
+      "size": 138882
     },
     {
       "path": "studio/static/i18n.js",

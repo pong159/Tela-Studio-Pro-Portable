@@ -1,30 +1,30 @@
 {
-  "version": "1.3.6",
-  "published_at": "2026-12-25 18:32:16",
+  "version": "1.3.7",
+  "published_at": "2026-12-25 20:33:39",
   "notes_th": [
-    "🪶 Plato Key (ค่าเริ่มต้นแนะนำ) ใช้ไฟล์แค่ 4.3 GB แทน Text Encoder 32B พร้อมโหมด ControlNet",
+    "📚 โหมด 'ปั่นคลิป' เรนเดอร์ต่อเนื่องหลายคลิปแบบพร้อมต์ต่างกันทุกคลิป + แตกไอเดียจากหัวข้อเดียว",
+    "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet",
     "⬇ โฉมใหม่หน้าดาวน์โหลดโมเดลกระชับไม่ตาลาย เพิ่มปุ่มโหลด SeedVR2 และ Viggle Remake Edit",
-    "🎲 สุ่มไอเดียเช็ครุ่นการ์ดจอ/VRAM สุ่มเวลาอัตโนมัติ (สูงสุด 120s) + กำหนดจำนวนรอบ Batch อิสระ",
-    "🩺 เมนูตรวจสุขภาพเครื่อง & วิเคราะห์ Error อัตโนมัติ พร้อมแก้บักรูป .jfif/.bmp และ Ideogram CFG=1"
+    "🎲 สุ่มไอเดียเช็คกำลังการ์ดจอสุ่มเวลาอัตโนมัติ (สูงสุด 120s) + เมนูตรวจสุขภาพเครื่อง"
   ],
   "notes_en": [
+    "📚 Multi-Clip Batch Mode ('ปั่นคลิป') with per-clip unique prompts & AI concept expansion",
     "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet support",
     "⬇ Compact zero-scroll Model Download Center with SeedVR2 & Viggle Remake Edit cards",
-    "🎲 GPU-aware Random Idea duration (up to 120s) + free-input Batch Multi-Take counter",
-    "🩺 System Health & Error Doctor dialog + auto .jfif/.bmp conversion & Ideogram CFG=1 guard"
+    "🎲 GPU-aware Random Idea duration (up to 120s) + System Health & Error Doctor"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "259d2a9a1eb01ada941ba7f3959cda13a78b6c4b5a6fbad33d1c25c6c1aba441",
-      "size": 405880
+      "sha256": "f9ff65c017fb0690167ec32a7371b3323c540698469fdd93ad5dbe4d3c0ab8ed",
+      "size": 420399
     },
     {
       "path": "studio/h3_compiler.py",
       "remote": "studio/h3_compiler.py",
-      "sha256": "32dd4e5b09ec9fcc0d4cd434bf65a0669732a903c4cb74b5fd1d85f91797bd28",
-      "size": 114227
+      "sha256": "0df8f79989a03211b3e2cde4a7761d95546ca99aa22e3f0eb43b464a0dd8a3bb",
+      "size": 135457
     },
     {
       "path": "studio/metadata_bridge.py",
@@ -53,32 +53,32 @@
     {
       "path": "studio/manual_th.html",
       "remote": "studio/manual_th.html",
-      "sha256": "04b7116eadf542672be8b8c6d7e1636c942c92f1715ea72f1b610d0e5d41670c",
+      "sha256": "77d9f23e1deed46b786882ec35ae0233f69720da8beb536f1cc79b2e205c3fd5",
       "size": 41670
     },
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "b0e49d79bd6919713d8debfb11668d8aa2b71986c576ccb1c6d721fb6c71afcf",
-      "size": 180731
+      "sha256": "e4aa4e73f2e5fef69e329205c16e45b5f33f14af696b4db008530543ad7dcbea",
+      "size": 187577
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "65fe2351a862ff5edad12f2eda80041bc14f5378d4d2628bf6e804a21a7612f8",
-      "size": 722137
+      "sha256": "6e6de5957dd99da6b8308e52533786acd14d4cf6f2942e40d735d4ed5becceda",
+      "size": 773160
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "3e3abd8f6adc9add58a4cbcdfebd3b47a250091887fd6fdfaba32c637608cc4b",
-      "size": 159947
+      "sha256": "aac923304aae0004d63c88b9da0cc3b8f4e3a1e03462fe96b626ac138fecc231",
+      "size": 167786
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "9c0d61683227222cd322e1f0aa0145f6e7ee44c1552b102bffc22f04a6f57917",
-      "size": 170796
+      "sha256": "99f35a1010c20f5794767723a8a63137dc22241301c8ef383d4591d8a1032d73",
+      "size": 174016
     }
   ]
 }

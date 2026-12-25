@@ -331,6 +331,22 @@
       "Convert scene brief into structured MiniMax-H3 multimodal prompt using h3-prompt-writing skill + Gemini AI",
     "✨ แปลงไทย → H3 Prompt": "✨ Thai → H3 Prompt",
     "🎲 สุ่มไอเดีย": "🎲 Random Idea",
+    "📚 ปั่นคลิป": "📚 Batch Clips",
+    "🔁 พร้อมต์เดิม": "🔁 Same Prompt",
+    "โหมดการปั่นคลิปต่อเนื่อง (Batch Prompt Mode)": "Batch Prompt Mode",
+    "🔁 1. พร้อมต์เดียวกัน (สุ่ม Seed)": "🔁 1. Same Prompt (Multi-Seed)",
+    "✍️ 2.1 ใส่หลายพร้อมต์เอง (เว้นบรรทัด)": "✍️ 2.1 Custom Multi-Prompts (Blank-Line Split)",
+    "🤖 2.2 AI ปั่นจากคอนเซ็ปต์": "🤖 2.2 AI Concept Batch",
+    "🎯 คอนเซ็ปต์หลัก": "🎯 Main Concept",
+    "จำนวนคลิป": "Clip Count",
+    "🤖 ให้ AI คิดพร้อมต์ไม่ซ้ำ": "🤖 Generate Unique Prompts",
+    "ยกเลิก": "Cancel",
+    "เช่น แมวส้มจากรูป 1 ทำอาชีพต่างๆ พูดทักทายสั้นๆ แบบตลกน่ารัก":
+      "e.g., Orange cat from Pic 1 trying different jobs with short funny greetings",
+    "คลิกเพื่อเลือกโหมดปั่นคลิป: 1. พร้อมต์เดียวกันสุ่ม Seed · 2.1 ใส่หลายพร้อมต์เอง · 2.2 ให้ AI ปั่นพร้อมต์จากคอนเซ็ปต์":
+      "Click to switch batch mode: 1. Same prompt multi-seed · 2.1 Custom prompt list · 2.2 AI concept generator",
+    "พิมพ์กำหนดจำนวนรอบเรนเดอร์ต่อเนื่องได้อย่างอิสระ (เลือกโหมดปั่นคลิปได้ทั้งพร้อมต์เดิมสุ่ม Seed หรือพร้อมต์ต่างกันทุกคลิป · กิน VRAM เท่าเดิม)":
+      "Set continuous batch render count freely (supports both Same-Prompt Multi-Seed and Unique Multi-Prompt Batch · zero extra VRAM)",
     "✨ แปลงไทย → H3 Prompt ⚠️": "✨ Thai → H3 Prompt ⚠️",
     "⏳ Gemini กำลังเขียน...": "⏳ Gemini Writing...",
     "⏳ กำลังจัดโครงสร้าง (Offline)...": "⏳ Building H3 (Offline)...",
@@ -596,7 +612,7 @@
     "ปิดหน้าต่างวิเคราะห์ปัญหา": "Close error diagnosis dialog",
     "🔴 สาเหตุที่เกิดปัญหานี้": "🔴 Why This Happened",
     "✅ วิธีแก้ไข (ทำตามได้ทันที)": "✅ Recommended Fix",
-    "📋 คัดลอกรายละเอียดแจ้งปัญหา": "📋 Copy Diagnostic Report",
+    "📋 คัดลอกรายละเอียดเพื่อแจ้งปัญหากับแอดมิน": "📋 Copy Details to Report to Admin",
     "✨ สิ่งที่อัปเดตและประโยชน์ที่ได้รับในเวอร์ชันนี้:": "✨ What's New & Immediate Benefits for Your Studio:",
     "✨ สรุปอัปเดตล่าสุด (v0.5.19):": "✨ Latest Update Summary (v0.5.19):",
     "✨ สรุปสิ่งที่อัปเดตในเวอร์ชันนี้:": "✨ Update Summary:",
@@ -945,7 +961,7 @@
       "🚀 4-Bit NVFP4 — Maximum Speed (RTX 50 GPUs Only)",
     "💎 มาตรฐาน INT8 เต็มความละเอียด (ไฟล์ใหญ่ ~21–27 GB)":
       "💎 Standard INT8 Full Precision (~21–27 GB/file)",
-    "ตรวจสุขภาพเครื่อง & Error": "System Health & Error Check",
+    "ตรวจสุขภาพเครื่อง": "System Health Check",
     "🩺 ตรวจสุขภาพเครื่อง & วิเคราะห์ปัญหา": "🩺 System Health & Error Diagnostics",
     "🩺 ผลตรวจสุขภาพเครื่องสด (Tela Doctor)": "🩺 Live System Health (Tela Doctor)",
     "↻ ตรวจซ้ำ": "↻ Recheck",
@@ -1125,6 +1141,21 @@
       "Talking Character Video · Realistic Reels/TikTok (9:16)",
     "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)":
       "Talking Character Video · Crisp 2K Upscaled (16:9)",
+    "วิดีโอตัวละครพูดได้ · คมชัด 2K ประหยัดแรม (9:16)":
+      "Talking Character Video · Low-VRAM 2K RelayVSR (9:16)",
+    "คุมท่าทาง/มุมกล้องตามไกด์ · ControlNet (16:9)":
+      "Pose & Camera Guided Video · ControlNet (16:9)",
+    "สลับคนในคลิป Reels/TikTok · Viggle Remake (9:16)":
+      "Vertical Reels/TikTok Character Swap · Viggle Remake (9:16)",
+    "แก้ชุด/ฉากในคลิปตามคำสั่ง · Viggle Edit (16:9)":
+      "Edit Outfit & Scene in Guide Clip · Viggle Edit (16:9)",
+    "🔄 สลับคน & แก้ไขคลิปตามต้นแบบ (Viggle Remake)":
+      "🔄 Character Swap & Clip Edit (Viggle)",
+    "แก้คลิป": "Edit Clip",
+    "ไปใส่ไฟล์ ⤵": "Go to Slots ⤵",
+    "ไปใส่ไกด์ ⤵": "Go to Guide ⤵",
+    "ไปใส่คลิป ⤵": "Go to Clip ⤵",
+    "ไปใส่รูป ⤵": "Go to Photo ⤵",
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)":
       "Talking Character Video · Max-Detail 20-Step Base (16:9)",
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-Step (16:9)":

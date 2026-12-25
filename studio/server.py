@@ -176,7 +176,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.6"
+UI_VERSION = "1.3.7"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -668,6 +668,50 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
+        "plato_mode": "auto_plato",
+        "controlnet_enabled": False,
+        "storyboard_enabled": False,
+    },
+    "วิดีโอตัวละครพูดได้ · คมชัด 2K ประหยัดแรม (9:16)": {
+        "_builtin": True,
+        "category": "ref2va",
+        "tab": "ref2va",
+        "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
+        "quant_preset": "auto",
+        "loras": [
+            {"file": "pika_h3_flex_ref2va_comfy_bf16.safetensors", "strength": "1.0", "mode": "auto"},
+            {"file": "MMH3-RealismSlider-V1.safetensors", "strength": "0.5", "mode": "auto"},
+        ],
+        "refmods": [],
+        "aspect": "9:16",
+        "render_stages": 1,
+        "native_upscaler": "relayvsr:x2",
+        "size": "832x1504",
+        "duration_s": 10,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "auto",
+        "dwd_adapter": "",
+        "sampler": "lcm",
+        "steps": 6,
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "plato_mode": "auto_plato",
+        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)": {
@@ -782,6 +826,49 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
+        "storyboard_enabled": False,
+    },
+    "คุมท่าทาง/มุมกล้องตามไกด์ · ControlNet (16:9)": {
+        "_builtin": True,
+        "category": "t2v",
+        "tab": "t2v",
+        "checkpoint": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "quant_preset": "int8",
+        "loras": [{"file": "anyflow2_h3_t2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "1312x736",
+        "duration_s": 8,
+        "audio_mode": "generate",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "off",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 4,
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "single",
+        "seamless_loop": False,
+        "remake_mode": False,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "plato_mode": "auto_plato",
+        "controlnet_enabled": True,
+        "controlnet_model": "minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
+        "controlnet_strength": 0.85,
+        "controlnet_start": 0.0,
+        "controlnet_end": 1.0,
         "storyboard_enabled": False,
     },
     "วิดีโอต่อเนื่อง Long-Take 20 วิ · Pro (16:9)": {
@@ -935,6 +1022,94 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
+        "plato_mode": "auto_plato",
+        "controlnet_enabled": False,
+        "storyboard_enabled": False,
+    },
+    "สลับคนในคลิป Reels/TikTok · Viggle Remake (9:16)": {
+        "_builtin": True,
+        "category": "remake",
+        "tab": "ref2va",
+        "checkpoint": "viggle-remake-swap-int4.safetensors",
+        "quant_preset": "auto",
+        "loras": [],
+        "refmods": [],
+        "aspect": "9:16",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "480x832",
+        "duration_s": 15,
+        "audio_mode": "forced",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "auto",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 6,
+        "knots": "1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0",
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": True,
+        "keyframe_until": 0.9,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "step_cache": "off",
+        "spectral": "off",
+        "plato_mode": "auto_plato",
+        "controlnet_enabled": False,
+        "storyboard_enabled": False,
+    },
+    "แก้ชุด/ฉากในคลิปตามคำสั่ง · Viggle Edit (16:9)": {
+        "_builtin": True,
+        "category": "remake",
+        "tab": "ref2va",
+        "checkpoint": "viggle-remake-edit-int4.safetensors",
+        "quant_preset": "auto",
+        "loras": [],
+        "refmods": [],
+        "aspect": "16:9",
+        "render_stages": 1,
+        "native_upscaler": "off",
+        "size": "832x480",
+        "duration_s": 15,
+        "audio_mode": "forced",
+        "audio_lock_range": "",
+        "spark": True,
+        "ref_cache": "auto",
+        "dwd_adapter": "",
+        "sampler": "euler",
+        "steps": 6,
+        "knots": "1.0,0.97561,0.945946,0.909091,0.862069,0.727273,0.0",
+        "shift": "12/3",
+        "cfg": 1.0,
+        "crf": 16,
+        "pix_fmt": "yuv420p",
+        "cuda_graph": "off",
+        "swiglu_quant": "auto",
+        "seed": -1,
+        "vram_budget": "auto",
+        "ram_budget": "auto",
+        "window_blend": "auto",
+        "seamless_loop": False,
+        "remake_mode": True,
+        "keyframe_until": 0.9,
+        "pins": "",
+        "inpaint_enabled": False,
+        "facefix": False,
+        "step_cache": "off",
+        "spectral": "off",
+        "plato_mode": "auto_plato",
+        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     # --- 4. ภาพนิ่งคมชัด & ตัวหนังสือ (H3-Image & Ideogram 4.6) ---
@@ -1054,6 +1229,7 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
+        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (16:9)": {
@@ -1096,6 +1272,7 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
+        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
 }
@@ -1110,6 +1287,7 @@ COVERED_TELA_TXT_STEMS = {
     "anyflow2-t2va",
     "ideogram4.6",
     "viggle-remake",
+    "viggle-remake-edit",
 }
 
 _PRESET_ACRONYMS = {
@@ -1585,6 +1763,15 @@ def sync_presets_catalog() -> tuple[dict, list[str]]:
                 if not current[existing_key].get("_builtin"):
                     current[existing_key]["_builtin"] = True
                     changed = True
+                sys_match = next((v for k, v in system_catalog.items() if k.lower() == ek_low), None)
+                if isinstance(sys_match, dict):
+                    if "plato_mode" not in current[existing_key] and "ideogram" not in str(current[existing_key].get("checkpoint", "")).lower():
+                        current[existing_key]["plato_mode"] = sys_match.get("plato_mode", "auto_plato")
+                        changed = True
+                    for bk_field in ("controlnet_enabled", "controlnet_model", "controlnet_strength", "controlnet_start", "controlnet_end"):
+                        if bk_field in sys_match and bk_field not in current[existing_key]:
+                            current[existing_key][bk_field] = sys_match[bk_field]
+                            changed = True
 
         # Restore any user-created custom presets from %APPDATA%\TelaStudioPro\user_presets.json across fresh zip upgrades
         user_backup = _load_user_custom_presets_backup()
@@ -1868,6 +2055,7 @@ def public_system_settings(cfg: dict | None = None) -> dict:
     s["download_profile"] = raw_dlp if raw_dlp in {"int4", "nvfp4", "int8"} else ""
     s["selected_optional_downloads"] = _normalize_optional_dl_ids(s.get("selected_optional_downloads"))
     s["workspace_prefs"] = _sanitize_workspace_prefs(s.get("workspace_prefs"))
+    s["admin_dev_locked"] = is_admin_dev_workspace()
     return s
 
 
@@ -4331,6 +4519,10 @@ class RenderManager:
             )
             raw_shots = payload.get("shots") if storyboard_enabled else []
             valid_shots = []
+            batch_prompt_mode = str(payload.get("batch_prompt_mode") or "same").strip().lower()
+            if batch_prompt_mode not in {"same", "list", "concept"}:
+                batch_prompt_mode = "same"
+            batch_prompts: list[str] = []
             if storyboard_enabled:
                 if not isinstance(raw_shots, list) or not raw_shots:
                     return {"ok": False, "error": "โหมด Storyboard หลายช็อต ต้องมีอย่างน้อย 1 ช็อตครับ"}
@@ -4357,9 +4549,18 @@ class RenderManager:
                     valid_shots.append(shot_entry)
                 prompt = valid_shots[0]["prompt"]
             else:
-                prompt = (payload.get("prompt") or "").strip()
-                if not prompt:
-                    return {"ok": False, "error": "กรุณาใส่คำสั่งบรรยาย (Prompt)"}
+                if batch_prompt_mode in {"list", "concept"}:
+                    raw_bp = payload.get("batch_prompts")
+                    if isinstance(raw_bp, list):
+                        batch_prompts = [str(p or "").strip() for p in raw_bp if str(p or "").strip()]
+                    elif (payload.get("prompt") or "").strip():
+                        batch_prompts = h3_compiler.parse_multi_prompt_items(str(payload.get("prompt") or ""))
+                if batch_prompts:
+                    prompt = batch_prompts[0]
+                else:
+                    prompt = (payload.get("prompt") or "").strip()
+                    if not prompt:
+                        return {"ok": False, "error": "กรุณาใส่คำสั่งบรรยาย (Prompt)"}
 
             prompt_neg = (payload.get("prompt_neg") or "").strip()
 
@@ -5442,14 +5643,36 @@ class RenderManager:
                 "dub_video_path": dub_video_path,
             }
 
-            try:
-                batch_count = max(1, int(payload.get("batch_count") or 1))
-            except Exception:
-                batch_count = 1
-            if batch_count > 1:
+            compile_ctx_template = {
+                "tab": tab,
+                "checkpoint": checkpoint,
+                "image_engine": "ideogram" if is_ideogram_ckpt else "h3",
+                "snapback": snapback_on,
+                "num_pics": len(pics),
+                "num_vids": len(vids),
+                "num_auds": len(auds),
+                "num_refmods": len(render_meta["refmods"]),
+                "has_first": bool(first_frame),
+                "has_last": bool(last_frame),
+                "duration_s": int(round(dur_s)) if out_kind == "video" else 15,
+                "pic_paths": pics[:4],
+                "first_frame_path": first_frame,
+                "last_frame_path": last_frame,
+            }
+            if batch_prompts:
+                batch_count = len(batch_prompts)
                 extra_notes.append(
-                    f"🔁 เปิดโหมด Batch เรนเดอร์ต่อเนื่อง {batch_count} รอบ — สุ่ม Seed ใหม่ทุกรอบอัตโนมัติเพื่อคัดเลือก Best Shot (กิน VRAM เท่าเดิม)"
+                    f"📚 เปิดโหมดปั่นคลิปต่อเนื่อง {batch_count} คลิป — ทุกคลิปใช้พร้อมต์ต่างกันไม่ซ้ำเรื่อง · สุ่ม Seed ใหม่ทุกรอบ (กิน VRAM เท่าเดิม)"
                 )
+            else:
+                try:
+                    batch_count = max(1, int(payload.get("batch_count") or 1))
+                except Exception:
+                    batch_count = 1
+                if batch_count > 1:
+                    extra_notes.append(
+                        f"🔁 เปิดโหมด Batch เรนเดอร์ต่อเนื่อง {batch_count} รอบ — ใช้พร้อมต์เดิม สุ่ม Seed ใหม่ทุกรอบอัตโนมัติ (กิน VRAM เท่าเดิม)"
+                    )
 
             two_stage_job_template: dict | None = None
             if render_stages == 2:
@@ -5584,11 +5807,20 @@ class RenderManager:
                     render_meta,
                     render_stages,
                     two_stage_job_template,
+                    batch_prompts if batch_prompts else None,
+                    compile_ctx_template,
+                    prompt_file,
                 ),
                 daemon=True,
             )
             t.start()
-            return {"ok": True, "command": cmd_display, "actual_seed": actual_seed, "batch_count": batch_count}
+            return {
+                "ok": True,
+                "command": cmd_display,
+                "actual_seed": actual_seed,
+                "batch_count": batch_count,
+                "multi_prompt_batch": bool(batch_prompts),
+            }
 
     def start_standalone_upscale(self, payload: dict) -> dict:
         with self.lock:
@@ -5768,8 +6000,13 @@ class RenderManager:
         base_meta: dict,
         render_stages: int,
         two_stage_job_template: dict | None,
+        batch_prompts: list[str] | None = None,
+        compile_ctx_template: dict | None = None,
+        prompt_file_path: Path | None = None,
     ) -> None:
-        tot = max(1, int(batch_count or 1))
+        tot = len(batch_prompts) if batch_prompts else max(1, int(batch_count or 1))
+        eff_prompt_file = prompt_file_path or (RUNTIME_DIR / "_last_prompt.txt")
+        last_gemini_compile_ts = 0.0
         try:
             for round_idx in range(1, tot + 1):
                 with self.lock:
@@ -5794,6 +6031,61 @@ class RenderManager:
                 round_meta = dict(base_meta)
                 round_meta["seed"] = round_seed
                 round_meta["actual_seed"] = round_seed
+
+                round_final_prompt = str(base_serve_req.get("prompt") or "")
+                if batch_prompts and (round_idx - 1) < len(batch_prompts):
+                    raw_rp = h3_compiler.strip_leading_item_number(batch_prompts[round_idx - 1])
+                    round_final_prompt = raw_rp
+                    if h3_compiler.needs_thai_to_h3_compile(raw_rp) and compile_ctx_template is not None:
+                        with self.lock:
+                            if self.phase == "stopped":
+                                self.running = False
+                                self.using_warm_engine = False
+                                return
+                            self.batch_index = round_idx
+                            self.phase_text = f"✨ กำลังแปลงพร้อมต์คลิปที่ {round_idx}/{tot} เป็น H3 Prompt..."
+                        cur_cfg = load_settings()
+                        eff_key = resolve_effective_gemini_key(cur_cfg)
+                        eff_model = cur_cfg.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL
+                        if eff_key and last_gemini_compile_ts > 0:
+                            gap_s = time.monotonic() - last_gemini_compile_ts
+                            if gap_s < 3.1:
+                                time.sleep(3.1 - gap_s)
+                        beat_segs = [s.strip() for s in re.split(r"\s*\|\|\s*", raw_rp) if s.strip()]
+                        compiled_beats: list[str] = []
+                        eng_lbl = "Offline H3 Builder"
+                        for b_seg in beat_segs:
+                            c_req = dict(compile_ctx_template)
+                            c_req["prompt"] = b_seg
+                            c_res = h3_compiler.compile_thai_to_h3_with_gemini(c_req, api_key=eff_key, model=eff_model)
+                            if eff_key:
+                                last_gemini_compile_ts = time.monotonic()
+                            if c_res.get("ok") and c_res.get("prompt"):
+                                compiled_beats.append(str(c_res["prompt"]))
+                                if c_res.get("engine"):
+                                    eng_lbl = str(c_res["engine"])
+                            else:
+                                compiled_beats.append(b_seg)
+                        round_final_prompt = "\n || \n".join(compiled_beats) if compiled_beats else raw_rp
+                        round_meta["thai_draft"] = raw_rp
+                        snippet = raw_rp[:70] + ("…" if len(raw_rp) > 70 else "")
+                        self._append_log(f"✨ [คลิปที่ {round_idx}/{tot}] แปลงพร้อมต์ ({eng_lbl}): {snippet}")
+                    else:
+                        snippet = raw_rp.replace("\n", " ")[:70] + ("…" if len(raw_rp) > 70 else "")
+                        self._append_log(f"📋 [คลิปที่ {round_idx}/{tot}] ใช้พร้อมต์ลำดับที่ {round_idx}: {snippet}")
+
+                    num_auds_ctx = int((compile_ctx_template or {}).get("num_auds") or 0)
+                    if (
+                        out_kind == "video"
+                        and num_auds_ctx > 0
+                        and round_meta.get("audio_mode") == "generate"
+                        and not round_meta.get("storyboard_enabled")
+                    ):
+                        round_final_prompt, _ = h3_compiler.ensure_audio_ref_bindings(round_final_prompt, num_auds_ctx)
+
+                    eff_prompt_file.write_text(round_final_prompt, encoding="utf-8")
+                    round_meta["prompt"] = round_final_prompt
+
                 metadata_bridge.save_sidecar_metadata(round_out, round_meta)
 
                 round_cmd = list(base_cmd)
@@ -5801,6 +6093,8 @@ class RenderManager:
                     job_round = dict(two_stage_job_template)
                     job_round["seed"] = round_seed
                     job_round["target_out"] = str(round_out)
+                    if batch_prompts:
+                        job_round["prompt"] = round_final_prompt
                     (RUNTIME_DIR / "_last_2stage_job.json").write_text(
                         json.dumps(job_round, ensure_ascii=False, indent=2), encoding="utf-8"
                     )
@@ -5814,6 +6108,8 @@ class RenderManager:
                 round_serve_req = dict(base_serve_req)
                 round_serve_req["seed"] = round_seed
                 round_serve_req["out"] = str(round_out)
+                if batch_prompts:
+                    round_serve_req["prompt"] = round_final_prompt
 
                 if round_idx > 1:
                     with self.lock:
@@ -7045,6 +7341,14 @@ def request_graceful_server_restart(delay_s: float = 0.9) -> None:
     threading.Thread(target=_worker, daemon=True).start()
 
 
+def is_admin_dev_workspace() -> bool:
+    return (
+        (STUDIO_DIR / ".admin_dev_lock").is_file()
+        or (STUDIO_DIR / "build_ui_manifest.py").is_file()
+        or (TELA_ROOT / "Build_All_For_GitHub.bat").is_file()
+    )
+
+
 class UIUpdateManager:
     def __init__(self):
         self.lock = threading.Lock()
@@ -7137,10 +7441,13 @@ class UIUpdateManager:
             elif ver_newer or not local_p.is_file():
                 changed_files.append(item)
 
+        admin_locked = is_admin_dev_workspace()
         remote_pub = str(manifest.get("published_at") or manifest.get("updated_at") or "").strip()
-        # Developer-machine guard: never overwrite newer local staged edits with an older same-version GitHub manifest
+        # Admin / Developer workspace lock: never offer or pull GitHub UI patches over the author's master source
         local_staged_manifest = TELA_ROOT / "github_upload" / "ui_manifest.json"
-        if not ver_newer and changed_files and local_staged_manifest.is_file():
+        if admin_locked:
+            changed_files = []
+        elif not ver_newer and changed_files and local_staged_manifest.is_file():
             try:
                 local_doc = json.loads(local_staged_manifest.read_text(encoding="utf-8"))
                 local_pub = str(local_doc.get("published_at") or "").strip()
@@ -7149,8 +7456,8 @@ class UIUpdateManager:
             except Exception:
                 pass
 
-        has_update = bool(changed_files) and (_parse_semver(latest_ver) >= _parse_semver(cur_ver))
-        if ver_newer and parsed_files and not changed_files and all(not f["sha256"] for f in parsed_files):
+        has_update = (not admin_locked) and bool(changed_files) and (_parse_semver(latest_ver) >= _parse_semver(cur_ver))
+        if (not admin_locked) and ver_newer and parsed_files and not changed_files and all(not f["sha256"] for f in parsed_files):
             changed_files = list(parsed_files)
             has_update = True
 
@@ -7162,6 +7469,7 @@ class UIUpdateManager:
             "current_version": cur_ver,
             "latest_version": latest_ver,
             "has_update": has_update,
+            "admin_dev_locked": admin_locked,
             "no_manifest_yet": False,
             "published_at": str(manifest.get("published_at") or manifest.get("updated_at") or ""),
             "notes_th": notes_th,
@@ -7178,6 +7486,11 @@ class UIUpdateManager:
         return info
 
     def start_update(self) -> dict:
+        if is_admin_dev_workspace():
+            return {
+                "ok": False,
+                "error": "🛡️ ล็อกป้องกันแอดมิน: เครื่องนี้เป็นเครื่องต้นฉบับของผู้พัฒนา ระบบปิดปุ่มอัปเดต UI จาก GitHub เพื่อป้องกันโค้ดย้อนกลับอัตโนมัติครับ",
+            }
         if RENDER_MGR.running or QUANT_MGR.running or UPDATE_MGR.running:
             return {"ok": False, "error": "กรุณารอให้งานเรนเดอร์หรือการอัปเดตเอ็นจินเสร็จสิ้นก่อนอัปเดต UI ครับ"}
 
@@ -7919,6 +8232,17 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/refmod":
             payload = self._read_json()
             res = build_refmod(payload)
+            self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/expand-concept-batch":
+            payload = self._read_json()
+            cfg = load_settings()
+            res = h3_compiler.expand_concept_to_batch_prompts(
+                payload,
+                api_key=resolve_effective_gemini_key(cfg),
+                model=cfg.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL,
+            )
             self._send_json(res, status=200 if res.get("ok") else 400)
             return
 

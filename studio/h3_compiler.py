@@ -2042,3 +2042,351 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
         "skill_dir": skill_dir_str,
         "engine": f"Gemini ({use_model})",
     }
+
+
+# ---------------------------------------------------------------------------
+# Multi-Prompt Batch Parsing & AI Concept -> Unique Batch Prompts Expansion
+# ---------------------------------------------------------------------------
+
+_H3_CONT_HEADER_RE = re.compile(
+    r"^\s*(?:summary|retention_analysis|detailed_description|overall_soundscape|non_diegetic_music)\s*:",
+    flags=re.IGNORECASE,
+)
+_H3_STRUCTURED_RE = re.compile(
+    r"(?:subject_definitions\s*:|integrated_multimodal_description\s*:|^How the reference pictures align|^For the target video)",
+    flags=re.IGNORECASE | re.MULTILINE,
+)
+_LEADING_ITEM_NUM_RE = re.compile(
+    r"^\s*(?:(?:#|คลิปที่|ข้อที่|ฉากที่|พร้อมต์ที่|clip|prompt|scene)\s*)?\d{1,4}\s*[\.\)\-:]\s+",
+    flags=re.IGNORECASE,
+)
+_QUOTED_OR_DLG_RE = re.compile(r"<d>[\s\S]*?</d>|\"[^\"]*\"|“[^”]*”")
+
+
+def strip_leading_item_number(text: str) -> str:
+    s = (text or "").strip()
+    if not s or _H3_STRUCTURED_RE.search(s):
+        return s
+    return _LEADING_ITEM_NUM_RE.sub("", s, count=1).strip() or s
+
+
+def needs_thai_to_h3_compile(raw_prompt: str) -> bool:
+    s = (raw_prompt or "").strip()
+    if not s:
+        return False
+    if _H3_STRUCTURED_RE.search(s):
+        return False
+    # Strip legitimate Thai dialogue (<d>[TH] ...</d>) or quoted visible signage ("...")
+    outside = _QUOTED_OR_DLG_RE.sub(" ", s)
+    return bool(THAI_CHAR_RE.search(outside))
+
+
+def parse_multi_prompt_items(raw_text: str) -> list[str]:
+    """
+    Splits a multi-prompt box into distinct per-clip prompts:
+    1. Explicit `===` divider lines (used when multiple compiled H3 prompts are displayed).
+    2. Blank-line-separated blocks (`\\n\\n`), automatically merging MiniMax-H3 Ref2VA 6-section
+       continuation blocks (`summary:`, `retention_analysis:`, `detailed_description:`,
+       `overall_soundscape:`, `non_diegetic_music:`) back onto their owning prompt.
+    3. Single-newline fallback when the user pastes a multi-line 1-line-per-clip list with no blank lines.
+    """
+    norm = (raw_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not norm:
+        return []
+
+    if re.search(r"(?:^|\n)[ \t]*={3,}[ \t]*(?:\n|$)", norm):
+        parts = [p.strip() for p in re.split(r"(?:^|\n)[ \t]*={3,}[ \t]*(?:\n|$)", norm) if p.strip()]
+        return parts
+
+    raw_blocks = [b.strip() for b in re.split(r"\n(?:[ \t]*\n)+", norm) if b.strip()]
+    merged: list[str] = []
+    for blk in raw_blocks:
+        if merged and _H3_CONT_HEADER_RE.match(blk):
+            merged[-1] = f"{merged[-1]}\n\n{blk}"
+        else:
+            merged.append(blk)
+
+    if len(merged) == 1 and not _H3_STRUCTURED_RE.search(merged[0]):
+        lines = [ln.strip() for ln in merged[0].split("\n") if ln.strip()]
+        if len(lines) >= 2:
+            return lines
+
+    return merged
+
+
+def _expand_concept_offline_fallback(
+    concept: str,
+    count: int,
+    tab: str,
+    num_pics: int,
+    audio_mode: str,
+    start_index: int = 1,
+) -> list[str]:
+    settings_pool = [
+        "ในคาเฟ่ไม้แสงแดดเช้าอุ่นๆ",
+        "บนดาดฟ้าตึกสูงยามพระอาทิตย์ตกแสงสีทอง",
+        "ในตรอกเมืองญี่ปุ่นยามค่ำคืนที่มีโคมไฟอบอุ่น",
+        "ริมชายหาดน้ำทะเลใสยามบ่าย",
+        "ในสตูดิโอถ่ายภาพมินิมอลไฟซอฟต์บ็อกซ์นุ่มนวล",
+        "กลางสวนดอกไม้ที่มีลมพัดละอองเกสรเบาๆ",
+        "ในห้องสมุดคลาสสิกโทนไม้อบอุ่น",
+        "ในครัวโมเดิร์นแสงธรรมชาติส่องผ่านหน้าต่าง",
+        "ท่ามกลางถนนคนเดินยามเย็นไฟโบเก้ระยิบระยับ",
+        "บนระเบียงไม้ริมภูเขาที่มีหมอกจางๆ ยามเช้า",
+        "ในห้องแล็บอนาคตดีไซน์คลีนแสงนีออนฟ้าอ่อน",
+        "ในร้านหนังสือวินเทจบรรยากาศเงียบสงบ",
+    ]
+    cameras_pool = [
+        "ภาพมีเดียมโคลสอัพ กล้องซูมเข้าช้าๆ",
+        "ภาพครึ่งตัวระดับสายตา กล้องแพนกล้องช้าๆ",
+        "ภาพมุมกว้างเห็นบรรยากาศรอบตัว กล้องดอลลี่เข้า",
+        "ภาพโคลสอัพใบหน้าคมชัด กล้องนิ่งบนขาตั้ง",
+        "ภาพเต็มตัวองค์ประกอบภาพยนตร์ กล้องเดินตาม",
+        "มุมต่ำเสยขึ้นเล็กน้อยให้ดูโดดเด่น กล้องซูมออกช้าๆ",
+    ]
+    actions_pool = [
+        "หันมามองกล้องแล้วยิ้มอย่างอบอุ่น",
+        "กำลังตั้งใจลงมือทำกิจกรรมตรงหน้าอย่างคล่องแคล่ว",
+        "ขยับตัวอย่างเป็นธรรมชาติพร้อมแสดงสีหน้ามีความสุข",
+        "เงยหน้าขึ้นมองแสงไฟแล้วหัวเราะเบาๆ อย่างอารมณ์ดี",
+        "ยื่นของสำคัญมาด้านหน้าพร้อมแววตาเป็นประกาย",
+        "เดินเข้ามาหยุดกลางเฟรมอย่างมั่นใจ",
+    ]
+    quotes_pool = [
+        "มาดูกันครับว่าวันนี้จะมีอะไรสนุกๆ บ้าง!",
+        "บรรยากาศตรงนี้ดีมากๆ อยากให้ทุกคนได้ลองเลยครับ",
+        "ตั้งใจทำเต็มที่เลยครับ รอดูผลลัพธ์กันได้เลย!",
+        "มุมนี้สวยมากครับ เก็บไว้เป็นไอเดียได้เลยนะ",
+        "พร้อมลุยต่อกันหรือยังครับ ไปกันเลย!",
+        "แค่เริ่มต้นวันดีๆ ทุกอย่างก็ราบรื่นแล้วครับ",
+    ]
+
+    subj_prefix = (
+        "ตัวละครจากรูป 1 และรูป 2 "
+        if (tab in ("ref2va", "image") and num_pics >= 2)
+        else ("ตัวละครจากรูป 1 " if (tab in ("ref2va", "image") and num_pics == 1) else "")
+    )
+    out: list[str] = []
+    for i in range(count):
+        k = start_index - 1 + i
+        st = settings_pool[k % len(settings_pool)]
+        cm = cameras_pool[(k * 3 + 1) % len(cameras_pool)]
+        ac = actions_pool[(k * 5 + 2) % len(actions_pool)]
+        qt = quotes_pool[(k * 7 + 3) % len(quotes_pool)]
+        if tab == "image":
+            item = f"{cm} {subj_prefix}ในธีม {concept} {st} {ac} แสงภาพยนตร์คมชัดรายละเอียดสมจริง"
+        elif audio_mode == "none":
+            item = f"{cm} {subj_prefix}ถ่ายทอดฉาก {concept} {st} {ac} พร้อมเสียงบรรยากาศสมจริง"
+        else:
+            item = f"{cm} {subj_prefix}ในคอนเซ็ปต์ {concept} {st} {ac} แล้วพูดว่า \"{qt}\""
+        out.append(re.sub(r"\s+", " ", item).strip())
+    return out
+
+
+def _parse_gemini_prompt_list(raw_text: str, expected_n: int) -> list[str]:
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        return []
+    # Strip markdown ```json ... ``` wrapper if present
+    fence_m = re.search(r"```(?:json|text)?\s*([\s\S]*?)```", cleaned, flags=re.IGNORECASE)
+    cand = fence_m.group(1).strip() if fence_m else cleaned
+
+    # 1. Try JSON array of strings / objects
+    arr_start = cand.find("[")
+    arr_end = cand.rfind("]")
+    if arr_start != -1 and arr_end > arr_start:
+        try:
+            parsed = json.loads(cand[arr_start : arr_end + 1])
+            if isinstance(parsed, list):
+                items: list[str] = []
+                for el in parsed:
+                    if isinstance(el, str) and el.strip():
+                        items.append(strip_leading_item_number(el.strip()))
+                    elif isinstance(el, dict):
+                        val = str(el.get("prompt") or el.get("scene") or el.get("text") or "").strip()
+                        if val:
+                            items.append(strip_leading_item_number(val))
+                if items:
+                    return items[:expected_n]
+        except Exception:
+            pass
+
+    # 2. Fallback to multi-prompt block / line parser
+    items = [strip_leading_item_number(x) for x in parse_multi_prompt_items(cand) if strip_leading_item_number(x)]
+    return items[:expected_n]
+
+
+def expand_concept_to_batch_prompts(
+    payload: dict,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+) -> dict:
+    """
+    Expands a single user concept into `count` (1..30 per chunk) distinct, non-repeating
+    Thai scene prompts ready to be previewed/edited or auto-compiled per round during batch render.
+    """
+    concept = str(payload.get("concept") or "").strip()
+    if not concept:
+        return {"ok": False, "error": "กรุณาพิมพ์คอนเซ็ปต์หลักก่อนให้ AI ช่วยคิดพร้อมต์ครับ"}
+
+    try:
+        count = max(1, min(30, int(payload.get("count") or 5)))
+    except Exception:
+        count = 5
+    try:
+        start_index = max(1, int(payload.get("start_index") or 1))
+    except Exception:
+        start_index = 1
+    try:
+        total_target = max(count, int(payload.get("total_target") or count))
+    except Exception:
+        total_target = count
+
+    tab = str(payload.get("tab") or "ref2va").strip().lower()
+    num_pics = max(0, int(payload.get("num_pics") or 0))
+    has_first = bool(payload.get("has_first"))
+    duration_s = max(3, int(payload.get("duration_s") or 10))
+    audio_mode = str(payload.get("audio_mode") or ("none" if tab == "image" else "generate")).strip().lower()
+    avoid_raw = payload.get("avoid_summaries") or []
+    avoid_list = [str(x).strip()[:90] for x in avoid_raw if str(x).strip()][-80:]
+
+    clean_key = sanitize_api_key(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
+    if not clean_key:
+        fb_items = _expand_concept_offline_fallback(concept, count, tab, num_pics, audio_mode, start_index=start_index)
+        return {
+            "ok": True,
+            "prompts": fb_items,
+            "engine": "Offline Concept Variator",
+            "offline_fallback": True,
+            "note": "สร้างชุดไอเดียด้วยระบบ Offline ในเครื่อง — หากต้องการให้ Gemini AI แต่งฉากและบทพูดไม่ซ้ำแบบสร้างสรรค์เต็มรูปแบบ เพิ่ม Google API Key ฟรีได้ที่ ⚙ ตั้งค่าระบบ",
+        }
+
+    if tab == "image":
+        mode_guide = (
+            "- งานภาพนิ่ง (Still Image): บรรยายองค์ประกอบภาพ มุมกล้อง แสง สี ฉากหลัง และท่าทาง/อารมณ์ให้ชัดเจน ห้ามใส่บทพูด\n"
+            + (
+                f"- มีรูปอ้างอิงแนบอยู่ {num_pics} รูป: ให้กล่าวถึง 'ตัวละครจากรูป 1' (และ 'รูป 2' ถ้ามี) เป็นตัวเอกของทุกภาพ\n"
+                if num_pics > 0
+                else ""
+            )
+        )
+    elif tab == "t2v":
+        mode_guide = (
+            f"- งานวิดีโอความยาวประมาณ {duration_s} วินาที (โหมด {'First-Frame ต่อเนื่องจากภาพแรก' if has_first else 'Text-to-Video สร้างฉากใหม่'}):\n"
+            "- บรรยายการกระทำต่อเนื่อง มุมกล้อง บรรยากาศ แสง และเสียงประกอบให้เหมาะกับความยาวคลิป\n"
+            + (
+                "- หากฉากมีตัวละครพูด ให้ใส่ประโยคพูดภาษาไทยสั้นๆ เป็นธรรมชาติในเครื่องหมายคำพูด \"...\" ที่พูดจบพอดีภายในเวลาคลิป\n"
+                if audio_mode != "none"
+                else "- โหมดปิดเสียงพูด: เน้นการเคลื่อนไหวและภาพที่ทรงพลังโดยไม่ต้องมีบทพูด\n"
+            )
+        )
+    else:
+        mode_guide = (
+            f"- งานวิดีโอความยาวประมาณ {duration_s} วินาที (โหมด Ref2VA):\n"
+            + (
+                f"- มีรูปอ้างอิงแนบอยู่ {num_pics} รูป: ให้ระบุ 'ตัวละครจากรูป 1' {'และ รูป 2 ' if num_pics >= 2 else ''}ในทุกพร้อมต์เพื่อให้ระบบล็อกหน้าตัวละครตรงปก\n"
+                if num_pics > 0
+                else "- บรรยายรูปลักษณ์ตัวเอก ฉาก การกระทำ และมุมกล้องให้ชัดเจนจบในพร้อมต์เดียว\n"
+            )
+            + (
+                "- ใส่บทพูดภาษาไทยสั้นๆ ที่เป็นธรรมชาติและไม่ซ้ำกันในเครื่องหมายคำพูด \"...\" ให้พูดจบพอดีกับความยาวคลิป พร้อมระบุเสียงบรรยากาศ\n"
+                if audio_mode != "none"
+                else "- โหมดไม่ใช้เสียงพูด: เน้นแอ็กชัน สีหน้า มุมกล้อง และบรรยากาศภาพยนตร์\n"
+            )
+        )
+
+    avoid_block = ""
+    if avoid_list:
+        joined_avoid = "\n".join(f"- {a}" for a in avoid_list)
+        avoid_block = f"\nห้ามซ้ำกับฉาก/อาชีพ/สถานที่/มุกที่ได้สร้างไปแล้วก่อนหน้านี้โดยเด็ดขาด:\n{joined_avoid}\n"
+
+    sys_prompt = (
+        "คุณคือผู้กำกับโฆษณาและนักเขียนบทวิดีโอ AI มืออาชีพของ Tela Studio Pro\n"
+        "หน้าที่ของคุณคือรับ 'คอนเซ็ปต์หลัก' จากผู้ใช้ แล้วแตกไอเดียเป็นคำสั่งบรรยายฉาก (Prompt ภาษาไทย) ที่แตกต่างกันทั้งหมด 100% ทุกคลิปไม่ซ้ำฉาก ไม่ซ้ำแอ็กชัน ไม่ซ้ำมุมกล้อง และไม่ซ้ำบทพูด\n"
+        f"{mode_guide}"
+        "- แต่ละพร้อมต์ต้องเขียนเป็นภาษาไทยล้วนที่อ่านเข้าใจง่าย ยาว 2–4 ประโยคครบองค์ประกอบ (ตัวละคร + สถานที่/แสง + การกระทำ/มุมกล้อง + เสียง/คำพูดถ้ามี) ไม่มีเลขข้อนำหน้า และไม่มีการเว้นบรรทัดภายใน 1 พร้อมต์\n"
+        "- ตอบกลับเป็น JSON Array ของ string เท่านั้น เช่น [\"พร้อมต์ที่ 1\", \"พร้อมต์ที่ 2\"] ห้ามใส่คำอธิบายอื่นนอก JSON"
+    )
+    user_msg = (
+        f"คอนเซ็ปต์หลัก: {concept}\n"
+        f"ต้องการสร้างชุดนี้จำนวน: {count} พร้อมต์ (ลำดับที่ {start_index} ถึง {start_index + count - 1} จากเป้าหมายทั้งหมด {total_target} คลิป)\n"
+        f"{avoid_block}"
+        f"กรุณาสร้าง JSON Array ที่มีสมาชิกครบ {count} พร้อมต์ที่ไม่ซ้ำกันเลย:"
+    )
+
+    requested_model = (model or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    models_to_try = [requested_model] + [m for m in FALLBACK_GEMINI_MODELS if m != requested_model]
+    req_body = {
+        "system_instruction": {"parts": [{"text": sys_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_msg}]}],
+        "generationConfig": {
+            "temperature": 0.85,
+            "maxOutputTokens": 8192,
+            "responseMimeType": "application/json",
+        },
+    }
+    encoded_body = json.dumps(req_body).encode("utf-8")
+
+    data = None
+    use_model = requested_model
+    for idx, cand_m in enumerate(models_to_try):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_m}:generateContent"
+        req = urllib.request.Request(
+            url,
+            data=encoded_body,
+            headers={
+                "Content-Type": "application/json; charset=utf-8",
+                "x-goog-api-key": clean_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=35.0) as resp:
+                raw_resp = resp.read().decode("utf-8", errors="replace")
+                data = json.loads(raw_resp)
+                use_model = cand_m
+                break
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 429, 500, 502, 503, 504) and idx + 1 < len(models_to_try):
+                continue
+            fb_items = _expand_concept_offline_fallback(concept, count, tab, num_pics, audio_mode, start_index=start_index)
+            return {
+                "ok": True,
+                "prompts": fb_items,
+                "engine": "Offline Concept Variator",
+                "offline_fallback": True,
+                "note": f"Gemini API ไม่ว่างชั่วคราว ({_parse_gemini_http_error(e)}) — สลับใช้ระบบสร้างไอเดีย Offline ในเครื่องให้อัตโนมัติ",
+            }
+        except Exception as e:
+            if idx + 1 < len(models_to_try):
+                continue
+            fb_items = _expand_concept_offline_fallback(concept, count, tab, num_pics, audio_mode, start_index=start_index)
+            return {
+                "ok": True,
+                "prompts": fb_items,
+                "engine": "Offline Concept Variator",
+                "offline_fallback": True,
+                "note": f"เชื่อมต่อ Gemini API ไม่สำเร็จ ({e}) — สลับใช้ระบบสร้างไอเดีย Offline ในเครื่องให้อัตโนมัติ",
+            }
+
+    candidates = (data or {}).get("candidates") or []
+    parts_out = (candidates[0].get("content", {}).get("parts") or []) if candidates else []
+    raw_out = "".join(str(p.get("text") or "") for p in parts_out if "text" in p).strip()
+    items = _parse_gemini_prompt_list(raw_out, count)
+
+    if len(items) < count:
+        extra_fb = _expand_concept_offline_fallback(
+            concept,
+            count - len(items),
+            tab,
+            num_pics,
+            audio_mode,
+            start_index=start_index + len(items),
+        )
+        items.extend(extra_fb)
+
+    return {
+        "ok": True,
+        "prompts": items[:count],
+        "engine": f"Gemini ({use_model})",
+    }

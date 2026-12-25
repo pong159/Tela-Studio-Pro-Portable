@@ -1,24 +1,28 @@
 {
   "version": "1.3.7",
-  "published_at": "2026-12-25 20:41:38",
+  "published_at": "2026-12-25 20:46:42",
   "notes_th": [
-    "📚 โหมด 'ปั่นคลิป' เรนเดอร์ต่อเนื่องหลายคลิปแบบพร้อมต์ต่างกันทุกคลิป + แตกไอเดียจากหัวข้อเดียว",
-    "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet",
+    "📚 โหมด 'ปั่นคลิป' & กำหนดรอบ Batch อิสระ: ปั่นซ้ำสุ่ม Seed, ใส่หลายพร้อมต์เอง และ AI แตกคอนเซ็ปต์ไม่ซ้ำ",
+    "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet คุมท่าทาง/มุมกล้อง",
     "⬇ โฉมใหม่หน้าดาวน์โหลดโมเดลกระชับไม่ตาลาย เพิ่มปุ่มโหลด SeedVR2 และ Viggle Remake Edit",
-    "🎲 สุ่มไอเดียเช็คกำลังการ์ดจอสุ่มเวลาอัตโนมัติ (สูงสุด 120s) + เมนูตรวจสุขภาพเครื่อง"
+    "⭐ ครบ 18 Presets พร้อมแถบชี้เป้าขั้นตอนถัดไปสำหรับมือใหม่ & กะพริบช่องใส่ไฟล์อัตโนมัติ",
+    "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์, เมนูตรวจสุขภาพเครื่อง และเช็คเวอร์ชั่นอัตโนมัติ",
+    "🎬 สุ่มไอเดียตามกำลังการ์ดจอ (สูงสุด 120s), แก้บัก TaoMate 2K กัน Error 13 และรองรับรูป .jfif/.bmp"
   ],
   "notes_en": [
-    "📚 Multi-Clip Batch Mode ('ปั่นคลิป') with per-clip unique prompts & AI concept expansion",
-    "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet support",
-    "⬇ Compact zero-scroll Model Download Center with SeedVR2 & Viggle Remake Edit cards",
-    "🎲 GPU-aware Random Idea duration (up to 120s) + System Health & Error Doctor"
+    "📚 'ปั่นคลิป' Multi-Clip Batch & free Batch counter: random-Seed retakes, multi-prompt list, or AI concept expansion",
+    "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet pose/camera guide",
+    "⬇ Compact Model Download Center with 1-click SeedVR2 (3B/7B) & Viggle Remake Edit cards",
+    "⭐ 18 Built-in Presets with 1-line beginner Next-Step guide & automatic upload-slot highlight",
+    "🛠️ Smart Error Doctor button beside Render, System Health Check menu, and automatic version check",
+    "🎬 GPU-matched Random Idea duration (up to 120s), TaoMate 2K 4-Bit/VRAM guard, and .jfif/.bmp support"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "f9ff65c017fb0690167ec32a7371b3323c540698469fdd93ad5dbe4d3c0ab8ed",
-      "size": 420399
+      "sha256": "b321464c0874e87e7ad68484ce8c40d3181c88f05464096d959a3e2a196f8d47",
+      "size": 420496
     },
     {
       "path": "studio/h3_compiler.py",
@@ -65,8 +69,8 @@
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "6e6de5957dd99da6b8308e52533786acd14d4cf6f2942e40d735d4ed5becceda",
-      "size": 773160
+      "sha256": "d544bbc65edcd6107e92565021960cda4caae7af559553f178e958fa4762c0a4",
+      "size": 774064
     },
     {
       "path": "studio/static/styles.css",

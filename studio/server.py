@@ -7464,6 +7464,9 @@ class UIUpdateManager:
         needs_restart = any(f["path"].lower().endswith(".py") for f in changed_files)
         total_kb = round(sum(f.get("size", 0) for f in changed_files) / 1024.0, 1)
 
+        if _parse_semver(cur_ver) > _parse_semver(latest_ver):
+            latest_ver = cur_ver
+
         info = {
             "ok": True,
             "current_version": cur_ver,

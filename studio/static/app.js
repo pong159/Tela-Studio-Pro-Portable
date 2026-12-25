@@ -12286,16 +12286,20 @@
   function getConciseCurrentUiHighlights(isEn) {
     return isEn
       ? [
-          "📚 Multi-Clip Batch Mode ('ปั่นคลิป') with per-clip unique prompts & AI concept expansion",
-          "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet support",
-          "⬇ Compact Model Download Center with SeedVR2 & Viggle Remake Edit cards",
-          "🎲 GPU-aware Random Idea duration (up to 120s) + System Health & Error Doctor",
+          "📚 'ปั่นคลิป' Multi-Clip Batch & free Batch counter: random-Seed retakes, multi-prompt list, or AI concept expansion",
+          "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet pose/camera guide",
+          "⬇ Compact Model Download Center with 1-click SeedVR2 (3B/7B) & Viggle Remake Edit cards",
+          "⭐ 18 Built-in Presets with 1-line beginner Next-Step guide & automatic upload-slot highlight",
+          "🛠️ Smart Error Doctor button beside Render, System Health Check menu, and automatic version check",
+          "🎬 GPU-matched Random Idea duration (up to 120s), TaoMate 2K 4-Bit/VRAM guard, and .jfif/.bmp support",
         ]
       : [
-          "📚 โหมด 'ปั่นคลิป' เรนเดอร์ต่อเนื่องหลายคลิปแบบพร้อมต์ต่างกันทุกคลิป + แตกไอเดียจากหัวข้อเดียว",
-          "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet",
+          "📚 โหมด 'ปั่นคลิป' & กำหนดรอบ Batch อิสระ: ปั่นซ้ำสุ่ม Seed, ใส่หลายพร้อมต์เอง และ AI แตกคอนเซ็ปต์ไม่ซ้ำ",
+          "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet คุมท่าทาง/มุมกล้อง",
           "⬇ โฉมใหม่หน้าดาวน์โหลดโมเดลกระชับไม่ตาลาย เพิ่มปุ่มโหลด SeedVR2 และ Viggle Remake Edit",
-          "🎲 สุ่มไอเดียเช็คกำลังการ์ดจอสุ่มเวลาอัตโนมัติ (สูงสุด 120s) + เมนูตรวจสุขภาพเครื่อง",
+          "⭐ ครบ 18 Presets พร้อมแถบชี้เป้าขั้นตอนถัดไปสำหรับมือใหม่ & กะพริบช่องใส่ไฟล์อัตโนมัติ",
+          "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์, เมนูตรวจสุขภาพเครื่อง และเช็คเวอร์ชั่นอัตโนมัติ",
+          "🎬 สุ่มไอเดียตามกำลังการ์ดจอ (สูงสุด 120s), แก้บัก TaoMate 2K กัน Error 13 และรองรับรูป .jfif/.bmp",
         ];
   }
 
@@ -12305,7 +12309,10 @@
     const changedFiles = Array.isArray(info?.changed_files) ? info.changed_files : [];
     const hasNotes = Array.isArray(notes) && notes.length > 0;
     const showBox = Boolean(info && (hasNotes || changedFiles.length > 0 || !info?.has_update));
-    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.3.7"}`;
+    const verTxt =
+      info?.has_update && info?.latest_version
+        ? `v${info.latest_version}`
+        : `v${info?.current_version || state.uiVersion || "1.3.7"}`;
 
     for (const [wrapSel, headSel, listSel] of [
       ["#sys-ui-notes-wrap", "#sys-ui-notes-heading", "#sys-ui-notes-list"],
@@ -12327,8 +12334,8 @@
       const bullets = !info?.has_update
         ? getConciseCurrentUiHighlights(isEn)
         : hasNotes
-          ? notes.map(simplifyUiBulletText).filter(Boolean).slice(0, 4)
-          : changedFiles.slice(0, 4).map((f) => (isEn ? `Updated: ${f}` : `อัปเดตไฟล์: ${f}`));
+          ? notes.map(simplifyUiBulletText).filter(Boolean).slice(0, 6)
+          : changedFiles.slice(0, 6).map((f) => (isEn ? `Updated: ${f}` : `อัปเดตไฟล์: ${f}`));
       populateHighlightBullets(list, bullets);
       wrap.hidden = false;
     }

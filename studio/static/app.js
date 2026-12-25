@@ -8459,14 +8459,26 @@
       }
 
       const liveImg = $("#stage-live-preview");
+      const prevBadge = $("#live-preview-badge");
       const liveSeq = Number(s.live_preview_seq || 0);
-      if (s.running && state.livePreview && liveSeq > 0) {
+      const isEn = window.TelaI18n?.getLang() === "en";
+      if (s.running && state.livePreview && s.using_warm_engine) {
+        syncStageLivePreviewVisibility(false);
+        if (prevBadge) {
+          prevBadge.textContent = isEn
+            ? "🔥 WARM MODE (Live Preview skipped for speed)"
+            : "🔥 โหมด Warm: ข้ามพรีวิวสดเพื่อเรนเดอร์ไวสุด";
+          prevBadge.hidden = false;
+        }
+      } else if (s.running && state.livePreview && liveSeq > 0) {
+        if (prevBadge) prevBadge.textContent = "🔴 LIVE PREVIEW";
         if (liveImg && liveSeq !== state.lastLivePreviewSeq) {
           state.lastLivePreviewSeq = liveSeq;
           liveImg.src = `/api/preview/live?seq=${liveSeq}`;
         }
         syncStageLivePreviewVisibility(true);
       } else {
+        if (prevBadge) prevBadge.textContent = "🔴 LIVE PREVIEW";
         if (!s.running) state.lastLivePreviewSeq = 0;
         syncStageLivePreviewVisibility(false);
       }
@@ -9480,16 +9492,16 @@
   function getConciseCurrentUiHighlights(isEn) {
     return isEn
       ? [
-          "⭐ Grouped 14 easy Presets with category filters & ★ pinning",
-          "🎨 Thai → Ideogram 4.6 prompt mode & smooth-skin 2.5K presets",
-          "🖼️ Clean stage controls: Zoom 50%, Fullscreen & foreground outputs folder",
-          "🎲 Default random Seed (-1) & streamlined compact UI layout",
+          "🎬 Fixed TaoMate-RefVSR 2K upscaling on 4-Bit INT4 / NVFP4 models",
+          "🛡️ Auto VRAM ceiling guard on ≤16 GB GPUs for 2K upscale (prevents Error 13)",
+          "🔥 Clear stage status notice when Warm Mode skips Live Preview",
+          "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner buttons",
         ]
       : [
-          "⭐ จัดหมวดหมู่ 14 Preset ใหม่เข้าใจง่าย ค้นหาไว และปักหมุด ★ ได้",
-          "🎨 แปลงไทย → Ideogram 4.6 แม่นยำ พร้อม Preset ภาพนิ่งผิวเนียน 2.5K",
-          "🖼️ ปุ่ม ขยาย 50%, เปิดเต็มจอ และเปิดโฟลเดอร์ outputs ขึ้นหน้าสุดทันที",
-          "🎲 ตั้งค่าเริ่มต้น Seed = -1 (สุ่ม) อัตโนมัติ และจัดหน้าจอกระชับขึ้น",
+          "🎬 แก้บักอัพสเกล TaoMate-RefVSR 2K บนโมเดล 4-Bit (INT4 / NVFP4)",
+          "🛡️ คุมเพดาน VRAM อัตโนมัติเมื่ออัพสเกล 2K บนการ์ดจอ ≤16 GB (กัน Error 13)",
+          "🔥 แจ้งสถานะชัดเจนบนจอพรีวิวเมื่อเปิดโหมด Warm และแนะนำไฟล์ TAEH3",
+          "⭐ จัดหมวดหมู่ 14 Preset ใหม่ แปลงไทย → Ideogram และปุ่มกระชับขึ้น",
         ];
   }
 
@@ -9499,7 +9511,7 @@
     const changedFiles = Array.isArray(info?.changed_files) ? info.changed_files : [];
     const hasNotes = Array.isArray(notes) && notes.length > 0;
     const showBox = Boolean(info && (hasNotes || changedFiles.length > 0 || !info?.has_update));
-    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.3.4"}`;
+    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.3.5"}`;
 
     for (const [wrapSel, headSel, listSel] of [
       ["#sys-ui-notes-wrap", "#sys-ui-notes-heading", "#sys-ui-notes-list"],
@@ -11575,7 +11587,7 @@
       rec_en: `★ Recommended: Click anytime you want to organize or rename your presets.`,
     },
     btn_import_meta: {
-      title_th: `โหลดการตั้งค่าจากภาพ/วิดีโอ`,
+      title_th: `ดึงค่าจากภาพ/วิดีโอ`,
       desc_th: `ดึงโมเดล, LoRA, ความละเอียด, Seed และ Prompt ที่ฝังอยู่ในไฟล์วิดีโอ (.mp4) หรือภาพ (.png) กลับมาตั้งค่าให้ครบชุดทันที`,
       rec_th: `★ แนะนำ: คลิกเลือกไฟล์ หรือลากไฟล์ผลงานโยนเข้าหน้าต่างเว็บตรงไหนก็ได้เลย`,
       title_en: `Load Settings from Image/Video`,

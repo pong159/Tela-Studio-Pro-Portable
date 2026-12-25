@@ -128,6 +128,7 @@
       "Pick a previously rendered video (.mp4) or image (.png) to restore Checkpoint, LoRAs, Seed, and Prompt (or drag & drop onto the page)",
     "โหลดค่าจากไฟล์": "Load Metadata",
     "โหลดการตั้งค่าจากภาพ/วิดีโอ": "Load Settings from Image/Video",
+    "ดึงค่าจากภาพ/วิดีโอ": "Load Settings from Image/Video",
     "สแกนรายชื่อโมเดล LoRA และ RefMod ใหม่": "Rescan Checkpoints, LoRAs, and RefMods",
     "รีโมเดล": "Refresh",
     "เปิดโฟลเดอร์เก็บผลลัพธ์ (outputs)": "Open outputs folder in Windows Explorer",

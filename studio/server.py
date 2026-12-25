@@ -176,7 +176,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.4"
+UI_VERSION = "1.3.5"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -525,6 +525,28 @@ def resolve_effective_vram_budget(requested_spec: object = None, cfg: dict | Non
     if sys_mb > 0 and req_mb > 0:
         return sys_cli if sys_mb <= req_mb else req_cli
     return sys_cli if sys_mb > 0 else req_cli
+
+
+def resolve_auto_2k_upscale_vram_cap(current_vram_budget: str, upscaler_spec: str) -> str:
+    """
+    When VRAM budget is left on 'auto' on <= 16 GB GPUs (e.g. RTX 5060 Ti 16GB / RTX 4060 Ti 16GB / RTX 5080 16GB)
+    and a heavy 2K DiT/latent upscaler (TaoMate-RefVSR 2K or SeedVR2) is active, Tela's default auto plan
+    peaks around ~15.2-15.6 GiB, colliding with Windows 11 WDDM + browser VRAM and triggering cuBLASLt status 13.
+    Automatically reserves safe headroom so surplus blocks stream cleanly through host RAM.
+    """
+    if current_vram_budget and current_vram_budget != "auto":
+        return ""
+    low_u = (upscaler_spec or "").strip().lower()
+    if not (low_u.startswith("taomate") or "seedvr" in low_u):
+        return ""
+    total_mb = detect_gpu_total_vram_mb()
+    if 14_000 <= total_mb <= 17_500:
+        return "12gb"
+    if 10_500 <= total_mb < 14_000:
+        return "9gb"
+    if 0 < total_mb < 10_500:
+        return "6gb"
+    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -4523,6 +4545,7 @@ class RenderManager:
                 cmd += ["--size", size_clean]
 
             preview_arg = "off"
+            taeh3_dec = ""
             if live_preview_on:
                 taeh3_dec = ensure_ascii_path_for_tela(resolve_valid_taeh3_decoder_path())
                 preview_arg = taeh3_dec if taeh3_dec else "on"
@@ -4592,6 +4615,8 @@ class RenderManager:
                     )
                 elif low_up.startswith("seedvr2:") and not up_flags["seedvr2_3b"] and up_flags["seedvr2_7b"]:
                     native_upscaler_raw = "seedvr2-7b:x2"
+                elif low_up.startswith("seedvr2-7b") and not up_flags["seedvr2_7b"] and up_flags["seedvr2_3b"]:
+                    native_upscaler_raw = "seedvr2:x2"
                 elif low_up.startswith("taomate") and (is_ideogram_ckpt or out_kind != "video"):
                     # Auto-heal when user left TaoMate selected and switched to Still Image mode
                     if up_flags["seedvr2_3b"]:
@@ -4619,7 +4644,8 @@ class RenderManager:
                     cmd += ["--latent-upscaler", f"{cli_tm_up}:x2"]
                     if tm_ad:
                         cli_tm_ad = ensure_ascii_path_for_tela(tm_ad)
-                        cmd += ["--lora", f"{cli_tm_ad}:1.0"]
+                        tm_ad_mode = "branch" if is_prequant_4bit else "fold"
+                        cmd += ["--lora", f"{cli_tm_ad}:1.0:{tm_ad_mode}"]
                     m_wh = re.match(r"^(\d+)x(\d+)$", size_clean)
                     if m_wh and not omit_size:
                         size_label = f"{int(m_wh.group(1)) * 2} × {int(m_wh.group(2)) * 2} (2K)"
@@ -4637,6 +4663,14 @@ class RenderManager:
                     target_out = target_out.with_name(f"{target_out.stem}_up{up_factor}x{target_out.suffix}")
                     cmd += ["--upscaler", native_upscaler_spec]
                     extra_notes.append(f"⚡ เปิดใช้งาน Native C++ Upscaler (--upscaler {native_upscaler_spec}) — ขยายความละเอียด ×{up_factor} อัตโนมัติหลังเรนเดอร์")
+
+                auto_2k_cap = resolve_auto_2k_upscale_vram_cap(vram_budget, native_upscaler_spec)
+                if auto_2k_cap:
+                    cmd += ["--vram-budget", auto_2k_cap]
+                    vram_budget = auto_2k_cap
+                    extra_notes.append(
+                        f"🛡️ การ์ดจอ VRAM ≤ 16 GB + โหมดอัพสเกล 2K: จำกัดเพดาน VRAM ที่ {auto_2k_cap.upper()} อัตโนมัติ (พักส่วนเกินลง RAM เครื่อง ป้องกัน Error 13)"
+                    )
 
             if storyboard_enabled:
                 sb_payload = {
@@ -4669,6 +4703,15 @@ class RenderManager:
                 and not dub_enabled
                 and not extend_enabled
             )
+            if live_preview_on:
+                if use_warm:
+                    extra_notes.append(
+                        "🔥 เปิดโหมด Warm Engine อยู่ — ข้ามการแสดงภาพพรีวิวสดเพื่อเรนเดอร์ไวสุด (หากต้องการดูพรีวิวสดระหว่างเจน ให้สลับมุมบนขวาเป็น 🔥 Warm: ปิด)"
+                    )
+                elif not taeh3_dec and render_stages == 1:
+                    extra_notes.append(
+                        "💡 ยังไม่พบไฟล์ '6. TAEH3 Live Preview (9.9 MB)' — กดดาวน์โหลดฟรีได้ที่เมนู ⚙ → ⬇ ดาวน์โหลดโมเดล เพื่อดูภาพพรีวิวสดรายสเต็ป"
+                    )
 
             render_meta = {
                 "tab": tab,
@@ -4957,8 +5000,12 @@ class RenderManager:
                 if not tm_up:
                     return {"ok": False, "error": "ยังไม่ได้ดาวน์โหลดโมเดล 'TaoMate-RefVSR 2K' — กดดาวน์โหลดฟรีได้ที่ ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล ครับ"}
                 tm_ckpt = (payload.get("checkpoint") or render_meta.get("checkpoint") or "").strip()
+                all_info = discover_all()
+                ckpt_fmt_map = {
+                    c_item["name"]: str(c_item.get("format") or "").upper()
+                    for c_item in all_info.get("checkpoints", [])
+                }
                 if not tm_ckpt or "ideogram" in tm_ckpt.lower() or "image" in tm_ckpt.lower():
-                    all_info = discover_all()
                     for c_item in all_info.get("checkpoints", []):
                         cn_low = c_item["name"].lower()
                         if c_item.get("family") != "ideogram" and "image" not in cn_low and "ref2va" in cn_low:
@@ -4966,6 +5013,10 @@ class RenderManager:
                             break
                 if not tm_ckpt:
                     return {"ok": False, "error": "ไม่พบโมเดลหลัก MiniMax-H3 Ref2VA สำหรับรัน TaoMate-RefVSR 2K ครับ"}
+                tm_fmt = ckpt_fmt_map.get(tm_ckpt, "")
+                tm_is_4bit = tm_fmt in {"NVFP4", "INT4", "W4A4"} or any(
+                    tok in tm_ckpt.lower() for tok in ("nvfp4", "int4", "w4a4")
+                )
                 tm_prompt = (payload.get("prompt") or render_meta.get("prompt") or "High-definition sharp natural video.").strip()
                 p_file = RUNTIME_DIR / "_last_prompt.txt"
                 p_file.write_text(tm_prompt, encoding="utf-8")
@@ -4982,11 +5033,15 @@ class RenderManager:
                     cli_in,
                 ]
                 if tm_ad:
-                    cmd += ["--lora", "none", "--lora", f"{ensure_ascii_path_for_tela(tm_ad)}:1.0"]
+                    tm_ad_mode = "branch" if tm_is_4bit else "fold"
+                    cmd += ["--lora", "none", "--lora", f"{ensure_ascii_path_for_tela(tm_ad)}:1.0:{tm_ad_mode}"]
                 cmd += ["--prompt", f"@{p_file}"]
             else:
                 cmd = [str(TELA_EXE), "render", "-i", cli_in, "--upscaler", up_spec]
             vram_budget = resolve_effective_vram_budget(payload.get("vram_budget"))
+            auto_2k_cap = resolve_auto_2k_upscale_vram_cap(vram_budget, up_spec)
+            if auto_2k_cap:
+                vram_budget = auto_2k_cap
             if vram_budget and vram_budget != "auto" and re.match(r"^\d+(?:gb|mb)$", vram_budget):
                 cmd += ["--vram-budget", vram_budget]
             ram_budget = (payload.get("ram_budget") or "auto").strip().lower()
@@ -5468,6 +5523,8 @@ class RenderManager:
                     if m_oom:
                         free_str = m_oom.group(1).replace("GiB", "GB")
                         self.phase_text = f"VRAM การ์ดจอไม่พอ (เหลือว่าง {free_str} — ปิด/คืนแรมโปรแกรมอื่นก่อน)"
+                    elif re.search(r"failed with status 13\b|cublas.*status 13\b", joined_tail, flags=re.IGNORECASE):
+                        self.phase_text = "VRAM การ์ดจอชนเพดานขณะคำนวณ (Error 13) — แนะนำตั้งเพดาน VRAM = 12 GB ใน ⚙ ตั้งค่าระบบ"
                     else:
                         tela_lines = [m.group(1).strip() for m in re.finditer(r"(?:^|\n)tela:\s*(.+)", joined_tail)]
                         fatal_lines = [

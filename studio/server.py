@@ -7304,6 +7304,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                     if cur.get("selected_optional_downloads") != nopt:
                         cur["selected_optional_downloads"] = nopt
                         changed = True
+                if "vram_limit" in payload:
+                    nvl = normalize_vram_budget_spec(payload.get("vram_limit"))
+                    if cur.get("vram_limit") != nvl:
+                        cur["vram_limit"] = nvl
+                        changed = True
                 if "workspace_prefs" in payload and isinstance(payload.get("workspace_prefs"), dict):
                     merged_ws = {
                         **_sanitize_workspace_prefs(cur.get("workspace_prefs")),

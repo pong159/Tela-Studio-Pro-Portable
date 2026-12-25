@@ -1572,6 +1572,157 @@ progress#render-progress::-moz-progress-bar {
   cursor: not-allowed;
 }
 
+.btn-error-doctor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: calc(30px * var(--ui-font-scale, 1));
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(249, 115, 22, 0.85);
+  background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+  color: #ffffff;
+  font: inherit;
+  font-size: calc(11.8px * var(--ui-font-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 3px 10px rgba(239, 68, 68, 0.32);
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.btn-error-doctor[hidden] {
+  display: none !important;
+}
+
+.btn-error-doctor:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-error-doctor:active {
+  transform: translateY(0);
+}
+
+.error-doctor-dialog {
+  width: min(560px, calc(100vw - 28px));
+}
+
+.err-doc-hero {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.err-doc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid var(--border-rose);
+  color: var(--ink-rose);
+  font-size: calc(11px * var(--ui-font-scale, 1));
+  font-weight: 700;
+}
+
+.err-doc-headline {
+  margin: 0;
+  font-size: calc(14.5px * var(--ui-font-scale, 1));
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.err-doc-section {
+  border-radius: 10px;
+  padding: 11px 13px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-field);
+  background: var(--bg-field);
+}
+
+.err-doc-section.is-cause {
+  border-color: rgba(244, 63, 94, 0.36);
+  background: rgba(244, 63, 94, 0.06);
+}
+
+.err-doc-section.is-fix {
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.err-doc-sec-title {
+  font-size: calc(12.5px * var(--ui-font-scale, 1));
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text-main);
+}
+
+.err-doc-cause-text {
+  margin: 0;
+  font-size: calc(12.5px * var(--ui-font-scale, 1));
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.err-doc-raw {
+  display: block;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.12);
+  border: 1px solid var(--border-field);
+  font-size: calc(11px * var(--ui-font-scale, 1));
+  line-height: 1.45;
+  color: var(--text-muted);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.err-doc-raw[hidden] {
+  display: none !important;
+}
+
+.err-doc-steps {
+  margin: 0;
+  padding-inline-start: 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: calc(12.5px * var(--ui-font-scale, 1));
+  line-height: 1.52;
+  color: var(--text-main);
+}
+
+.err-doc-quickfix-row {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.err-doc-quickfix-row[hidden] {
+  display: none !important;
+}
+
+.err-doc-quickfix-feedback {
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  font-weight: 600;
+  color: var(--ink-emerald);
+}
+
+.err-doc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* ================= RIGHT COLUMN CONTROLS ================= */
 .aspect-grid {
   display: grid;
@@ -1831,7 +1982,7 @@ progress#render-progress::-moz-progress-bar {
   grid-template-columns:
     calc(50px * var(--ui-font-scale, 1))
     calc(56px * var(--ui-font-scale, 1))
-    calc(72px * var(--ui-font-scale, 1))
+    calc(50px * var(--ui-font-scale, 1))
     minmax(0, 1fr);
   gap: 6px;
   align-items: end;
@@ -4156,6 +4307,40 @@ dialog::backdrop {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+}
+
+.ver-update-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ver-update-cta[hidden] {
+  display: none;
+}
+
+.ver-twinkle-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #f59e0b;
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.72));
+  transform-origin: center;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: verStarTwinkle 1.35s ease-in-out infinite;
+  }
+}
+
+@keyframes verStarTwinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.36;
+    transform: scale(1.24) rotate(12deg);
+  }
 }
 
 /* ================= TELA v0.5.19 RESOLUTION & AUDIO LOCK ADDITIONS ================= */

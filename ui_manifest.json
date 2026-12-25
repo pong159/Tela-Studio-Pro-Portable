@@ -1,24 +1,24 @@
 {
   "version": "1.3.5",
-  "published_at": "2026-12-25 14:35:02",
+  "published_at": "2026-12-25 15:19:11",
   "notes_th": [
-    "🎬 แก้บักอัพสเกล TaoMate-RefVSR 2K บนโมเดล 4-Bit (INT4 / NVFP4)",
-    "🛡️ คุมเพดาน VRAM อัตโนมัติเมื่ออัพสเกล 2K บนการ์ดจอ ≤16 GB (กัน Error 13)",
-    "🔥 แจ้งสถานะชัดเจนบนจอพรีวิวเมื่อเปิดโหมด Warm และแนะนำไฟล์ TAEH3",
+    "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์ แปล Error และกดแก้ได้ในคลิกเดียว",
+    "🔄 หน้าเช็คเวอร์ชั่นตรวจให้อัตโนมัติทันที พร้อมดาวกะพริบเมื่อมีอัปเดตใหม่",
+    "🎬 แก้บัก TaoMate 2K บนโมเดล 4-Bit และคุม VRAM อัตโนมัติกัน Error 13",
     "⭐ จัดหมวดหมู่ 14 Preset ใหม่ แปลงไทย → Ideogram และปุ่มกระชับขึ้น"
   ],
   "notes_en": [
-    "🎬 Fixed TaoMate-RefVSR 2K upscaling on 4-Bit INT4 / NVFP4 models",
-    "🛡️ Auto VRAM ceiling guard on ≤16 GB GPUs for 2K upscale (prevents Error 13)",
-    "🔥 Clear stage status notice when Warm Mode skips Live Preview",
-    "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner buttons"
+    "🛠️ Smart Error Doctor button next to Render explains causes & 1-click fixes",
+    "🔄 Automatic version check on open + ★ Confirm Update button",
+    "🎬 Fixed TaoMate 2K on 4-Bit models & auto VRAM guard on ≤16 GB GPUs",
+    "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner UI controls"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "47e2397f667eb47bd16a90fbac32716ba22bfa92de363eea39053d823262ba38",
-      "size": 364294
+      "sha256": "86b57b852e7853425ba96c0844a73c25421597b2e8a00d831c232e0b21142c31",
+      "size": 364558
     },
     {
       "path": "studio/h3_compiler.py",
@@ -53,32 +53,32 @@
     {
       "path": "studio/manual_th.html",
       "remote": "studio/manual_th.html",
-      "sha256": "d274f37b420c4a928e6e6879eb2a19de02a664b15b95faba9a4eae6fb53b4166",
-      "size": 41676
+      "sha256": "2352f2838d1b8d560c5d08030261037dc758105d7ae12c8788a1491d5e50db29",
+      "size": 41670
     },
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "cda447ccf2a59727d006ae938454427ee806884c9553f047a350f21bebde6225",
-      "size": 168771
+      "sha256": "15535563f59207850cae23d36783097d05ed88cbd1ccbb51db3e5903498c74df",
+      "size": 171776
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "0e3e7ee4c3ae115da971f59132923b1a74fb08b4b276f4d2a81eec844127ac63",
-      "size": 580262
+      "sha256": "506b9a114155e5fd1727f95c028f27bc99d6db908a00d2b8bb7ac810bc37f626",
+      "size": 610783
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "b997aff65d751e154d2a9162a63818512cbe569a77391f51727b3db5434016fd",
-      "size": 146255
+      "sha256": "e29cc397681d0b9bc59f72a18b5776b785d54bff20cadae8cc1197b5b287ad12",
+      "size": 149958
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "417957b537808cd3b236b252bfea64a75c53dd9afb20aa902d6da9c9282d3155",
-      "size": 164161
+      "sha256": "1877260aaaebbe3ed49810ced5560d44cf8c2fac2244c642d2dd0c48466c27b3",
+      "size": 165145
     }
   ]
 }

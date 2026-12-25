@@ -7636,9 +7636,11 @@
       });
       const data = await res.json();
       if (!data.ok) {
+        recordPreRenderErrorForDoctor(data.error || "ไม่สามารถเริ่มอัพสเกลได้");
         alert(data.error || "ไม่สามารถเริ่มอัพสเกลได้");
         return;
       }
+      clearErrorDoctorState();
       state.lastCommand = data.command || "";
       pollRenderStatus();
     } catch (err) {
@@ -8384,9 +8386,11 @@
           openProUnlockDialog();
           return;
         }
+        recordPreRenderErrorForDoctor(d.error || "ไม่สามารถเริ่มเรนเดอร์ได้");
         alert(d.error || "ไม่สามารถเริ่มเรนเดอร์ได้");
         return;
       }
+      clearErrorDoctorState();
       if (d.actual_seed != null) {
         state.lastActualSeed = d.actual_seed;
       }
@@ -8426,6 +8430,534 @@
     pollRenderStatus();
   });
 
+  // -------------------------------------------------------------------------
+  // Smart Error Doctor (`🛠️ ดูสาเหตุ & วิธีแก้` beside Render button)
+  // -------------------------------------------------------------------------
+  const errorDoctorDialog = $("#error-doctor-dialog");
+  const btnErrorDoctor = $("#btn-error-doctor");
+  attachDialogClosedByFallback(errorDoctorDialog);
+  let lastErrorDoctorSnap = null;
+  let activeQuickFixHandler = null;
+
+  errorDoctorDialog?.addEventListener("close", () => {
+    errorDoctorDialog.returnValue = "";
+  });
+
+  function clearErrorDoctorState() {
+    lastErrorDoctorSnap = null;
+    if (btnErrorDoctor) btnErrorDoctor.hidden = true;
+  }
+
+  function recordPreRenderErrorForDoctor(errText) {
+    const msg = String(errText || "").trim();
+    if (!msg) return;
+    lastErrorDoctorSnap = {
+      source: "pre_render",
+      phase: "error",
+      phase_text: msg,
+      error: msg,
+      logs: [`✖ ${msg}`],
+    };
+    if (btnErrorDoctor) btnErrorDoctor.hidden = false;
+  }
+
+  function syncErrorDoctorButtonFromStatus(s) {
+    if (!btnErrorDoctor || !s) return;
+    if (s.running || s.phase === "done" || s.phase === "stopped") {
+      lastErrorDoctorSnap = null;
+      btnErrorDoctor.hidden = true;
+      return;
+    }
+    if (s.phase === "error") {
+      lastErrorDoctorSnap = {
+        source: "engine",
+        phase: "error",
+        phase_text: String(s.phase_text || ""),
+        error: String(s.error || ""),
+        logs: Array.isArray(s.logs) ? s.logs.slice(-35) : [],
+      };
+      btnErrorDoctor.hidden = false;
+    } else if (!lastErrorDoctorSnap) {
+      btnErrorDoctor.hidden = true;
+    }
+  }
+
+  function pickRecommendedSafeVramCap() {
+    const totalMb = typeof getDetectedGpuVramMb === "function" ? Number(getDetectedGpuVramMb() || 0) : 0;
+    if (totalMb > 20000) return "16gb";
+    if (totalMb >= 13800 || totalMb <= 0) return "12gb";
+    if (totalMb >= 10000) return "8gb";
+    return "6gb";
+  }
+
+  function extractRawErrorLine(snap) {
+    const logs = Array.isArray(snap?.logs) ? snap.logs : [];
+    const joined = logs.join("\n");
+    const telaMatches = [...joined.matchAll(/(?:^|\n)tela:\s*(.+)/gi)]
+      .map((m) => m[1].trim())
+      .filter((ln) => !/^(?:warning|note|hint|info):/i.test(ln));
+    if (telaMatches.length > 0) {
+      return `tela: ${telaMatches[telaMatches.length - 1]}`;
+    }
+    const errLines = logs.filter((ln) => /✖|error|out of memory|exception|failed|ไม่พบ|ไม่พอ/i.test(ln));
+    if (errLines.length > 0) {
+      return errLines[errLines.length - 1].trim();
+    }
+    return String(snap?.error || snap?.phase_text || "").trim();
+  }
+
+  function diagnoseRenderError(snap) {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const logs = Array.isArray(snap?.logs) ? snap.logs : [];
+    const haystack = `${snap?.phase_text || ""}\n${snap?.error || ""}\n${logs.join("\n")}`;
+    const low = haystack.toLowerCase();
+    const rawLine = extractRawErrorLine(snap);
+    const safeCap = pickRecommendedSafeVramCap();
+    const safeCapLbl = safeCap.toUpperCase().replace("GB", " GB");
+
+    // 1. GPU VRAM Out-of-Memory or cuBLASLt status 13
+    if (
+      low.includes("out of memory") ||
+      low.includes("cudaerrormemoryallocation") ||
+      /status\s*13\b/.test(low) ||
+      /error\s*13\b/.test(low) ||
+      low.includes("vram การ์ดจอไม่พอ") ||
+      low.includes("vram การ์ดจอชนเพดาน")
+    ) {
+      return {
+        badge: "VRAM / GPU MEMORY",
+        headline: isEn
+          ? "GPU VRAM ran out or hit Windows ceiling"
+          : "แรมการ์ดจอ (VRAM) เหลือไม่พอ หรือชนเพดานขณะประมวลผล",
+        cause: isEn
+          ? "Another app (such as ComfyUI, a game, or heavy browser tabs) is holding GPU VRAM, or high-res / 2K upscaling exceeded available free VRAM."
+          : "มีโปรแกรมอื่นกำลังแย่งแรมการ์ดจออยู่ (เช่น เปิด ComfyUI, เกม หรือแท็บเบราว์เซอร์จำนวนมากค้างไว้) หรือการเรนเดอร์ความละเอียดสูง/อัพสเกล 2K ใช้ VRAM เกินพื้นที่ที่เหลือว่าง",
+        rawLine,
+        steps: isEn
+          ? [
+              `Click the button below to cap VRAM usage at ${safeCapLbl} (surplus data will stream safely via system RAM) and free cached VRAM.`,
+              "Close other GPU-heavy apps (or wait for ComfyUI to finish if running simultaneously).",
+              "If upscaling video on ≤16 GB VRAM, RelayVSR ×2 uses only ~3 GB VRAM and runs fastest.",
+            ]
+          : [
+              `กดปุ่มลัดสีเขียวด้านล่างเพื่อตั้งเพดาน VRAM เป็น ${safeCapLbl} (ให้โปรแกรมแบ่งส่วนเกินไปพักใน RAM เครื่องอัตโนมัติ) พร้อมล้าง VRAM ที่ค้างอยู่`,
+              "ปิดโปรแกรมอื่นที่กินการ์ดจอ (เช่น เกม หรือรอให้งานใน ComfyUI เสร็จก่อน)",
+              "หากต้องการอัพสเกลวิดีโอแบบประหยัดแรมที่สุด แนะนำเลือก '⚡ RelayVSR ×2' (กิน VRAM แค่ ~3 GB)",
+            ],
+        quickFixLabel: isEn
+          ? `⚡ Set VRAM Limit to ${safeCapLbl} & Free VRAM Now`
+          : `⚡ ตั้งเพดาน VRAM ${safeCapLbl} & คืนแรมทันที`,
+        quickFix: async () => {
+          await fetch("/api/ui-prefs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vram_limit: safeCap }),
+          });
+          await fetch("/api/warm/free", { method: "POST" }).catch(() => {});
+          state.systemSettings.vram_limit = safeCap;
+          syncMainVramSelectWithSystemLimit(state.systemSettings, true);
+          if ($("#sys-vram-limit")) $("#sys-vram-limit").value = safeCap;
+          updateSysVramLimitBadge(safeCap);
+          return isEn
+            ? `✓ Saved VRAM limit (${safeCapLbl}) & freed cached VRAM — ready to render again!`
+            : `✓ ตั้งเพดาน VRAM เป็น ${safeCapLbl} และคืนแรมเรียบร้อย — ลองกดเรนเดอร์ใหม่ได้เลย!`;
+        },
+      };
+    }
+
+    // 2. Incompatible ComfyUI CUTLASS NVFP4 / block sidecar checkpoint
+    if (
+      low.includes("unsupported comfyui nvfp4") ||
+      low.includes("cutlass 128x4") ||
+      low.includes("block sidecar") ||
+      low.includes("missing non-block tensors") ||
+      low.includes("weight_scale_2")
+    ) {
+      return {
+        badge: "MODEL FORMAT",
+        headline: isEn
+          ? "Checkpoint uses ComfyUI-only NVFP4 format"
+          : "ไฟล์โมเดล NVFP4 ตัวนี้เป็นฟอร์แมตเฉพาะของ ComfyUI",
+        cause: isEn
+          ? "Tela's native C++ engine requires self-contained 4-Bit models converted by Tela (or downloaded from Tela Studio Pro's built-in downloader), not ComfyUI CUTLASS sidecar files."
+          : "ไฟล์ .safetensors ที่เลือกถูกบีบอัดแบบ CUTLASS เฉพาะของ ComfyUI (หรือเป็นไฟล์ Sidecar ไม่ครบส่วน) ซึ่งเอ็นจิน C++ ของ Tela ต้องใช้ไฟล์ 4-Bit ที่แปลงผ่าน Tela หรือโหลดจากศูนย์ดาวน์โหลดในโปรแกรมเท่านั้น",
+        rawLine,
+        steps: isEn
+          ? [
+              "Click the button below to open the 1-Click 4-Bit Model Converter and convert your INT8 model automatically, OR",
+              "Select an INT4 / NVFP4 model downloaded via '⚙ System Settings → ⬇ Download Models'.",
+            ]
+          : [
+              "กดปุ่มด้านล่างเพื่อเปิดหน้า '⚡ แปลงโมเดล 4-Bit' แล้วกดแปลงจากไฟล์ INT8 ให้เป็นไฟล์ที่ Tela รองรับในคลิกเดียว หรือ",
+              "ดาวน์โหลดโมเดล INT4 / NVFP4 สำเร็จรูปจากเมนู '⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล'",
+            ],
+        quickFixLabel: isEn ? "⚡ Open 4-Bit Model Converter" : "⚡ เปิดหน้าแปลงโมเดล 4-Bit ทันที",
+        quickFix: () => {
+          errorDoctorDialog?.close();
+          openSystemSettingsDialog({ initialTab: "quant" });
+          return "";
+        },
+      };
+    }
+
+    // 3. LoRA / Adapter / DWD conflict with checkpoint
+    if (
+      low.includes(":fold loras cannot be applied") ||
+      low.includes("adapter overlays") ||
+      low.includes("not supported on kernel :branch") ||
+      low.includes("conflicting peft adapters") ||
+      low.includes("anyflow 2.0 lora") ||
+      low.includes("dwd_adapter") ||
+      low.includes("ไม่ใช่ lora ของ minimax-h3") ||
+      low.includes("เป็นตัวเร่งพรีวิว pi-h3 dwd") ||
+      low.includes("เป็นตัวเสริมของระบบอัพสเกล")
+    ) {
+      return {
+        badge: "LORA / ADAPTER",
+        headline: isEn
+          ? "LoRA or DWD Adapter is incompatible with the selected Checkpoint"
+          : "ไฟล์ LoRA หรือ DWD Adapter ไม่เข้ากับโมเดลหลักที่เลือก",
+        cause: isEn
+          ? "A LoRA from another architecture, wrong mode (:fold on a 4-Bit model), or DWD adapter on a pre-quantized 4-Bit checkpoint caused the engine to reject loading."
+          : "มีการใส่ไฟล์ LoRA ข้ามตระกูล, โหมด LoRA ไม่ตรงกับโมเดล 4-Bit (INT4/NVFP4) หรือเปิดพรีวิวด่วน DWD ค้างไว้บนโมเดลที่ไม่รองรับ",
+        rawLine,
+        steps: isEn
+          ? [
+              "Click the button below to automatically pair compatible LoRAs and clear incompatible DWD settings.",
+              "Click Render again.",
+            ]
+          : [
+              "กดปุ่มสีเขียวด้านล่างเพื่อให้ระบบจัดคู่ LoRA ที่เข้ากับโมเดลหลักตัวปัจจุบัน (และรีเซ็ต DWD ที่ขัดกัน) ให้อัตโนมัติ",
+              "กดปุ่ม 🚀 เรนเดอร์ ใหม่อีกครั้งได้เลย",
+            ],
+        quickFixLabel: isEn ? "🔧 Auto-Fix LoRA Pairing Now" : "🔧 จัดคู่ LoRA ให้ตรงโมเดลอัตโนมัติ",
+        quickFix: () => {
+          if ($("#dwd-adapter-select")) $("#dwd-adapter-select").value = "";
+          applySmartLoraPairingForCheckpoint({ onlyIfEmptyOrMismatched: false, silent: false });
+          return isEn
+            ? "✓ Paired compatible LoRA for current model — ready to render!"
+            : "✓ จัดคู่ LoRA ให้ตรงกับโมเดลเรียบร้อยแล้ว — ลองกดเรนเดอร์ใหม่ได้เลย!";
+        },
+      };
+    }
+
+    // 4. Missing required model / VAE / Text Encoder / Upscaler files
+    if (
+      low.includes("ไม่พบไฟล์") ||
+      low.includes("ยังขาดไฟล์ประกอบ") ||
+      low.includes("ยังไม่ได้ดาวน์โหลดโมเดล") ||
+      low.includes("not found") ||
+      low.includes("no such file") ||
+      low.includes("cannot open") ||
+      low.includes("failed to open") ||
+      low.includes("does not exist") ||
+      low.includes("missing")
+    ) {
+      return {
+        badge: "MISSING MODEL FILE",
+        headline: isEn
+          ? "Required model, Text Encoder, VAE, or Upscaler file is missing"
+          : "ยังขาดไฟล์โมเดลจำเป็น (Text Encoder / VAE / ตัวอัพสเกล)",
+        cause: isEn
+          ? "One or more required model files for the active mode have not been downloaded yet, or the model folder path points to a different location."
+          : "ในเครื่องยังไม่มีไฟล์ประกอบที่จำเป็นของโหมดที่เลือก (เช่น Qwen3-VL Text Encoder, Video/Audio VAE, ชุดไฟล์ Ideogram 4.6 หรือโมเดลอัพสเกล) หรือชี้โฟลเดอร์เก็บโมเดลผิดที่",
+        rawLine,
+        steps: isEn
+          ? [
+              "Click the button below to open the Automatic Model Download Center and download any missing required/add-on items.",
+              "If you already have the files inside ComfyUI, check your ComfyUI models path in '📁 Folders & System'.",
+            ]
+          : [
+              "กดปุ่มด้านล่างเพื่อเปิด 'ศูนย์ดาวน์โหลดโมเดลอัตโนมัติ' แล้วกดโหลดรายการที่ยังขาดให้ครบ",
+              "หากมีไฟล์อยู่ในเครื่องแล้ว ให้เช็กพาธโฟลเดอร์โมเดลในแท็บ '📁 โฟลเดอร์ & ระบบ'",
+            ],
+        quickFixLabel: isEn ? "⬇ Open Model Download Center" : "⬇ เปิดหน้าดาวน์โหลดโมเดลทันที",
+        quickFix: () => {
+          errorDoctorDialog?.close();
+          openSystemSettingsDialog({ initialTab: "downloads" });
+          return "";
+        },
+      };
+    }
+
+    // 5. Outdated NVIDIA GPU Driver
+    if (
+      low.includes("cudaerrorinsufficientdriver") ||
+      low.includes("no_kernel_image") ||
+      low.includes("insufficient driver") ||
+      low.includes("needs 13.4")
+    ) {
+      return {
+        badge: "GPU DRIVER",
+        headline: isEn
+          ? "NVIDIA GPU driver is too old for the CUDA engine"
+          : "ไดรเวอร์การ์ดจอ NVIDIA ในเครื่องเป็นเวอร์ชันเก่าเกินไป",
+        cause: isEn
+          ? "Your current NVIDIA display driver does not support the CUDA toolkit required by Tela Engine."
+          : "ไดรเวอร์การ์ดจอ NVIDIA ปัจจุบันเก่ากว่าเกณฑ์ขั้นต่ำที่เอ็นจิน CUDA ต้องการ (ต้องใช้เวอร์ชัน 570+ และแนะนำ 572.xx ขึ้นไปสำหรับ RTX 50)",
+        rawLine,
+        steps: isEn
+          ? [
+              "Update your NVIDIA Game Ready / Studio Driver to version 572.xx or newer via NVIDIA App or nvidia.com.",
+              "Restart your PC once after updating the driver, then launch Tela Studio Pro again.",
+            ]
+          : [
+              "อัปเดตไดรเวอร์การ์ดจอ NVIDIA เป็นเวอร์ชัน 572.xx ขึ้นไป (ผ่านแอป NVIDIA App หรือเว็บไซต์ nvidia.com)",
+              "รีสตาร์ทเครื่องคอมพิวเตอร์ 1 ครั้งหลังอัปเดตเสร็จ แล้วเปิดโปรแกรมใช้งานใหม่",
+            ],
+      };
+    }
+
+    // 6. Warm Engine (`tela serve`) error
+    if (low.includes("warm engine") || low.includes("tela serve")) {
+      return {
+        badge: "WARM ENGINE",
+        headline: isEn
+          ? "Background Warm Engine encountered an error"
+          : "ระบบค้างโมเดลเบื้องหลัง (Warm Engine) ขัดข้อง",
+        cause: isEn
+          ? "The persistent background engine ran out of VRAM while switching checkpoints or stalled before becoming ready."
+          : "เซิร์ฟเวอร์ Warm Engine เบื้องหลังสลับโมเดลไม่ทันหรือมี VRAM ค้างจากการเรนเดอร์รอบก่อนหน้า",
+        rawLine,
+        steps: isEn
+          ? [
+              "Click the button below to turn off Warm Mode and release all cached GPU VRAM immediately.",
+              "Click Render again in standard CLI mode.",
+            ]
+          : [
+              "กดปุ่มด้านล่างเพื่อปิดโหมด 🔥 Warm และคืนพื้นที่ VRAM ทั้งหมดทันที",
+              "กดปุ่ม 🚀 เรนเดอร์ ใหม่อีกครั้งได้เลย",
+            ],
+        quickFixLabel: isEn ? "🧹 Turn Off Warm Mode & Free VRAM" : "🧹 ปิดโหมด Warm & คืน VRAM ทันที",
+        quickFix: async () => {
+          const res = await fetch("/api/warm/toggle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: false }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (data?.warm_status) applyWarmStatus(data.warm_status);
+          return isEn
+            ? "✓ Warm Mode turned off & GPU VRAM freed — ready to render!"
+            : "✓ ปิดโหมด Warm และคืนพื้นที่ VRAM เรียบร้อย — กดเรนเดอร์ใหม่ได้เลย!";
+        },
+      };
+    }
+
+    // 7. Folder write permission / locked output file
+    if (
+      low.includes("permission denied") ||
+      low.includes("errno 13") ||
+      low.includes("access is denied") ||
+      low.includes("cannot write")
+    ) {
+      return {
+        badge: "FILE PERMISSION",
+        headline: isEn
+          ? "Windows blocked writing to the output/program folder"
+          : "โฟลเดอร์ติดสิทธิ์บล็อกการเขียนไฟล์ของ Windows",
+        cause: isEn
+          ? "The program is placed inside a protected Windows folder (such as C:\\Program Files) or the target file is locked by another media player/editor."
+          : "โฟลเดอร์โปรแกรมอาจวางอยู่ในพื้นที่ที่ Windows จำกัดสิทธิ์เขียน (เช่น C:\\Program Files) หรือไฟล์ปลายทางกำลังถูกเปิดค้างอยู่ในโปรแกรมอื่น",
+        rawLine,
+        steps: isEn
+          ? [
+              "Move Tela_studio_pro_portable to a normal drive folder such as D:\\Tela_studio_pro_portable.",
+              "Or click below to choose a writable Outputs folder.",
+            ]
+          : [
+              "แนะนำให้วางโฟลเดอร์โปรแกรมไว้ในพาร์ทิชันปกติ เช่น D:\\Tela_studio_pro_portable (หลีกเลี่ยง C:\\Program Files)",
+              "หรือกดปุ่มด้านล่างเพื่อเลือกโฟลเดอร์ Outputs ใหม่ที่เขียนไฟล์ได้อิสระ",
+            ],
+        quickFixLabel: isEn ? "📁 Check Folder Settings" : "📁 เปิดตั้งค่าโฟลเดอร์เก็บผลงาน",
+        quickFix: () => {
+          errorDoctorDialog?.close();
+          openSystemSettingsDialog({ initialTab: "paths" });
+          return "";
+        },
+      };
+    }
+
+    // 8. Corrupted / incomplete .safetensors model download
+    if (
+      low.includes("unexpected eof") ||
+      low.includes("deserializ") ||
+      low.includes("header too large") ||
+      low.includes("invalid safetensors") ||
+      low.includes("corrupt")
+    ) {
+      return {
+        badge: "CORRUPTED FILE",
+        headline: isEn
+          ? "A model file (.safetensors) appears incomplete or corrupted"
+          : "ไฟล์โมเดล (.safetensors) โหลดมาไม่สมบูรณ์หรือไฟล์เสียหาย",
+        cause: isEn
+          ? "An interrupted download or disk error left a truncated .safetensors file."
+          : "ไฟล์โมเดลบางตัวอาจดาวน์โหลดค้างหรือเสียหายระหว่างเน็ตหลุด ทำให้เอ็นจินอ่านหัวไฟล์ไม่ได้",
+        rawLine,
+        steps: isEn
+          ? [
+              "Delete the corrupted .safetensors file mentioned in the error box above.",
+              "Re-download it cleanly from '⚙ System Settings → ⬇ Download Models'.",
+            ]
+          : [
+              "ลบไฟล์ .safetensors ตัวที่แจ้งชื่ออยู่ในกรอบข้อความ Error ด้านบนออก",
+              "กดดาวน์โหลดใหม่อีกครั้งผ่านเมนู '⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล'",
+            ],
+        quickFixLabel: isEn ? "⬇ Open Model Download Center" : "⬇ เปิดหน้าดาวน์โหลดโมเดล",
+        quickFix: () => {
+          errorDoctorDialog?.close();
+          openSystemSettingsDialog({ initialTab: "downloads" });
+          return "";
+        },
+      };
+    }
+
+    // 9. General fallback diagnosis
+    return {
+      badge: "RENDER ERROR",
+      headline: isEn
+        ? "Render stopped due to a parameter or engine error"
+        : "การเรนเดอร์หยุดลงเนื่องจากค่าพารามิเตอร์หรือข้อจำกัดของโมเดล",
+      cause: isEn
+        ? "A combination of active parameters, reference media, or custom settings was rejected by the inference engine. Check the technical message below for exact details."
+        : "เกิดจากค่าพารามิเตอร์บางตัว, ไฟล์อ้างอิง หรือโหมดเสริมที่เปิดใช้งานอยู่ขัดกับข้อกำหนดของโมเดล (ดูบรรทัดแจ้งเตือนจากเอ็นจินด้านล่าง)",
+      rawLine,
+      steps: isEn
+        ? [
+            "Try selecting one of the 14 built-in Presets (top-left) so all parameters are paired automatically.",
+            "Click '🧹 Free VRAM' below if GPU memory was stuck from a previous job.",
+            "If the error persists, click '📋 Copy Diagnostic Report' and send it to the Khumsub Reel page.",
+          ]
+        : [
+            "ลองคลิกเลือก '⭐ Preset ค่าที่ชอบ' มาตรฐานด้านซ้ายบน เพื่อให้ระบบตั้งค่าพารามิเตอร์ที่เข้ากัน 100% ให้อัตโนมัติ",
+            "กดปุ่ม '🧹 ล้าง VRAM ที่ค้าง' ด้านล่าง เผื่อมีหน่วยความจำค้างจากรอบก่อน",
+            "หากยังพบปัญหา กดปุ่ม '📋 คัดลอกรายละเอียดแจ้งปัญหา' ด้านล่างเพื่อส่งให้เพจ Khumsub Reel ช่วยตรวจได้ทันที",
+          ],
+      quickFixLabel: isEn ? "🧹 Free Cached GPU VRAM" : "🧹 ล้างพื้นที่ VRAM ที่ค้างทันที",
+      quickFix: async () => {
+        await fetch("/api/warm/free", { method: "POST" }).catch(() => {});
+        return isEn ? "✓ Freed cached GPU VRAM." : "✓ ล้างพื้นที่ VRAM ที่ค้างเรียบร้อยแล้ว";
+      },
+    };
+  }
+
+  function openErrorDoctorDialog() {
+    if (!errorDoctorDialog) return;
+    const snap = lastErrorDoctorSnap || {
+      phase_text: $("#phase-text")?.textContent || "",
+      error: "",
+      logs: ($("#live-log")?.textContent || "").split("\n").slice(-30),
+    };
+    const diag = diagnoseRenderError(snap);
+    if ($("#err-doc-badge")) $("#err-doc-badge").textContent = diag.badge;
+    if ($("#err-doc-headline")) $("#err-doc-headline").textContent = diag.headline;
+    if ($("#err-doc-cause-text")) $("#err-doc-cause-text").textContent = diag.cause;
+
+    const rawEl = $("#err-doc-raw-line");
+    if (rawEl) {
+      if (diag.rawLine) {
+        rawEl.textContent = diag.rawLine;
+        rawEl.hidden = false;
+      } else {
+        rawEl.textContent = "";
+        rawEl.hidden = true;
+      }
+    }
+
+    const stepsOl = $("#err-doc-steps");
+    if (stepsOl) {
+      stepsOl.innerHTML = "";
+      for (const stTxt of diag.steps || []) {
+        const li = document.createElement("li");
+        li.textContent = stTxt;
+        stepsOl.appendChild(li);
+      }
+    }
+
+    const qfRow = $("#err-doc-quickfix-row");
+    const qfBtn = $("#btn-err-doc-quickfix");
+    const qfFb = $("#err-doc-quickfix-feedback");
+    if (qfFb) {
+      qfFb.textContent = "";
+      qfFb.hidden = true;
+    }
+    if (qfRow && qfBtn && typeof diag.quickFix === "function" && diag.quickFixLabel) {
+      activeQuickFixHandler = diag.quickFix;
+      qfBtn.textContent = diag.quickFixLabel;
+      qfBtn.disabled = false;
+      qfRow.hidden = false;
+    } else {
+      activeQuickFixHandler = null;
+      if (qfRow) qfRow.hidden = true;
+    }
+
+    if (!errorDoctorDialog.open) {
+      errorDoctorDialog.showModal();
+    }
+  }
+
+  btnErrorDoctor?.addEventListener("click", openErrorDoctorDialog);
+
+  $("#btn-err-doc-quickfix")?.addEventListener("click", async () => {
+    if (typeof activeQuickFixHandler !== "function") return;
+    const qfBtn = $("#btn-err-doc-quickfix");
+    const qfFb = $("#err-doc-quickfix-feedback");
+    if (qfBtn) qfBtn.disabled = true;
+    try {
+      const msg = await activeQuickFixHandler();
+      if (msg && qfFb) {
+        qfFb.textContent = msg;
+        qfFb.hidden = false;
+      }
+    } catch (err) {
+      if (qfFb) {
+        qfFb.textContent = "✖ " + (err?.message || "Error");
+        qfFb.hidden = false;
+      }
+    } finally {
+      if (qfBtn) qfBtn.disabled = false;
+    }
+  });
+
+  $("#btn-err-doc-copy")?.addEventListener("click", async () => {
+    const btn = $("#btn-err-doc-copy");
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const snap = lastErrorDoctorSnap || {};
+    const gpuTxt = $("#gpu-badge")?.textContent?.trim() || "-";
+    const vramTxt = $("#hw-vram-txt")?.textContent?.trim() || "-";
+    const ramTxt = $("#hw-ram-txt")?.textContent?.trim() || "-";
+    const uiVer = state.uiVersion || "1.3.5";
+    const telaVer = state.telaVersion || "0.5.26";
+    const ckpt = $("#checkpoint-select")?.value || "-";
+    const upSel = $("#native-upscaler-select")?.value || "off";
+    const sz = $("#size-input")?.value || "-";
+    const vramLim = $("#vram-select")?.value || "auto";
+    const rawTail = (Array.isArray(snap.logs) ? snap.logs.slice(-8) : [])
+      .join("\n")
+      .replace(/AIzaSy[0-9A-Za-z_-]+/g, "[REDACTED]")
+      .replace(/hf_[0-9A-Za-z]+/g, "[REDACTED]");
+
+    const report = [
+      `[Tela Studio Pro UI v${uiVer} · Tela ${telaVer}]`,
+      `GPU: ${gpuTxt} | VRAM: ${vramTxt} (Limit: ${vramLim}) | RAM: ${ramTxt}`,
+      `Mode: ${state.tab} | Checkpoint: ${ckpt} | Size: ${sz} | Upscaler: ${upSel} | Warm: ${state.warmEngine ? "ON" : "OFF"}`,
+      `Status: ${snap.phase_text || $("#phase-text")?.textContent || "-"}`,
+      `Log:\n${rawTail || extractRawErrorLine(snap) || "-"}`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(report);
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = isEn ? "✓ Copied Report!" : "✓ คัดลอกรายงานแล้ว!";
+        setTimeout(() => {
+          btn.textContent = orig;
+        }, 1600);
+      }
+    } catch {}
+  });
+
   async function pollRenderStatus(isInitialSync = false) {
     if (state.serverShutDown) return;
     try {
@@ -8457,6 +8989,7 @@
         stopRenderBtn.disabled = !s.running;
         stopRenderBtn.hidden = !s.running;
       }
+      syncErrorDoctorButtonFromStatus(s);
 
       const liveImg = $("#stage-live-preview");
       const prevBadge = $("#live-preview-badge");
@@ -9025,6 +9558,7 @@
   const updateConfirmDialog = $("#update-confirm-dialog");
   const btnCheckUpdate = $("#btn-check-update");
   const btnApplyUpdate = $("#btn-apply-update");
+  const verEngineCtaWrap = $("#ver-engine-cta-wrap");
   const btnConfirmStartUpdate = $("#btn-confirm-start-update");
   const updateStatusPill = $("#ver-tela-status");
   const verProgressWrap = $("#ver-update-progress-wrap");
@@ -9096,9 +9630,36 @@
     }
   }
 
+  function setEngineUpdateCtaVisible(visible, labelText = "") {
+    if (verEngineCtaWrap) verEngineCtaWrap.hidden = !visible;
+    if (btnApplyUpdate) {
+      btnApplyUpdate.hidden = !visible;
+      if (labelText) btnApplyUpdate.textContent = labelText;
+    }
+  }
+
+  function formatEngineConfirmBtnLabel(info) {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const verTxt = info?.latest_version ? ` v${info.latest_version}` : "";
+    const szTxt = info?.asset_size_mb ? ` (${info.asset_size_mb} MB)` : "";
+    return isEn ? `⬆ Confirm Update${verTxt}${szTxt}` : `⬆ ยืนยันการอัปเดต${verTxt}${szTxt}`;
+  }
+
+  function formatUiConfirmBtnLabel(info) {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const verTxt = info?.latest_version ? ` v${info.latest_version}` : "";
+    return isEn ? `⬆ Confirm Update${verTxt}` : `⬆ ยืนยันการอัปเดต${verTxt}`;
+  }
+
   window.addEventListener("tela:langchange", () => {
     renderReleaseHighlights(latestUpdateInfo);
     renderUiPatchNotes(latestUiUpdateInfo);
+    if (latestUpdateInfo?.has_update) {
+      setEngineUpdateCtaVisible(true, formatEngineConfirmBtnLabel(latestUpdateInfo));
+    }
+    if (latestUiUpdateInfo?.has_update) {
+      setUiUpdateCtaVisible(true, formatUiConfirmBtnLabel(latestUiUpdateInfo));
+    }
     updateSysVramLimitBadge();
     refreshPresetUI();
     populateQuantizerControls();
@@ -9116,15 +9677,23 @@
   }
 
   async function runVersionCheck() {
-    if (!btnCheckUpdate) return;
-    btnCheckUpdate.disabled = true;
-    btnCheckUpdate.textContent = "⏳ กำลังเช็ก...";
-    setUpdatePill("กำลังตรวจสอบเวอร์ชันล่าสุดจาก GitHub...", "");
+    const isEn = window.TelaI18n?.getLang() === "en";
+    if (btnCheckUpdate) {
+      btnCheckUpdate.disabled = true;
+      btnCheckUpdate.textContent = isEn ? "⏳ Checking..." : "⏳ กำลังเช็ก...";
+    }
+    setUpdatePill(
+      isEn ? "⏳ Checking latest version automatically..." : "⏳ กำลังตรวจสอบเวอร์ชันล่าสุดอัตโนมัติ...",
+      ""
+    );
     try {
       const res = await fetch("/api/update/check", { method: "POST" });
       const data = await res.json();
       if (!data.ok) {
-        setUpdatePill("✖ เช็กไม่สำเร็จ (" + (data.error || "เชื่อมต่อไม่ได้") + ")", "is-error");
+        setUpdatePill(
+          (isEn ? "✖ Check failed (" : "✖ เช็กไม่สำเร็จ (") + (data.error || (isEn ? "Connection error" : "เชื่อมต่อไม่ได้")) + ")",
+          "is-error"
+        );
         return;
       }
       latestUpdateInfo = data;
@@ -9136,22 +9705,31 @@
       renderReleaseHighlights(data);
 
       if (data.has_update) {
-        setUpdatePill(`★ มีเวอร์ชันใหม่ v${data.latest_version} พร้อมให้อัปเดต`, "is-new-avail");
-        if (btnApplyUpdate) {
-          const szTxt = data.asset_size_mb ? ` (${data.asset_size_mb} MB)` : "";
-          btnApplyUpdate.textContent = `⬆ อัปเดตเป็น v${data.latest_version}${szTxt}`;
-          btnApplyUpdate.hidden = false;
-        }
+        setUpdatePill(
+          isEn
+            ? `★ New version v${data.latest_version} ready to update`
+            : `★ มีเวอร์ชันใหม่ v${data.latest_version} พร้อมให้อัปเดต`,
+          "is-new-avail"
+        );
+        setEngineUpdateCtaVisible(true, formatEngineConfirmBtnLabel(data));
         appendLogLine(`★ พบ Tela เวอร์ชันใหม่บน GitHub: v${data.current_version} → v${data.latest_version}`);
       } else {
-        if (btnApplyUpdate) btnApplyUpdate.hidden = true;
-        setUpdatePill(`✓ เป็นเวอร์ชันล่าสุดแล้ว (v${data.current_version})`, "is-up-to-date");
+        setEngineUpdateCtaVisible(false);
+        setUpdatePill(
+          isEn ? `✓ Up to date (v${data.current_version})` : `✓ เป็นเวอร์ชันล่าสุดแล้ว (v${data.current_version})`,
+          "is-up-to-date"
+        );
       }
-    } catch (err) {
-      setUpdatePill("✖ ออฟไลน์ / เช็กเวอร์ชันไม่ได้", "is-error");
+    } catch {
+      setUpdatePill(
+        isEn ? "✖ Offline / Unable to check version" : "✖ ออฟไลน์ / เช็กเวอร์ชันไม่ได้",
+        "is-error"
+      );
     } finally {
-      btnCheckUpdate.disabled = false;
-      btnCheckUpdate.textContent = "↻ เช็กเวอร์ชันล่าสุด";
+      if (btnCheckUpdate) {
+        btnCheckUpdate.disabled = false;
+        btnCheckUpdate.textContent = isEn ? "↻ Check Latest Version" : "↻ เช็กเวอร์ชันล่าสุด";
+      }
     }
   }
 
@@ -9358,7 +9936,7 @@
         if (btnCheckUpdate) btnCheckUpdate.disabled = false;
         if (btnApplyUpdate) btnApplyUpdate.disabled = false;
         if (st.phase === "done") {
-          if (btnApplyUpdate) btnApplyUpdate.hidden = true;
+          setEngineUpdateCtaVisible(false);
           state.hasEngineUpdate = false;
           syncGeminiKeyAlertUI(state.systemSettings);
           if (latestUpdateInfo && st.new_version) {
@@ -9408,27 +9986,6 @@
   }
 
   btnApplyUpdate?.addEventListener("click", () => {
-    const info = latestUpdateInfo;
-    const curVer = info?.current_version ? `v${info.current_version}` : `v${state.telaVersion || "?"}`;
-    const verLbl = info?.latest_version ? `v${info.latest_version}` : "latest";
-    const cudaLbl = info?.cuda_variant || "cu134";
-    const szTxt = info?.asset_size_mb ? ` · ${info.asset_size_mb} MB` : "";
-
-    if (updateConfirmDialog) {
-      const badgeEl = $("#upd-confirm-ver-badge");
-      if (badgeEl) {
-        badgeEl.textContent = `${curVer} → ${verLbl} (${cudaLbl}${szTxt})`;
-      }
-      const confirmList = $("#upd-confirm-highlights-list");
-      const bullets = getActiveHighlightsList(info);
-      if (confirmList) {
-        populateHighlightBullets(confirmList, bullets);
-      }
-      if (!updateConfirmDialog.open) {
-        updateConfirmDialog.showModal();
-      }
-      return;
-    }
     executeEngineUpdate();
   });
 
@@ -9447,6 +10004,15 @@
   const btnSysApplyUiUpdate = $("#btn-sys-apply-ui-update");
   const btnVerCheckUiUpdate = $("#btn-check-ui-update");
   const btnVerApplyUiUpdate = $("#btn-apply-ui-update");
+  const verUiCtaWrap = $("#ver-ui-cta-wrap");
+
+  function setUiUpdateCtaVisible(visible, labelText = "") {
+    if (verUiCtaWrap) verUiCtaWrap.hidden = !visible;
+    [btnSysApplyUiUpdate, btnVerApplyUiUpdate].filter(Boolean).forEach((b) => {
+      b.hidden = !visible;
+      if (labelText) b.textContent = labelText;
+    });
+  }
 
   function setUiUpdatePills(text, variant = "") {
     for (const sel of ["#sys-ui-upd-status", "#ver-ui-status"]) {
@@ -9492,15 +10058,15 @@
   function getConciseCurrentUiHighlights(isEn) {
     return isEn
       ? [
-          "🎬 Fixed TaoMate-RefVSR 2K upscaling on 4-Bit INT4 / NVFP4 models",
-          "🛡️ Auto VRAM ceiling guard on ≤16 GB GPUs for 2K upscale (prevents Error 13)",
-          "🔥 Clear stage status notice when Warm Mode skips Live Preview",
-          "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner buttons",
+          "🛠️ Smart Error Doctor button next to Render explains causes & 1-click fixes",
+          "🔄 Automatic version check on open + ★ Confirm Update button",
+          "🎬 Fixed TaoMate 2K on 4-Bit models & auto VRAM guard on ≤16 GB GPUs",
+          "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner UI controls",
         ]
       : [
-          "🎬 แก้บักอัพสเกล TaoMate-RefVSR 2K บนโมเดล 4-Bit (INT4 / NVFP4)",
-          "🛡️ คุมเพดาน VRAM อัตโนมัติเมื่ออัพสเกล 2K บนการ์ดจอ ≤16 GB (กัน Error 13)",
-          "🔥 แจ้งสถานะชัดเจนบนจอพรีวิวเมื่อเปิดโหมด Warm และแนะนำไฟล์ TAEH3",
+          "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์ แปล Error และกดแก้ได้ในคลิกเดียว",
+          "🔄 หน้าเช็คเวอร์ชั่นตรวจให้อัตโนมัติทันที พร้อมดาวกะพริบเมื่อมีอัปเดตใหม่",
+          "🎬 แก้บัก TaoMate 2K บนโมเดล 4-Bit และคุม VRAM อัตโนมัติกัน Error 13",
           "⭐ จัดหมวดหมู่ 14 Preset ใหม่ แปลงไทย → Ideogram และปุ่มกระชับขึ้น",
         ];
   }
@@ -9569,7 +10135,7 @@
         b.textContent = isEn ? "⏳ Checking..." : "⏳ กำลังเช็ก...";
       });
       setUiUpdatePills(
-        isEn ? "Checking GitHub for UI patches..." : "กำลังตรวจสอบไฟล์อัปเดต UI จากหน้าแรก GitHub...",
+        isEn ? "⏳ Checking latest version automatically..." : "⏳ กำลังตรวจสอบเวอร์ชันล่าสุดอัตโนมัติ...",
         ""
       );
     }
@@ -9603,17 +10169,12 @@
             : `★ มีอัปเดต UI ใหม่ v${data.latest_version} พร้อมติดตั้ง (${fCnt} ไฟล์${kbTxt})`,
           "is-new-avail"
         );
-        applyBtns.forEach((b) => {
-          b.textContent = isEn ? `⬆ Update UI to v${data.latest_version}` : `⬆ อัปเดต UI เป็น v${data.latest_version}`;
-          b.hidden = false;
-        });
+        setUiUpdateCtaVisible(true, formatUiConfirmBtnLabel(data));
         if (!silent) {
           appendLogLine(`★ พบอัปเดต UI ใหม่บนหน้าแรก GitHub: v${data.current_version} → v${data.latest_version} (${fCnt} ไฟล์)`);
         }
       } else {
-        applyBtns.forEach((b) => {
-          b.hidden = true;
-        });
+        setUiUpdateCtaVisible(false);
         setUiUpdatePills(
           isEn
             ? `✓ UI is up to date (v${data.current_version})`
@@ -9677,9 +10238,7 @@
             b.disabled = false;
           });
         if (st.phase === "done") {
-          [btnSysApplyUiUpdate, btnVerApplyUiUpdate].filter(Boolean).forEach((b) => {
-            b.hidden = true;
-          });
+          setUiUpdateCtaVisible(false);
           state.hasUiUpdate = false;
           if (st.new_version) {
             setUiVersionBadges(st.new_version);

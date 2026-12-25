@@ -735,6 +735,9 @@
             </span>
             <div class="progress-actions">
               <span class="progress-pct mono" id="progress-pct">0%</span>
+              <button type="button" class="btn-error-doctor" id="btn-error-doctor" hidden>
+                🛠️ ดูสาเหตุ &amp; วิธีแก้
+              </button>
               <button type="button" class="btn-render-primary" id="btn-start-render">
                 🚀 เรนเดอร์
               </button>
@@ -968,7 +971,7 @@
             <input type="text" id="shift-input" name="shift" class="mono" value="12/3">
           </div>
           <div>
-            <label for="cfg-input" class="mini-label">CFG Scale</label>
+            <label for="cfg-input" class="mini-label">CFG</label>
             <input type="number" id="cfg-input" name="cfg" class="mono" step="0.1" min="0" max="15" value="1.0">
           </div>
           <div>
@@ -1660,7 +1663,7 @@
         </div>
 
         <div class="version-status-row">
-          <span class="update-status-pill mono" id="ver-tela-status" role="status" aria-live="polite">กดปุ่มเช็กอัปเดตเพื่อตรวจสอบเวอร์ชันล่าสุด</span>
+          <span class="update-status-pill mono" id="ver-tela-status" role="status" aria-live="polite">⏳ กำลังตรวจสอบเวอร์ชันล่าสุดอัตโนมัติ...</span>
         </div>
 
         <div id="ver-update-progress-wrap" class="ver-progress-wrap" hidden>
@@ -1678,8 +1681,14 @@
         </div>
 
         <div class="version-card-actions">
-          <button type="button" class="btn-orange-update" id="btn-check-update" autofocus>↻ เช็กเวอร์ชันล่าสุด</button>
-          <button type="button" class="btn-emerald" id="btn-apply-update" hidden>⬆ อัปเดต Tela Engine</button>
+          <div class="ver-update-cta" id="ver-engine-cta-wrap" hidden>
+            <span class="ver-twinkle-star" aria-hidden="true" title="มีอัปเดตใหม่">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" focusable="false">
+                <path d="M12 1.75l2.82 6.57 7.13.64-5.4 4.71 1.61 6.98L12 16.95l-6.16 3.7 1.61-6.98-5.4-4.71 7.13-.64L12 1.75z"/>
+              </svg>
+            </span>
+            <button type="button" class="btn-emerald ver-confirm-upd-btn" id="btn-apply-update">⬆ ยืนยันการอัปเดต</button>
+          </div>
         </div>
       </div>
 
@@ -1692,7 +1701,7 @@
         </div>
 
         <div class="version-status-row">
-          <span class="update-status-pill mono" id="ver-ui-status" role="status" aria-live="polite">กดปุ่มเช็กอัปเดต UI เพื่อตรวจสอบไฟล์แก้ไขล่าสุด</span>
+          <span class="update-status-pill mono" id="ver-ui-status" role="status" aria-live="polite">⏳ กำลังตรวจสอบเวอร์ชันล่าสุดอัตโนมัติ...</span>
         </div>
 
         <div id="ver-ui-progress-wrap" class="ver-progress-wrap" hidden>
@@ -1706,8 +1715,14 @@
         </div>
 
         <div class="version-card-actions">
-          <button type="button" class="btn-orange-update" id="btn-check-ui-update">↻ เช็กอัปเดต UI</button>
-          <button type="button" class="btn-emerald" id="btn-apply-ui-update" hidden>⬆ อัปเดต UI ตอนนี้</button>
+          <div class="ver-update-cta" id="ver-ui-cta-wrap" hidden>
+            <span class="ver-twinkle-star" aria-hidden="true" title="มีอัปเดตใหม่">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" focusable="false">
+                <path d="M12 1.75l2.82 6.57 7.13.64-5.4 4.71 1.61 6.98L12 16.95l-6.16 3.7 1.61-6.98-5.4-4.71 7.13-.64L12 1.75z"/>
+              </svg>
+            </span>
+            <button type="button" class="btn-emerald ver-confirm-upd-btn" id="btn-apply-ui-update">⬆ ยืนยันการอัปเดต</button>
+          </div>
           <button type="button" class="mini-btn version-link-btn" id="btn-open-license">📜 สิทธิ์การใช้งาน (License)</button>
           <button type="button" class="mini-btn btn-coffee-support" id="btn-ver-open-donate" hidden>☕ เลี้ยงกาแฟผู้พัฒนา</button>
           <div class="creator-logo-links">
@@ -1756,7 +1771,7 @@
 
     <div class="dialog-actions">
       <form method="dialog">
-        <button type="submit" value="close" class="mini-btn">ปิดหน้าต่าง</button>
+        <button type="submit" value="close" class="mini-btn" autofocus>ปิดหน้าต่าง</button>
       </form>
     </div>
   </dialog>
@@ -2527,6 +2542,43 @@
     <div class="dialog-actions">
       <form method="dialog">
         <button type="submit" value="close" class="mini-btn">ปิดหน้าต่าง</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ================= SMART ERROR DOCTOR TROUBLESHOOTING DIALOG ================= -->
+  <dialog id="error-doctor-dialog" class="studio-dialog error-doctor-dialog" closedby="any" aria-labelledby="error-doctor-title">
+    <div class="dialog-head">
+      <h1 id="error-doctor-title" class="dialog-title">🛠️ วิเคราะห์สาเหตุ Error &amp; วิธีแก้ไข</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างวิเคราะห์ปัญหา">✕</button>
+      </form>
+    </div>
+
+    <div class="err-doc-hero">
+      <span class="err-doc-badge" id="err-doc-badge">ERROR</span>
+      <h2 class="err-doc-headline" id="err-doc-headline">ตรวจพบข้อผิดพลาดระหว่างเรนเดอร์</h2>
+    </div>
+
+    <div class="err-doc-section is-cause">
+      <div class="err-doc-sec-title">🔴 สาเหตุที่เกิดปัญหานี้</div>
+      <p class="err-doc-cause-text" id="err-doc-cause-text"></p>
+      <code class="err-doc-raw mono" id="err-doc-raw-line" hidden></code>
+    </div>
+
+    <div class="err-doc-section is-fix">
+      <div class="err-doc-sec-title">✅ วิธีแก้ไข (ทำตามได้ทันที)</div>
+      <ol class="err-doc-steps" id="err-doc-steps"></ol>
+      <div class="err-doc-quickfix-row" id="err-doc-quickfix-row" hidden>
+        <button type="button" class="btn-emerald err-doc-quickfix-btn" id="btn-err-doc-quickfix"></button>
+        <span class="err-doc-quickfix-feedback" id="err-doc-quickfix-feedback" role="status" aria-live="polite" hidden></span>
+      </div>
+    </div>
+
+    <div class="dialog-actions err-doc-actions">
+      <button type="button" class="mini-btn" id="btn-err-doc-copy">📋 คัดลอกรายละเอียดแจ้งปัญหา</button>
+      <form method="dialog">
+        <button type="submit" value="close" class="mini-btn" id="btn-err-doc-close" autofocus>ปิดหน้าต่าง</button>
       </form>
     </div>
   </dialog>

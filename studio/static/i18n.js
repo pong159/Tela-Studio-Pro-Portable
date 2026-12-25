@@ -62,21 +62,15 @@
     "เพื่อให้": "so",
     "พร้อมสร้างสรรค์วิดีโอ เสียง และภาพนิ่งความละเอียดสูง":
       "Ready to generate high-definition video, synced audio, and still images",
-    "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3 Prompt)":
-      "⚠️ Prompt is still in Thai (Not yet converted to H3 Prompt)",
+    "⚠️ พร้อมต์ยังเป็นภาษาไทย": "⚠️ Prompt is still in Thai",
+    "แปลงเป็น H3 Prompt ก่อนเรนเดอร์ไหม?": "Convert to H3 Prompt before rendering?",
+    "แปลงเป็น H3-Image Prompt ก่อนเรนเดอร์ไหม?": "Convert to H3-Image Prompt before rendering?",
+    "แปลงเป็น Ideogram Prompt ก่อนเรนเดอร์ไหม?": "Convert to Ideogram Prompt before rendering?",
+    "เรนเดอร์เลย": "Render Anyway",
+    "แก้ไข": "Edit",
+    "✨ แปลงตอนนี้": "✨ Convert Now",
     "ปิดหน้าต่างแจ้งเตือน Prompt ภาษาไทย": "Close unconverted Thai prompt warning",
-    "ลืมกดแปลง Prompt หรือเปล่าครับ?": "Forgot to convert your prompt?",
-    "ตรวจพบคำบรรยายฉากภาษาไทยที่ยังไม่ได้แปลงเป็นโครงสร้าง":
-      "Detected Thai scene descriptions that have not been converted into an",
-    "H3 Prompt ภาษาอังกฤษ": "English H3 Prompt",
-    "— แนะนำให้กดปุ่มแปลงก่อนเรนเดอร์เพื่อให้โมเดลเข้าใจฉาก มุมกล้อง และเสียงพูดได้แม่นยำที่สุด":
-      "— converting first ensures accurate scene blocking, camera framing, and synced speech.",
-    "ตำแหน่งที่พบ:": "Detected in:",
     "ช่อง Prompt หลัก": "Main Prompt Box",
-    "เรนเดอร์ต่อโดยไม่แปลง": "Render Anyway (Skip)",
-    "ข้ามคำเตือนและสั่งเรนเดอร์ข้อความปัจจุบันทันที": "Bypass warning and render current prompt as-is",
-    "กลับไปแก้ไข": "Back to Edit",
-    "✨ แปลงไทย → H3 Prompt ตอนนี้": "✨ Convert Thai → H3 Prompt Now",
     "พร้อมสร้างสรรค์วิดีโอ เสียง และภาพนิ่งความละเอียดสูงด้วย":
       "Ready to generate high-definition video, synced audio, and still images with",
     "เลือกโมเดล ใส่ Prompt ด้านล่าง แล้วกดปุ่ม": "Select a checkpoint, enter a prompt below, and click",
@@ -325,7 +319,8 @@
     "🎬 กำกับหลายช็อตต่อเนื่อง (Multi-Shot Storyboard)": "🎬 Multi-Shot Storyboard Director",
     "สลับโหมดหลายช็อตต่อเนื่อง (Storyboard --shots) เรนเดอร์หลายมุมกล้องในคลิปเดียวโดยไม่ต้องโหลดโมเดลใหม่":
       "Toggle Multi-Shot Storyboard (--shots) — render multiple camera cuts into one seamless clip without reloading models",
-    "🎬 หลายช็อต (Storyboard)": "🎬 Multi-Shot (Storyboard)",
+    "🎬 หลายช็อต": "🎬 Storyboard",
+    "🔒 🎬 หลายช็อต": "🔒 🎬 Storyboard",
     "แทรกตัวคั่นจังหวะ ' || ' สำหรับแบ่งบทพูด/เหตุการณ์ในวิดีโอยาว (20–60 วินาที) ให้แต่ละช่วงพูดคนละประโยคไม่ซ้ำกัน":
       "Insert ' || ' window divider to assign distinct dialogue/actions to each 15s segment of a 20–60s long-take video",
     "➕ คั่นจังหวะ ||": "➕ Split Window ||",
@@ -335,6 +330,7 @@
     "แปลงข้อความภาษาไทยเป็นโครงสร้าง MiniMax-H3 โดยเรียกใช้สกิลจาก D:\\Tela_studio_pro_portable\\skills\\h3-prompt-writing":
       "Convert scene brief into structured MiniMax-H3 multimodal prompt using h3-prompt-writing skill + Gemini AI",
     "✨ แปลงไทย → H3 Prompt": "✨ Thai → H3 Prompt",
+    "🎲 สุ่มไอเดีย": "🎲 Random Idea",
     "✨ แปลงไทย → H3 Prompt ⚠️": "✨ Thai → H3 Prompt ⚠️",
     "⏳ Gemini กำลังเขียน...": "⏳ Gemini Writing...",
     "⏳ กำลังจัดโครงสร้าง (Offline)...": "⏳ Building H3 (Offline)...",
@@ -390,6 +386,7 @@
       "Executed via ComfyUI (INT8 Diffusion) -> MinimaxH3LatentUpscaler3D(bf16) -> Stage 2 SamplerCustomAdvanced(ManualSigmas) -> VAEDecode",
     "ความยาววิดีโอ (3s – 120s)": "Video Duration (3s – 120s)",
     "ความยาววิดีโอมาตรฐาน 3 ถึง 15 วินาที": "Standard video duration (3 to 15 seconds)",
+    "🎞️ คลิปลองเทค (20s – 120s)": "🎞️ Long-Take (20s – 120s)",
     "🎞️ คลิปลองเทคยาวพิเศษ (20s – 120s · กิน VRAM เท่าเดิม · แบ่งบทพูดด้วย ||)":
       "🎞️ Extended Long-Take (20s – 120s · Flat VRAM usage · Split dialogue with ||)",
     "✎ กำหนดเอง": "✎ Custom",
@@ -591,6 +588,10 @@
     "⬆ ยืนยันการอัปเดต": "⬆ Confirm Update",
     "มีอัปเดตใหม่": "New update available",
     "🛠️ ดูสาเหตุ & วิธีแก้": "🛠️ Why & How to Fix",
+    "จำนวนรอบเรนเดอร์ต่อเนื่อง (Batch)": "Sequential Batch Count",
+    "พิมพ์กำหนดจำนวนรอบเรนเดอร์ต่อเนื่องได้อย่างอิสระ (สุ่ม Seed ใหม่ทุกรอบอัตโนมัติเพื่อคัด Best Shot · กิน VRAM เท่าเดิม)":
+      "Enter any custom batch count freely (auto-randomizes Seed every round to pick your Best Shot · zero extra VRAM)",
+    "รอบ": "runs",
     "🛠️ วิเคราะห์สาเหตุ Error & วิธีแก้ไข": "🛠️ Error Diagnosis & How to Fix",
     "ปิดหน้าต่างวิเคราะห์ปัญหา": "Close error diagnosis dialog",
     "🔴 สาเหตุที่เกิดปัญหานี้": "🔴 Why This Happened",
@@ -938,6 +939,63 @@
     "⚡ speed — เร็วสูงสุด": "⚡ speed — Maximum speed",
     "⚡ ชุด 4-Bit INT4 ประหยัดพื้นที่ & แรม 45% (แนะนำ · ใช้ได้ทุกการ์ด RTX 30/40/50 ★)":
       "⚡ 4-Bit INT4 Compact Suite — Saves 45% Disk & VRAM (Recommended · All RTX 30/40/50 ★)",
+    "⚡ 4-Bit INT4 ประหยัดพื้นที่ & แรม 45% (แนะนำ · ทุกการ์ด RTX ★)":
+      "⚡ 4-Bit INT4 — Saves 45% Disk & VRAM (Recommended · All RTX ★)",
+    "🚀 4-Bit NVFP4 เร็วสูงสุด (เฉพาะการ์ดจอ RTX 50)":
+      "🚀 4-Bit NVFP4 — Maximum Speed (RTX 50 GPUs Only)",
+    "💎 มาตรฐาน INT8 เต็มความละเอียด (ไฟล์ใหญ่ ~21–27 GB)":
+      "💎 Standard INT8 Full Precision (~21–27 GB/file)",
+    "ตรวจสุขภาพเครื่อง & Error": "System Health & Error Check",
+    "🩺 ตรวจสุขภาพเครื่อง & วิเคราะห์ปัญหา": "🩺 System Health & Error Diagnostics",
+    "🩺 ผลตรวจสุขภาพเครื่องสด (Tela Doctor)": "🩺 Live System Health (Tela Doctor)",
+    "↻ ตรวจซ้ำ": "↻ Recheck",
+    "กำลังตรวจสอบการ์ดจอ ไดรเวอร์ แรม และโมเดล...": "Checking GPU, CUDA driver, RAM, and models...",
+    "สมองแปลภาษา (Plato Key)": "Text Encoder (Plato Key)",
+    "🪶 Plato Key ประหยัดแรม & โหลดไว (แนะนำ ★)": "🪶 Plato Key — Saves RAM & 4× Faster (Recommended ★)",
+    "💎 Qwen3-VL 32B เต็มพิกัด (เน้นพูดไทย/หน้าเป๊ะ)": "💎 Full Qwen3-VL 32B (Max Speech/Face Fidelity)",
+    "⬇ โหลดฟรี": "⬇ Free Download",
+    "🕹️ ControlNet คุมท่าทาง / มุมกล้อง": "🕹️ ControlNet Pose / Depth / Canny",
+    "เปิดบังคับโครงร่างตามคลิป/ภาพไกด์ (Pose · Depth · Canny)": "Enable Structure Control from Guide Video/Image (Pose · Depth · Canny)",
+    "⬇ ดาวน์โหลด ControlNet": "⬇ Download ControlNet",
+    "📌 ใช้คลิป/ภาพบนจอเป็นไกด์": "📌 Use Stage Media as Guide",
+    "🕹️ คลิป/ภาพไกด์โครงร่าง (Pose · Depth · Canny)": "🕹️ Pose · Depth · Canny Guide Media",
+    "ไฟล์โมเดล ControlNet (model_patches/)": "ControlNet Model (model_patches/)",
+    "เลือกโมเดล ControlNet-Union v2...": "Select ControlNet-Union v2...",
+    "ความแรง (0–2)": "Strength (0–2)",
+    "ช่วงเริ่ม (0–1)": "Start (0–1)",
+    "ช่วงจบ (0–1)": "End (0–1)",
+    "หมายเหตุ: ControlNet ทำงานร่วมกับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8 (หากเลือก 4-Bit อยู่ ระบบจะสลับไปใช้ไฟล์ INT8 ในเครื่องให้อัตโนมัติ)":
+      "Note: ControlNet runs on standard INT8 H3 video checkpoints (automatically switches if an INT8 checkpoint is installed).",
+    "🪶 แนะนำเริ่มต้น: 4-Bit INT4 + Plato Key 2B (เบาสุด ประหยัดพื้นที่ 10 GB ★)":
+      "🪶 Recommended Starter: 4-Bit INT4 + Plato Key 2B (Ultra-Light · Saves 10 GB ★)",
+    "⚡ 4-Bit INT4 + Qwen3-VL 32B เต็ม (แม่นยำสูง · ทุกการ์ด RTX)":
+      "⚡ 4-Bit INT4 + Full Qwen3-VL 32B (High Fidelity · All RTX GPUs)",
+    "🪶 4-Bit INT4 + Plato Key 2B (แนะนำ · เบาสุด ★)":
+      "🪶 4-Bit INT4 + Plato Key 2B (Recommended · Lightest ★)",
+    "⚡ 4-Bit INT4 + Qwen 32B (ทุกการ์ด RTX)":
+      "⚡ 4-Bit INT4 + Qwen 32B (All RTX GPUs)",
+    "🪶 Plato Key": "🪶 Plato Key",
+    "ชุดขนาดโมเดลตามการ์ดจอ": "Model Profile for Your GPU",
+    "↻ เช็กไฟล์ใหม่": "↻ Rescan Files",
+    "📦 1. โมเดลหลักที่จำเป็น": "📦 1. Core Required Models",
+    "✅ 1. โมเดลหลักพร้อมใช้งานครบแล้ว": "✅ 1. Core Required Models Ready",
+    "📦 โมเดลหลักที่จำเป็นเพื่อเริ่มใช้งาน": "📦 Core Required Models",
+    "✅ โมเดลหลักพร้อมใช้งานครบแล้ว": "✅ Core Required Models Ready",
+    "✨ 2. โมเดลเสริม (เลือกโหลดเฉพาะฟีเจอร์ที่อยากใช้)": "✨ 2. Optional Add-ons (Download only features you need)",
+    "✨ โมเดลเสริมเพิ่มเติม (ไม่บังคับ · โหลดทีหลังใน ⚙ ตั้งค่าระบบ ได้)":
+      "✨ Optional Add-on Models (Download anytime in ⚙ System Settings)",
+    "🔑 HuggingFace Token (เฉพาะโหลด Ideogram 4.6)": "🔑 HuggingFace Token (For Ideogram 4.6 Only)",
+    "✓ บันทึกแล้ว": "✓ Saved",
+    "✓ มีแล้ว": "✓ Ready",
+    "🔑 โหลด": "🔑 Download",
+    "▾ ดูรายการ": "▾ View 6 Items",
+    "▴ ซ่อนรายการ": "▴ Hide",
+    "กรองหมวดหมู่โมเดลเสริม": "Filter optional model categories",
+    "ทั้งหมด": "All",
+    "🎬 วิดีโอ": "🎬 Video",
+    "🖼️ ภาพนิ่ง": "🖼️ Image",
+    "⚡ อัพสเกล": "⚡ Upscale",
+    "⬇ ยังไม่มี": "⬇ Not Installed",
     "⚡ อัพสเกล C++ อัตโนมัติหลังเรนเดอร์ (--upscaler / 2K RefVSR · v0.5.25)":
       "⚡ Auto C++ Post-Render Upscaler (--upscaler / 2K RefVSR · v0.5.25)",
     "✨ 2. โมเดลทางเลือก / เสริม (ไม่บังคับ — เลือกโหลดเพิ่มเฉพาะฟีเจอร์ที่อยากใช้)":

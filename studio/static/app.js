@@ -129,6 +129,10 @@
     recentOutputs: [],
     autoScrollLog: true,
     checkpoints: [],
+    upscalers: [],
+    controlnets: [],
+    platoPairs: [],
+    hasFull32b: false,
     lorasCatalog: [],
     dwdAdapters: [],
     quantizeSources: [],
@@ -178,6 +182,7 @@
     },
     gpuVramTotalMb: 0,
     gpuInfo: { name: "", cc: 0 },
+    hwSnapshot: null,
     hasUiUpdate: false,
     pinnedPresets: [],
     activePresetCat: "all",
@@ -203,6 +208,7 @@
     inpaintCanvas: null,
     inpaintMask: null,
     videoToolSrc: null,
+    controlGuide: null,
     currentOutputPath: "",
     currentOutputUrl: "",
     currentOutputKind: "video",
@@ -839,6 +845,10 @@
     if (missBox) missBox.hidden = !(isIdeo && !hasIdeo);
     const snapBox = $("#ideogram-snapback-box");
     if (snapBox) snapBox.hidden = !isIdeo;
+    const platoWrap = $("#plato-field-wrap");
+    if (platoWrap) platoWrap.hidden = isIdeo;
+    syncPlatoPromoVisibility();
+    syncControlnetMissingBox();
     syncViggleMissingBox();
     syncConvertThaiButtonUI();
   }
@@ -912,6 +922,103 @@
     openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_viggle_remake" });
   });
 
+  $("#btn-goto-dl-controlnet")?.addEventListener("click", () => {
+    openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_controlnet_union2" });
+  });
+
+  $("#btn-goto-dl-plato")?.addEventListener("click", () => {
+    setActiveDlOptionalFilter("plato");
+    openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_plato_2b" });
+  });
+
+  function populatePlatoModeSelect() {
+    const sel = $("#plato-mode-select");
+    if (!sel) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const prev = sel.value || "auto_plato";
+    const pairs = Array.isArray(state.platoPairs) ? state.platoPairs : [];
+    const hasAnyPlato = pairs.length > 0;
+
+    sel.innerHTML = "";
+    const optAuto = document.createElement("option");
+    optAuto.value = "auto_plato";
+    if (hasAnyPlato) {
+      const topTier = (pairs.find((p) => p.tier === "2b") || pairs[0]).tier.toUpperCase();
+      optAuto.textContent = isEn
+        ? `🪶 Plato Key Auto (${topTier} · Saves RAM & 4× Faster ★)`
+        : `🪶 Plato Key อัตโนมัติ (${topTier} · ประหยัดแรม & เร็ว 4× ★)`;
+    } else {
+      optAuto.textContent = isEn
+        ? "🪶 Plato Key Auto (Recommended ★ · Using 32B fallback)"
+        : "🪶 Plato Key อัตโนมัติ (แนะนำ ★ · ใช้ 32B แทนชั่วคราว)";
+    }
+    sel.appendChild(optAuto);
+
+    for (const p of pairs) {
+      const o = document.createElement("option");
+      o.value = `plato_${p.tier}`;
+      o.textContent = isEn
+        ? `🪶 ${p.label_en} (${p.total_gb} GB)`
+        : `🪶 ${p.label_th}`;
+      sel.appendChild(o);
+    }
+
+    const opt32 = document.createElement("option");
+    opt32.value = "full_32b";
+    opt32.textContent = isEn
+      ? "💎 Full Qwen3-VL 32B (Max Speech & Portrait Fidelity)"
+      : "💎 Qwen3-VL 32B เต็มพิกัด (เน้นพูดไทย/หน้าเป๊ะสูงสุด)";
+    sel.appendChild(opt32);
+
+    sel.value = [...sel.options].some((o) => o.value === prev) ? prev : "auto_plato";
+    syncPlatoPromoVisibility();
+  }
+
+  function syncPlatoPromoVisibility() {
+    const promo = $("#plato-promo-row");
+    if (!promo) return;
+    const isIdeo = state.tab === "image" && state.imageEngine === "ideogram";
+    const hasAnyPlato = Array.isArray(state.platoPairs) && state.platoPairs.length > 0;
+    const mode = $("#plato-mode-select")?.value || "auto_plato";
+    promo.hidden = isIdeo || hasAnyPlato || mode === "full_32b";
+  }
+
+  $("#plato-mode-select")?.addEventListener("change", () => {
+    syncPlatoPromoVisibility();
+  });
+
+  function populateControlnetSelect() {
+    const sel = $("#controlnet-model-select");
+    if (!sel) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const prev = sel.value || "";
+    const cns = Array.isArray(state.controlnets) ? state.controlnets : [];
+    sel.innerHTML = "";
+    if (cns.length === 0) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = isEn ? "No ControlNet installed yet..." : "ยังไม่มีไฟล์ ControlNet ในเครื่อง...";
+      sel.appendChild(o);
+    } else {
+      for (const c of cns) {
+        const o = document.createElement("option");
+        o.value = c.value;
+        o.textContent = `${c.name} (${c.size_gb} GB · ${c.source === "tela" ? "Tela" : "ComfyUI"})`;
+        sel.appendChild(o);
+      }
+      const matched = cns.find((c) => c.value === prev || c.name === prev);
+      sel.value = matched ? matched.value : cns[0].value;
+    }
+    syncControlnetMissingBox();
+  }
+
+  function syncControlnetMissingBox() {
+    const miss = $("#controlnet-missing-box");
+    if (!miss) return;
+    const hasCn = Array.isArray(state.controlnets) && state.controlnets.length > 0;
+    miss.hidden = hasCn;
+  }
+
   function setTab(tab, autoPickModel = true) {
     if (autoPickModel) state.activeKnots = "";
     state.tab = tab;
@@ -933,6 +1040,8 @@
     if (dwdWrap) dwdWrap.hidden = isImg;
     const cardViggle = $("#card-viggle");
     if (cardViggle) cardViggle.hidden = isImg;
+    const cardControlnet = $("#card-controlnet");
+    if (cardControlnet) cardControlnet.hidden = isImg;
     const cardExtendDub = $("#card-extend-dub");
     if (cardExtendDub) cardExtendDub.hidden = isImg;
     const btnSb = $("#btn-toggle-storyboard");
@@ -3667,10 +3776,7 @@
     }
     if (highlightItemId && chosenTab === "downloads") {
       await refreshDownloadCatalog();
-      const rowEl = document.querySelector(`#sys-tab-panel-downloads [data-dl-item-id="${highlightItemId}"]`);
-      if (rowEl) {
-        rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+      revealHighlightedDownloadItem(highlightItemId);
     }
   }
 
@@ -3764,6 +3870,11 @@
   $("#menu-item-welcome-wizard")?.addEventListener("click", () => {
     sysMenuPopover?.hidePopover?.();
     openWelcomeSplashDialog({ forceOpen: true });
+  });
+
+  $("#menu-item-health-doctor")?.addEventListener("click", () => {
+    sysMenuPopover?.hidePopover?.();
+    openErrorDoctorDialog({ healthOnly: !lastErrorDoctorSnap });
   });
 
   $("#menu-item-check-version")?.addEventListener("click", () => {
@@ -4437,6 +4548,20 @@
     }
     syncViggleMissingBox();
 
+    const cnOn = Boolean($("#chk-controlnet-enabled")?.checked) && Boolean(state.controlGuide);
+    const cnPill = $("#controlnet-active-pill");
+    if (cnPill) {
+      if (cnOn) {
+        cnPill.textContent = "ControlNet ON";
+        cnPill.classList.add("is-active-pill");
+        cnPill.hidden = false;
+      } else {
+        cnPill.hidden = true;
+        cnPill.classList.remove("is-active-pill");
+      }
+    }
+    syncControlnetMissingBox();
+
     syncVideoToolUI();
   }
 
@@ -4782,8 +4907,60 @@
       );
     }
 
+    // ControlNet Structure Guide Slot (Pose / Depth / Canny video or image)
+    const cnGuideSlot = $("#slot-control-guide");
+    if (cnGuideSlot) {
+      cnGuideSlot.replaceWith(
+        (() => {
+          const el = buildDropSlotElement({
+            label: "🕹️ คลิป/ภาพไกด์โครงร่าง (Pose · Depth · Canny)",
+            tag: "--control",
+            accept: "video/*,image/*",
+            mediaType: state.controlGuide?.kind === "image" ? "image" : "video",
+            item: state.controlGuide,
+            onUpload: (up) => {
+              state.controlGuide = up;
+              const chk = $("#chk-controlnet-enabled");
+              if (chk && !chk.checked) {
+                chk.checked = true;
+              }
+              renderAllSlots();
+            },
+            onClear: () => {
+              state.controlGuide = null;
+              renderAllSlots();
+            },
+          });
+          el.id = "slot-control-guide";
+          return el;
+        })()
+      );
+    }
+
     updateInpaintAndVigglePills();
   }
+
+  $("#chk-controlnet-enabled")?.addEventListener("change", () => {
+    updateInpaintAndVigglePills();
+  });
+
+  $("#btn-use-stage-control-guide")?.addEventListener("click", () => {
+    if (!state.currentOutputPath || !state.currentOutputUrl) {
+      alert("ยังไม่มีคลิปหรือภาพบนจอ Output Stage — กรุณาลากไฟล์ไกด์ลงในช่องด้านล่างครับ");
+      return;
+    }
+    const baseName = state.currentOutputPath.replace(/\\/g, "/").split("/").pop() || "stage_guide";
+    state.controlGuide = {
+      name: baseName,
+      path: state.currentOutputPath,
+      url: state.currentOutputUrl,
+      kind: state.currentOutputKind === "image" ? "image" : "video",
+    };
+    const chk = $("#chk-controlnet-enabled");
+    if (chk) chk.checked = true;
+    renderAllSlots();
+    appendLogLine(`📌 นำไฟล์บนจอ "${baseName}" มาตั้งเป็นไกด์โครงร่าง ControlNet เรียบร้อยแล้ว`);
+  });
 
   $("#btn-add-pic").addEventListener("click", () => {
     state.picSlots.push(null);
@@ -4906,7 +5083,7 @@
     const sbBtn = $("#btn-toggle-storyboard");
     if (sbBtn) {
       sbBtn.classList.toggle("is-pro-locked", locked);
-      const baseSb = isEn ? "🎬 Multi-Shot (Storyboard)" : "🎬 หลายช็อต (Storyboard)";
+      const baseSb = isEn ? "🎬 Storyboard" : "🎬 หลายช็อต";
       sbBtn.textContent = locked ? `🔒 ${baseSb}` : baseSb;
     }
     if (locked) {
@@ -5724,10 +5901,9 @@
       return {
         shortName: "Ideogram Prompt",
         btnConvert: isEn ? "✨ Thai → Ideogram Prompt" : "✨ แปลงไทย → Ideogram Prompt",
-        btnWarnConvert: isEn ? "✨ Convert to Ideogram Prompt Now" : "✨ แปลงไทย → Ideogram Prompt ตอนนี้",
-        warnTitle: isEn
-          ? "⚠️ Prompt is still in Thai (not converted to Ideogram Prompt)"
-          : "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น Ideogram Prompt)",
+        btnWarnConvert: isEn ? "✨ Convert Now" : "✨ แปลงตอนนี้",
+        warnTitle: isEn ? "⚠️ Prompt is still in Thai" : "⚠️ พร้อมต์ยังเป็นภาษาไทย",
+        warnBrief: isEn ? "Convert to Ideogram Prompt before rendering?" : "แปลงเป็น Ideogram Prompt ก่อนเรนเดอร์ไหม?",
         logName: "Ideogram 4.6 Prompt",
       };
     }
@@ -5735,20 +5911,18 @@
       return {
         shortName: "H3-Image Prompt",
         btnConvert: isEn ? "✨ Thai → H3-Image Prompt" : "✨ แปลงไทย → H3-Image Prompt",
-        btnWarnConvert: isEn ? "✨ Convert to H3-Image Prompt Now" : "✨ แปลงไทย → H3-Image Prompt ตอนนี้",
-        warnTitle: isEn
-          ? "⚠️ Prompt is still in Thai (not converted to H3-Image Prompt)"
-          : "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3-Image Prompt)",
+        btnWarnConvert: isEn ? "✨ Convert Now" : "✨ แปลงตอนนี้",
+        warnTitle: isEn ? "⚠️ Prompt is still in Thai" : "⚠️ พร้อมต์ยังเป็นภาษาไทย",
+        warnBrief: isEn ? "Convert to H3-Image Prompt before rendering?" : "แปลงเป็น H3-Image Prompt ก่อนเรนเดอร์ไหม?",
         logName: "H3-Image Prompt",
       };
     }
     return {
       shortName: "H3 Prompt",
       btnConvert: isEn ? "✨ Thai → H3 Prompt" : "✨ แปลงไทย → H3 Prompt",
-      btnWarnConvert: isEn ? "✨ Convert Thai → H3 Prompt Now" : "✨ แปลงไทย → H3 Prompt ตอนนี้",
-      warnTitle: isEn
-        ? "⚠️ Prompt is still in Thai (not converted to H3 Prompt)"
-        : "⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3 Prompt)",
+      btnWarnConvert: isEn ? "✨ Convert Now" : "✨ แปลงตอนนี้",
+      warnTitle: isEn ? "⚠️ Prompt is still in Thai" : "⚠️ พร้อมต์ยังเป็นภาษาไทย",
+      warnBrief: isEn ? "Convert to H3 Prompt before rendering?" : "แปลงเป็น H3 Prompt ก่อนเรนเดอร์ไหม?",
       logName: "โครงสร้าง H3 Prompt",
     };
   }
@@ -5944,6 +6118,805 @@
     setUndoThaiMode(false);
     $("#prompt-textarea").focus();
   });
+
+  // -------------------------------------------------------------------------
+  // Showreel Random Prompt Ideas + Auto Duration Selection
+  // -------------------------------------------------------------------------
+  const SHOWREEL_PRESETS = {
+    t2v: "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (16:9)",
+    ref2va_std: "วิดีโอตัวละครพูดได้ · เร็วมาตรฐาน (16:9)",
+    ref2va_2k: "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)",
+    ref2va_reels: "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)",
+    image_h3_916: "ภาพถ่ายคนจริงผิวเนียน 2.5K · H3-Image (9:16)",
+    image_h3_169: "ภาพถ่ายสตูดิโอคมชัด 2.5K · H3-Image (16:9)",
+    image_ideo_916: "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (9:16)",
+    image_ideo_169: "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (16:9)",
+  };
+
+  const RANDOM_PROMPT_IDEAS = {
+    t2v: [
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "มาโครกาแฟสแปลชระดับโฆษณา",
+        title_en: "Ultra-Macro Coffee Splash Ad",
+        th: "ภาพโฆษณาระดับไฮเอนด์ สโลว์โมชัน 120fps แก้วเอสเปรสโซ่คริสตัลวางบนหินอ่อนสีดำ เมล็ดกาแฟคั่วเข้มตกลงมากระทบผิวน้ำกาแฟร้อนจนกระเซ็นเป็นมงกุฎสีอำพันละเอียดยิบ ไอน้ำหอมกรุ่นลอยย้อนแสงริมไลท์สีทองอบอุ่น กล้องหมุนรอบแก้วช้าๆ แบบ Orbital ระยะมาโครชัดตื้นโบเก้ละมุน ปิดด้วยเสียงน้ำกระเซ็นใสๆ และเบสทุ้มนุ่มสไตล์โฆษณาทีวี",
+        en: "High-end commercial ultra-macro 120fps slow motion shot. Roasted espresso beans drop into a crystal glass of steaming crema resting on matte black marble, erupting into a sculpted golden-amber crown splash with fine swirling mist backlit by warm tungsten rim lighting. Smooth orbital camera push-in, razor-sharp liquid droplets, shallow depth of field, creamy bokeh, crisp splash foley and deep subtle bass swell.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "กรุงเทพฯ ไซเบอร์พังค์ปี 2099",
+        title_en: "Cyberpunk Bangkok Rain 2099",
+        th: "ช็อตภาพยนตร์สุดอลังการ กลางคืนฝนตกหนักในกรุงเทพฯ ปี 2099 กล้อง FPV บินต่ำโฉบผ่านป้ายโฮโลแกรมภาษาไทยสีชมพู–ฟ้าเรืองแสง เหนือถนนเปียกน้ำที่สะท้อนเงาไฟนีออนคมกริบ รถตุ๊กตุ๊กลอยฟ้าพุ่งเฉียดกล้องพ่นไอควันสีขาว หมอกฝนกระทบเลนส์ แสงอนามอร์ฟิกแฟลร์สมจริง เสียงฝนกระทบเหล็กและเสียงเครื่องยนต์ไซไฟทุ้มลึก",
+        en: "Epic cinematic aerial FPV shot of rainy Bangkok in 2099 at night. Camera swoops low past glowing cyan and magenta Thai holographic billboards over mirror-wet asphalt reflecting vivid neon lights. A sleek hovering tuk-tuk rockets past the lens trailing misty air vortices, raindrops streaking across anamorphic glass with subtle lens flares. Deep atmospheric rain, distant thunder, and futuristic turbine whoosh.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "มังกรลาวาตื่นกลางภูเขาไฟ",
+        title_en: "Volcanic Dragon Awakening",
+        th: "ฉากเปิดตัวระดับภาพยนตร์ฮอลลีวูด เถ้าถ่านและสะเก็ดไฟลอยว่อนกลางปล่องภูเขาไฟยามพลบค่ำ หินบะซอลต์สีดำแยกออกเผยให้เห็นดวงตาสีทองสว่างจ้า มังกรยักษ์เกล็ดหินภูเขาไฟที่มีแนวลาวาร้อนเรืองแสงใต้ผิวหนังค่อยๆ กางปีกมหึมาและคำรามขึ้นฟ้า กล้องเงยช้าๆ จากพื้นดินรับคลื่นความร้อนสั่นไหว เสียงคำรามสะเทือนปฐพีและเสียงไฟปะทุ",
+        en: "Hollywood blockbuster reveal shot inside a volcanic caldera at dusk. Glowing embers drift upward as cracked obsidian boulders shift apart to reveal fierce molten-gold eyes. A colossal dragon with volcanic-stone scales and glowing magma veins unfurls massive wings and lets out a sky-shaking roar. Low-angle slow tilt up through shimmering heat haze, dramatic chiaroscuro lighting, earth-rattling roar and crackling lava audio.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "โลกจิ๋วมีชีวิตในขวดโหลแก้ว",
+        title_en: "Miniature Living Terrarium World",
+        th: "ช็อตแฟนตาซีอบอุ่นน่าทึ่ง กล้องดันเข้าไปใกล้ขวดโหลแก้วเทอร์ราเรียมบนโต๊ะไม้เก่า ภายในมีป่าสนมอสสีเขียวมรกต น้ำตกจิ๋วไหลผ่านสะพานหินขนาดเท่าปลายนิ้ว รถไฟไอน้ำจิ๋วสีแดงกำลังวิ่งผ่านอุโมงค์พร้อมควันปุยเล็กๆ และบ้านไม้หลังน้อยเปิดไฟส้มอุ่น แสงแดดยามเช้าลอดกระจกเป็นลำสวย เสียงน้ำไหลแผ่วๆ และเสียงหวูดรถไฟจิ๋วใสกังวาน",
+        en: "Whimsical photorealistic macro shot pushing into a vintage glass terrarium on an oak desk. Inside lives a lush moss-carpeted miniature valley with a sparkling tiny waterfall, stone bridge, warm glowing cottage windows, and a miniature red steam train emerging from a tunnel puffing delicate vapor. Golden morning sunbeams refract through curved glass, tilt-shift realism, gentle brook sound and soft distant train whistle.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "ซูเปอร์คาร์ดริฟต์อุโมงค์นีออน",
+        title_en: "Neon Tunnel Supercar Drift",
+        th: "ภาพยนตร์แอ็กชันไฮเปอร์คาร์สีดำด้านดริฟต์เข้าโค้งในอุโมงค์คอนกรีตเปียกน้ำที่เรียงด้วยเส้นไฟนีออนสีส้ม–น้ำเงิน กล้องแทร็กกิ้งต่ำเรี่ยพื้นตามติดล้อหลังที่ปั่นจนเกิดกลุ่มควันหนาและละอองน้ำกระจาย ไฟท้าย LED ลากเส้นแสงสีแดงคมกริบก่อนเร่งเครื่องพุ่งหายไปในแสงปลายอุโมงค์ เสียงยางบดพื้นและเสียงท่อคำรามกระหึ่มสมจริง",
+        en: "High-octane commercial action shot of a matte-black hypercar drifting sideways through a wet concrete tunnel lined with rhythmic amber and electric-blue neon light bars. Ultra-low rolling tracking shot beside the spinning rear wheel kicking up dense tire smoke and fine water spray. Crisp crimson LED tail trails streak as the car blasts toward the blinding exit. Raw tire screech and roaring V12 exhaust echo.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "เบอร์เกอร์กูร์เมต์ลุกไฟสโลว์โมชัน",
+        title_en: "Flaming Gourmet Burger Commercial",
+        th: "โฆษณาอาหารระดับมิชลิน สโลว์โมชันกลางอากาศ เหนือเตาถ่านสีแดงระอุ เปลวไฟทองโอบล้อมชิ้นเนื้อวากิวฉ่ำๆ ที่ลอยลงประกบชีสเชดดาร์ละลายยืด ขนมปังบริออชสีทอง ผักสดกรอบหยดน้ำเกาะ และเกลือทะเลที่โปรยลงมาต้องแสงไฟ กล้องหมุนโคจรช้าๆ โฟกัสคมกริบทุกพื้นผิวฉ่ำมัน เสียงย่างฉ่าๆ และไฟลุกพรึบสุดน่ากิน",
+        en: "Mouthwatering Michelin-grade food commercial in crisp slow motion over glowing charcoal. Golden flames kiss a juicy wagyu patty as layers assemble mid-air: glossy melted cheddar stretching smoothly, crisp lettuce dotted with water droplets, toasted brioche bun, and sparkling sea salt flakes catching dramatic backlighting. Smooth orbit camera, rich glistening highlights, sizzling grill and flame-sear foley.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "นักบินอวกาศเปิดตาดูโลกใต้น้ำต่างดาว",
+        title_en: "Alien Ocean Astronaut Reveal",
+        th: "ฉากไซไฟชวนขนลุก นักบินอวกาศยืนบนหน้าผาหินสีดำเหนือทะเลต่างดาวสีครามที่เรืองแสงไบโอลูมิเนสเซนซ์ ดวงจันทร์วงแหวนยักษ์สองดวงลอยเต็มฟ้าสีม่วงเข้ม ฝูงสิ่งมีชีวิตโปร่งแสงคล้ายปลากระเบนแหวกว่ายผ่านม่านหมอกเหนือผิวน้ำอย่างสง่างาม กล้องอ้อมจากด้านหลังมาจับเงาสะท้อนอลังการบนกระจกหมวกนักบิน เสียงลมเอเลียนและคลื่นทะเลลึกนุ่มนวล",
+        en: "Awe-inspiring sci-fi cinema shot of a lone astronaut standing on a dark basalt cliff overlooking a glowing bioluminescent alien ocean. Two colossal ringed moons fill the deep indigo twilight sky while translucent manta-like sky creatures glide gracefully across glowing mist above the waves. Sweeping crane shot arcs behind the astronaut to reveal the cosmos reflected in the gold visor. Ethereal ocean swell and deep ambient drone.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "ซามูไรประลองดาบกลางป่าไผ่",
+        title_en: "Samurai Bamboo Forest Duel",
+        th: "ช็อตศิลปะการต่อสู้ระดับมาสเตอร์พีซ แสงแดดยามเย็นส่องเฉียงเป็นลำผ่านป่าไผ่สูงเสียดฟ้า ซามูไรในชุดกิโมโนสีเข้มชักดาบคาตานะคมกริบตัดผ่านสายฝนและใบไผ่ที่ร่วงหล่น สโลว์โมชันเผยหยดน้ำแตกกระจายตามคมเหล็กสะท้อนแสงอาทิตย์สีทองก่อนเก็บดาบเข้าฝักเสียงดังกริ๊ก กล้องแพนด้านข้างเฉียบคม ดราม่าติกและนิ่งขรึม",
+        en: "Masterpiece martial arts cinema shot at golden hour inside a towering bamboo forest. Light shafts pierce drifting mist as a poised samurai unsheathes a razor-sharp katana in one fluid strike, slicing raindrops and falling bamboo leaves in crisp slow motion before snapping the blade cleanly back into its scabbard. Lateral dolly glide, warm amber rim light, rich dark shadows, crisp steel ring and rain hush.",
+      },
+      {
+        durationS: 6,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "โฆษณาน้ำหอมคริสตัลระเบิดม่านน้ำ",
+        title_en: "Luxury Perfume Crystal Splash",
+        th: "โฆษณาสินค้าหรูสไตล์ปารีส ขวดน้ำหอมแก้วคริสตัลเจียระไนสีทองอำพันหมุนลอยตัวอย่างสง่างามเหนือผิวน้ำสีดำกระจก ม่านน้ำใสและกลีบดอกไม้สีขาวค่อยๆ ระเบิดกระจายรอบขวดแบบสโลว์โมชันต้องแสงสตูดิโอฟรุ้งละมุน เงาสะท้อนคมกริบระดับรีทัช กล้องซูมอินนุ่มนวล เสียงหยดน้ำแก้วกังวานใส",
+        en: "Ultra-luxury Parisian perfume film shot on glossy obsidian water. A faceted crystal bottle filled with amber liquid hovers gracefully as delicate ribbons of clear water and white jasmine petals burst outward in silky slow motion, illuminated by precision specular studio lighting and diamond caustic reflections. Gentle dolly-in, flawless glass refractions, resonant crystal chime and soft water shimmer.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "พญานาคมรกตทะยานเหนือลำโขง",
+        title_en: "Emerald Naga Over Mekong River",
+        th: "ฉากมหากาพย์แฟนตาซีไทยระดับโลก คืนพระจันทร์เต็มดวงหมอกลอยเหนือแม่น้ำโขงเงียบสงบ ผิวน้ำเริ่มสั่นสะเทือนเกิดเกลียวคลื่นสีมรกตเรืองแสง ก่อนพญานาคราชลำตัวเกล็ดหยกทองอร่ามมหึมาจะพุ่งทะยานขึ้นจากสายน้ำ ม้วนตัวสง่างามผ่านม่านเมฆและละอองน้ำสีทองระยิบระยับ กล้องมุมต่ำเงยติดตามอย่างอลังการ เสียงน้ำระเบิดกระหึ่มและลมศักดิ์สิทธิ์",
+        en: "Monumental Thai mythic fantasy reveal over the moonlit Mekong River shrouded in silver mist. The calm dark river trembles with glowing emerald ripples before a colossal majestic Naga dragon with iridescent jade and burnished-gold scales surges skyward, coiling gracefully through luminous clouds and sparkling spray. Grand low-angle crane shot following the ascent, volumetric moonlight, surging water roar and resonant mystic wind.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "เชฟราเมนไซเบอร์ในตรอกชินจูกุ",
+        title_en: "Cyber Ramen Chef in Shinjuku",
+        th: "บรรยากาศสตรีทฟู้ดอบอุ่นปนล้ำยุค ในร้านราเมนเล็กๆ ย่านชินจูกุที่เต็มไปด้วยไอน้ำและไฟโคมแดง เชฟหุ่นยนต์แขนกลโครเมียมขัดมันตักน้ำซุปทงคัตสึเดือดปุดลงชามเซรามิกอย่างประณีต วางหมูชาชูเบิร์นไฟและไข่ยางมะตูมเยิ้มๆ ก่อนสาดต้นหอมเขียวสดลงไปอย่างมีลีลา กล้องโคลสอัพตามจังหวะมือคมกริบ เสียงน้ำซุปเดือดและตะเกียบกระทบชาม",
+        en: "Cozy futuristic street-food cinema inside a steam-filled Shinjuku ramen alley glowing with red paper lanterns. A precision polished-chrome robotic chef ladles simmering golden tonkotsu broth into a handcrafted ceramic bowl, artfully placing torched chashu, glossy jammy egg, and a crisp cascade of scallions. Tactile close-up tracking camera, glistening steam and warm lantern bokeh, rich simmering broth and crisp utensil foley.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "4 ฤดูกาลในหนึ่งช็อตวันเทค",
+        title_en: "Four Seasons Seamless One-Take",
+        th: "ช็อตงานศิลป์สะกดสายตา ต้นซากุระใหญ่โดดเดี่ยวกลางเนินเขาหญ้าเขียว กล้องพุชอินตรงช้าๆ ต่อเนื่องแบบวันเทค ขณะฤดูกาลเปลี่ยนผ่านอย่างไร้รอยต่อ จากใบไม้ผลิดอกซากุระสีชมพูปลิวว่อน → ฤดูร้อนแดดจ้าและทุ่งหญ้าเขียวขจี → ฤดูใบไม้ร่วงสีแดงส้มร่วงโปรย → จบลงที่ฤดูหนาวหิมะขาวโพลนยามพลบค่ำไฟดาวสว่างเต็มฟ้า",
+        en: "Mesmerizing seamless one-take artistic time-lapse pushing steadily toward a solitary majestic cherry tree atop a rolling hill. Seasons morph fluidly around the same locked perspective: swirling pink spring blossoms bloom into vibrant emerald summer sunlight, ignite into crimson autumn leaves swirling across the wind, and settle into serene snowy twilight beneath a blazing Milky Way sky. Hypnotic ambient wind and chime swell.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "วาร์ปความเร็วแสงสู่ดาวมรกต",
+        title_en: "Hyperdrive Jump to Emerald Planet",
+        th: "มุมมองจากในห้องนักบินยานอวกาศ ดวงดาวนับพันยืดออกเป็นอุโมงค์แสงความเร็วเหนือแสงสีฟ้า–รุ้งพุ่งผ่านหน้าต่างกระจกอย่างดุเดือด ก่อนยานจะทะลุวาร์ปออกมาหยุดนิ่งท่ามกลางความเงียบสงบ เผยให้เห็นดาวเคราะห์วงแหวนสีมรกตขนาดมหึมาสว่างตระการตาอยู่ตรงหน้า เสียงวาร์ปทุ้มลึกตัดเข้าความเวิ้งว้างอวกาศ",
+        en: "Cinematic cockpit POV as thousands of stars stretch into a blazing cyan-and-iridescent hyperdrive tunnel racing past the canopy glass with subtle camera shake, before snapping out of warp into breathtaking silence facing a colossal glowing emerald ringed planet.",
+      },
+    ],
+    ref2va: [
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "พระเอกหนังแอ็กชันกลางสายฝน",
+        title_en: "Action Hero Rain Monologue",
+        th: "ตัวละครจากรูป 1 ยืนนิ่งกลางถนนในเมืองยามค่ำคืนที่ฝนตกหนัก แสงไฟนีออนสีน้ำเงินและไฟหน้ารถด้านหลังส่องตัดขอบผมและหยดน้ำบนแก้ม กล้องดอลลีซูมอินช้าๆ สไตล์หนังฟอร์มยักษ์ ตัวละครสบตากล้องอย่างมุ่งมั่นแล้วพูดด้วยน้ำเสียงนิ่งทรงพลังว่า \"บางครั้ง… แค่ก้าวเดียวที่เรากล้า ก็เปลี่ยนทุกอย่างได้แล้ว\" เสียงฝนตกหนักและดนตรีออร์เคสตร้าต่ำๆ เพิ่มความขนลุก",
+        en: "Blockbuster cinema close-up. The character from Picture 1 stands motionless in heavy night rain as cool cyan neon and distant headlights carve crisp rim light across wet hair and raindrops on their cheek. Slow tense dolly-in; locking eyes with the lens, the character speaks with calm commanding intensity: \"Sometimes... one bold step changes everything.\" Heavy rain ambience and deep brooding orchestral underscore.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "โฆษณากาแฟพรีเมียมแสงเช้า",
+        title_en: "Luxury Morning Cafe Commercial",
+        th: "ตัวละครจากรูป 1 นั่งริมหน้าต่างร้านกาแฟมินิมอลยามเช้า แสงแดดสีทองลอดผ้าม่านบางๆ ส่องกระทบถ้วยลาเต้อาร์ตที่มีไอน้ำลอยกรุ่น กล้องแพนโค้งนุ่มนวลชัดตื้น ตัวละครยกแก้วขึ้นยิ้มอบอุ่นให้กล้องแล้วพูดอย่างเป็นธรรมชาติว่า \"เช้าที่ดี ไม่ต้องรีบครับ… แค่เริ่มจากแก้วที่ใช่\" เสียงแก้วกระทบจานรองเบาๆ และบรรยากาศคาเฟ่แสนสบาย",
+        en: "Warm luxury lifestyle commercial in a sunlit minimalist cafe. The character from Picture 1 sits by a tall window as golden morning rays illuminate delicate steam rising from a latte cup. Smooth arcing camera with creamy bokeh; raising the cup with a genuine warm smile, the character speaks naturally: \"A good morning doesn't need to rush... just start with the right cup.\" Subtle ceramic clink and airy cafe ambience.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "ผู้ประกาศข่าวสดโลกอนาคต",
+        title_en: "Cyberpunk Breaking News Anchor",
+        th: "ตัวละครจากรูป 1 รับบทผู้ประกาศข่าวภาคสนามยืนถือไมค์กลางดาดฟ้าเมืองอนาคตที่ฝนปรอย ด้านหลังมียานบินและป้ายโฮโลแกรมเคลื่อนไหวตลอดเวลา แสงสีฟ้า–ส้มตัดหน้าคมชัด กล้องมือถือขยับน้อยๆ แบบรายงานข่าวสด ตัวละครมองกล้องอย่างตื่นเต้นและพูดฉับไวว่า \"ด่วนที่สุดครับตอนนี้! ทั้งเมืองกำลังจับตาเทคโนโลยีใหม่ ที่จะเปลี่ยนโลกของเราไปตลอดกาล\" เสียงลมบนตึกสูงและจังหวะข่าวไซไฟ",
+        en: "Crisp futuristic live broadcast report on a high-rise rooftop at night. The character from Picture 1 holds a sleek glowing mic amidst light drizzle as flying traffic and massive holographic signs pulse in bokeh behind them. Subtle handheld news-cam energy; looking urgently into the lens, they deliver: \"Breaking live right now! The entire city is watching the tech leap that changes everything.\" Rooftop wind and modern synth news pulse.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "เชฟมิชลินโชว์ไฟกระทะร้อน",
+        title_en: "Michelin Chef Fire Show",
+        th: "ตัวละครจากรูป 1 สวมชุดเชฟหรูยืนหน้าครัวเปิดไฟสลัว จังหวะสะบัดกระทะเหล็กร้อนจัดจนเปลวไฟสีส้มทองลุกท่วมอย่างสวยงามส่องสะท้อนใบหน้าคมกริบในสโลว์โมชันสั้นๆ ก่อนยิ้มอย่างภูมิใจหันมาพูดกับกล้องว่า \"เคล็ดลับไม่ได้อยู่ที่วัตถุดิบแพง… แต่อยู่ที่จังหวะไฟแค่สามวินาทีนี้แหละครับ\" เสียงไฟลุกพรึบและเสียงกระทะเหล็กสมจริงสุดๆ",
+        en: "Dramatic open-kitchen chef showcase. The character from Picture 1 in crisp chef attire tosses a blazing hot steel pan, sending a towering golden fireball across the frame that illuminates their determined expression in a brief crisp slow-mo flare. Smiling confidently into the lens, they say: \"The secret isn't expensive ingredients... it's nailing this exact three-second flame.\" Thunderous wok whoosh and sharp sizzle.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "กัปตันยานอวกาศประกาศออกตัว",
+        title_en: "Starship Captain Launch Briefing",
+        th: "ตัวละครจากรูป 1 สวมชุดนักบินอวกาศรายละเอียดสูงนั่งบนเก้าอี้กัปตันในสะพานเดินเรือยานไฮเทค หน้าจอกระจกโปร่งแสงแสดงแผนที่ดาวฤกษ์และเส้นทางวาร์ปเรืองแสงสีฟ้า นอกหน้าต่างเห็นโลกสีครามโค้งสวย กล้องซูมอินทรงพลัง ตัวละครสบตากล้องอย่างสุขุมแล้วพูดว่า \"ลูกเรือทุกคน เตรียมพร้อมนะครับ… อีกห้าวินาที เราจะก้าวข้ามขอบจักรวาลไปด้วยกัน\" เสียงสัญญาณระบบยานทุ้มลึก",
+        en: "Epic cinematic sci-fi bridge sequence. The character from Picture 1 in a detailed flight suit sits in the captain's chair framed by glowing translucent star-map HUDs, with Earth's curved blue horizon outside the viewport. Heroic slow push-in; locking eyes with calm authority, they announce: \"All crew, brace for jump... in five seconds, we cross the edge of the known universe.\" Deep turbine hum and crisp cockpit chimes.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.ref2va_reels,
+        preferVideo2K: true,
+        title_th: "ครีเอเตอร์สายเทคเปิดคลิปจี๊ดๆ",
+        title_en: "Viral Tech Creator RGB Hook",
+        th: "ตัวละครจากรูป 1 นั่งในสตูดิโอครีเอเตอร์สุดล้ำ ไฟริมไลท์สีม่วง–ฟ้าตัดฉากหลังมินิมอลคมกริบ กล้องโคลสอัพเด้งจังหวะเร็วแบบไวรัล Reels ตัวละครโน้มตัวเข้าหากล้องอย่างกระตือรือร้น ยิ้มขี้เล่นแล้วพูดว่า \"หยุดเลื่อนก่อนครับ! คลิปนี้สร้างจาก AI ในเครื่องผมเอง ลองดูความเนียนสิ\" เสียงสวูชนุ่มๆ และบรรยากาศสตูดิโอใสชัด",
+        en: "Punchy viral creator hook in a sleek dark studio with vibrant cyan and violet rim lighting. The character from Picture 1 leans eagerly toward the close-up lens with crisp eye contact, beaming with excitement as they say: \"Wait—stop scrolling! This entire clip was generated locally by AI on my own PC. Look at that detail!\" Crisp studio vocal tone and subtle modern whoosh.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "นักสำรวจเจอวิหารทองกลางป่า",
+        title_en: "Ancient Temple Explorer Discovery",
+        th: "ตัวละครจากรูป 1 สวมชุดนักผจญภัยถือคบเพลิงเดินแหวกเถาวัลย์เข้ามาในโถงวิหารโบราณขนาดยักษ์กลางป่าลึก ลำแสงแดดส่องทะลุเพดานหินลงมากระทบฝุ่นละอองที่ลอยระยิบและประติมากรรมทองคำด้านหลัง กล้องถอยรับภาพใหญ่ ตัวละครหันมาพูดอย่างตื่นตะลึงว่า \"ในที่สุดก็เจอสักที… แผนที่เมื่อพันปีก่อนไม่ได้โกหกเราจริงๆ\" เสียงนกป่าก้องในโถงหิน",
+        en: "Grand adventure cinema shot. Holding a flickering warm torch, the character from Picture 1 steps past hanging jungle vines into a colossal forgotten stone temple as sunbeams pierce dust motes to reveal gilded ancient carvings behind them. Sweeping pullback camera; wide-eyed with wonder, they whisper: \"We finally found it... the thousand-year-old map wasn't a myth after all.\" Cavernous echo and gentle jungle birds.",
+      },
+      {
+        durationS: 6,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "พอดแคสต์คุณภาพ Netflix แสงนุ่ม",
+        title_en: "Netflix-Style Podcast Studio",
+        th: "ตัวละครจากรูป 1 นั่งหน้าไมค์พอดแคสต์คอนเดนเซอร์ระดับสตูดิโอ ในห้องไม้โทนอุ่นตัดไฟแบ็คไลท์สีอำพัน โบเก้ฉากหลังละลายเนียนสไตล์สารคดี Netflix ตัวละครยิ้มเล็กน้อยอย่างเข้าใจ พยักหน้าเบาๆ แล้วพูดด้วยน้ำเสียงอบอุ่นชัดเจนว่า \"เชื่อไหมครับ ว่าทุกความสำเร็จใหญ่ เริ่มจากวันที่เรายังไม่พร้อมทั้งนั้น\" เสียงพูดใสสะอาดระดับห้องอัด",
+        en: "Intimate Netflix-documentary podcast close-up. The character from Picture 1 sits beside a broadcast condenser mic in a warm wood-paneled studio with soft amber backlighting and creamy bokeh. With a thoughtful slight smile and subtle nod, they speak warmly: \"Believe it or not, every big breakthrough starts on a day you didn't feel ready yet.\" Crystal-clear studio vocal proximity.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "ซุปตาร์เดินพรมแดงแฟลชรัว",
+        title_en: "Red Carpet Star Flashbulbs",
+        th: "ตัวละครจากรูป 1 ในชุดราตรี/สูทหรูระดับโลกก้าวเดินช้าๆ บนพรมแดงยามค่ำคืน ท่ามกลางแสงแฟลชกล้องถ่ายรูปที่กระพริบระยับและเสียงปรบมือรอบทิศ กล้องตามติดระยะกลางแบบสโลว์โมชันอ่อนๆ ตัวละครหยุดหมุนตัวหันมาสบตากล้องอย่างมีเสน่ห์ ส่งยิ้มมั่นใจแล้วพูดว่า \"ขอบคุณทุกคนมากๆ นะครับ… คืนนี้เป็นคืนที่ผมจะไม่มีวันลืมเลย\" เสียงชัตเตอร์รัวและเสียงเฮจากฝูงชน",
+        en: "Glamorous awards-night red carpet entrance. Dressed in bespoke evening couture, the character from Picture 1 glides along the velvet carpet amidst sparkling paparazzi flashbulbs and blurred cheering crowds. Subtle silky slow-motion tracking shot; pausing to lock eyes with a charismatic smile, they say: \"Thank you all so much... tonight is a moment I'll never forget.\" Crisp camera shutter bursts and warm crowd applause.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "นักมายากลบนเวทีแสงสีทอง",
+        title_en: "Stage Magician Golden Spotlight",
+        th: "ตัวละครจากรูป 1 ยืนกลางเวทีโรงละครหรูใต้ลำแสงสปอตไลต์สีทองดวงเดียวที่ส่องทะลุควันบางๆ ยกมือสะบัดเบาๆ ให้ไพ่สีทองลอยหมุนวนกลางอากาศรอบตัวก่อนหายวับเป็นละอองแสงระยิบระยับ กล้องโคลสอัพเผยแววตาลึกลับมีเสน่ห์ ตัวละครยิ้มมุมปากแล้วพูดว่า \"จำไว้นะครับ… สิ่งที่ตาคุณเห็น อาจเป็นแค่ครึ่งเดียวของความจริงเท่านั้น\" เสียงดนตรีแจ๊สลึกลับและเสียงไพ่สะบัดคมชัด",
+        en: "Enchanting grand theater stage close-up under a solitary golden spotlight cutting through delicate haze. The character from Picture 1 waves effortlessly as shimmering gilded playing cards orbit gracefully in mid-air before dissolving into sparkling dust. Leaning in with a charming enigmatic smile, they speak: \"Remember... what your eyes see is only half the truth.\" Crisp card flutter, magical chime, and velvet brass sting.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "บทสนทนาอบอุ่นในร้านกาแฟฝนตก",
+        title_en: "Cozy Rainy Cafe Monologue",
+        th: "ตัวละครจากรูป 1 นั่งถือแก้วโกโก้ร้อนมีไอน้ำจางๆ ริมกระจกร้านกาแฟอบอุ่นแสงไฟส้มนุ่มที่มีหยดฝนเกาะด้านนอก ค่อยๆ หันมายิ้มสบายใจให้กล้องแล้วพูดว่า \"บางทีวันที่ฝนตกหนัก ก็ไม่ได้แย่เลยนะครับ… มันเหมือนโลกกำลังชวนให้เราหยุดพักหายใจ\" เสียงฝนกระทบกระจกเบาๆ",
+        en: "Cozy cinematic close-up inside a warm rain-streaked cafe. Holding a steaming mug of cocoa under soft amber pendant light, the character from Picture 1 turns warmly to the camera with a gentle smile: \"Sometimes a heavy rainy day isn't so bad... it's the world gently reminding us to slow down and breathe.\" Soft window rain and warm room tone.",
+      },
+    ],
+    storyboard: [
+      {
+        title_th: "หนังสั้น: ราเมนเที่ยงคืนโตเกียว 2099",
+        title_en: "Short Film: Tokyo Midnight Ramen 2099",
+        shots: [
+          {
+            duration_s: 3,
+            chain: false,
+            th: "ช็อตมุมกว้างฝนตกหนักกลางตรอกไซเบอร์พังค์โตเกียว ป้ายโฮโลแกรมสีส้ม–ฟ้าสะท้อนแอ่งน้ำบนถนนเปียก กล้องดันเข้าไปหาร้านราเมนโคมแดงอบอุ่นที่ไอน้ำลอยออกมาด้านหน้า",
+            en: "Wide establishing shot of a rainy cyberpunk Tokyo alley at night. Vivid amber and cyan holographic signs shimmer on wet puddles as the camera pushes toward a cozy red-lantern ramen stall pouring warm steam into the street.",
+          },
+          {
+            duration_s: 3,
+            chain: true,
+            th: "ช็อตโคลสอัพในร้าน เชฟราเมนตักน้ำซุปสีทองเดือดปุดลงชามเซรามิก วางหมูชาชูเบิร์นไฟและไข่ยางมะตูมเยิ้มๆ ไอน้ำลอยย้อนแสงโคมสีอุ่นสวยคมกริบ",
+            en: "Tactile close-up inside the stall as the ramen master ladles bubbling golden broth into a handcrafted ceramic bowl, topping it with torched chashu and a glossy jammy egg backlit by warm glowing steam.",
+          },
+          {
+            duration_s: 4,
+            chain: true,
+            th: "ตัวละครจากรูป 1 นั่งหน้าเคาน์เตอร์สูดกลิ่นหอมอย่างมีความสุข หันมายิ้มให้กล้องแล้วพูดว่า \"ชามนี้แหละครับ… คุ้มค่าที่ฝ่าฝนมาทั้งคืน\" เสียงฝนซ่าด้านนอกคลอเบาๆ",
+            en: "Medium close-up: the character from Picture 1 sits at the counter savoring the rising aroma, smiles warmly toward the camera, and says: \"This bowl right here... totally worth riding through the rain all night.\" Gentle rain patter outside.",
+          },
+        ],
+      },
+      {
+        title_th: "หนังสั้น: ก้าวแรกสู่วงโคจรของนักบินอวกาศ",
+        title_en: "Short Film: First Step Into Orbit",
+        shots: [
+          {
+            duration_s: 3,
+            chain: false,
+            th: "ตัวละครจากรูป 1 สวมชุดนักบินอวกาศสีขาวยืนกลางทางเดินฐานปล่อยจรวดยามรุ่งอรุณ ไฟเตือนสีส้มกระพริบสะท้อนหมวกกระจก กล้องติดตามจากด้านหลังสู่มุมฮีโร่สุดเท่",
+            en: "Heroic low-angle tracking shot at dawn along a launch gantry. The character from Picture 1 in a crisp white spacesuit walks toward the towering rocket as pulsing amber warning lights glint off the helmet visor.",
+          },
+          {
+            duration_s: 3,
+            chain: true,
+            th: "ช็อตภายนอกจรวดยักษ์จุดระเบิดเครื่องยนต์ กลุ่มควันขาวและเปลวไฟสีทองมหึมาพุ่งกระแทกฐานปล่อย สั่นสะเทือนระดับฮอลลีวูดก่อนยานทะยานขึ้นฟ้า",
+            en: "Colossal exterior shot as rocket thrusters ignite in a blinding roar of molten-gold flame and thunderous white steam plumes engulfing the launchpad before lifting powerfully skyward.",
+          },
+          {
+            duration_s: 4,
+            chain: true,
+            th: "ตัดกลับเข้ามาในห้องนักบินที่เงียบสงบ ไร้น้ำหนัก ดวงจันทร์และโลกสีครามส่องแสงเต็มหน้าต่าง ตัวละครจากรูป 1 ยิ้มน้ำตาคลออย่างภูมิใจแล้วพูดว่า \"แม่ครับ… ผมเห็นดาวชัดมากเลย\"",
+            en: "Serene zero-gravity cockpit close-up framed by Earth's glowing blue curve through the window. Tears of pride gleaming in their eyes, the character from Picture 1 smiles softly: \"We made it... the view up here is unreal.\"",
+          },
+        ],
+      },
+      {
+        title_th: "โฆษณา: เมล็ดกาแฟสู่แก้วในฝัน",
+        title_en: "Commercial: Bean-to-Cup Dream Coffee",
+        shots: [
+          {
+            duration_s: 3,
+            chain: false,
+            th: "ช็อตมาโครสโลว์โมชัน เมล็ดกาแฟคั่วเข้มร่วงลงบนพื้นหินอ่อนสีดำกลางแสงสตูดิโอริมไลท์สีทอง ผิวเมล็ดเงางามคมกริบ",
+            en: "Ultra-macro slow-motion shot of dark roasted coffee beans tumbling gracefully across matte black marble under warm golden studio rim lighting, sharp glossy textures.",
+          },
+          {
+            duration_s: 3,
+            chain: true,
+            th: "ช็อตโคลสอัพเอสเปรสโซ่สีอำพันไหลเป็นสายครีมม่าเนียนหนาจากหัวชงลงแก้วคริสตัลใส ไอน้ำหอมกรุ่นลอยฟุ้งย้อนแสงแดดเช้า",
+            en: "Silky close-up of velvety golden espresso crema streaming from a gleaming portafilter into a clear crystal cup with backlit steam curling elegantly upward.",
+          },
+          {
+            duration_s: 4,
+            chain: true,
+            th: "ตัวละครจากรูป 1 ยกแก้วกาแฟจิบเบาๆ ริมหน้าต่างคาเฟ่แสงแดดอุ่น แล้วหันมายิ้มสดใสพูดว่า \"เติมพลังให้วันดีๆ ด้วยแก้วที่คุณรักนะครับ\"",
+            en: "Sunlit cafe medium shot: the character from Picture 1 takes a joyful sip by the window, turning warmly to the camera to say: \"Fuel your best day with the cup you truly love.\"",
+          },
+        ],
+      },
+      {
+        title_th: "หนังสั้น: สมบัติลับในวิหารโบราณ",
+        title_en: "Short Film: Secret of the Lost Temple",
+        shots: [
+          {
+            duration_s: 3,
+            chain: false,
+            th: "ช็อตโดรนมุมกว้างเหนือป่ารกชัฏยามหมอกเช้า ลำแสงอาทิตย์สีทองส่องลงยอดวิหารหินโบราณที่ซ่อนตัวกลางหุบเขาลึกอย่างลึกลับ",
+            en: "Sweeping dawn drone reveal soaring over misty emerald jungle canopy toward a hidden moss-draped ancient stone temple glowing in golden sun shafts.",
+          },
+          {
+            duration_s: 3,
+            chain: true,
+            th: "ช็อตโคลสอัพมือถือคบเพลิงเดินเข้าไปใกล้แท่นหินกลางโถง เผยวัตถุโบราณทองคำสลักลายเรืองแสงอ่อนๆ ท่ามกลางฝุ่นละอองที่ลอยต้องแสง",
+            en: "Dramatic torchlit close-up approaching a carved stone altar inside the dim chamber, revealing an intricate golden relic softly gleaming amidst floating dust motes.",
+          },
+          {
+            duration_s: 4,
+            chain: true,
+            th: "ตัวละครจากรูป 1 ก้มมองวัตถุโบราณด้วยแววตาตื่นเต้นแล้วเงยหน้ามองกล้องพูดอย่างตื่นตะลึงว่า \"ตำนานนี้… มีอยู่จริงครับ!\"",
+            en: "Close-up of the character from Picture 1 illuminated by flickering warm gold light, eyes widening with awe before looking up at the lens: \"The legend... it's actually real!\"",
+          },
+        ],
+      },
+    ],
+    image_h3: [
+      {
+        preset: SHOWREEL_PRESETS.image_h3_916,
+        title_th: "พอร์ตเทรตแสงทองระดับนิตยสาร Vogue",
+        title_en: "Editorial Golden-Hour Portrait",
+        th: "ภาพถ่ายพอร์ตเทรตแฟชั่นระดับนิตยสาร Vogue เลนส์ 85mm f/1.4 ตัวละครจากรูป 1 ในชุดลินินสีครีมเรียบหรูยืนริมระเบียงหินเก่าในอิตาลียามเย็น แสงแดดสีทองลอดผมพลิ้วไหวเป็นประกายริมไลท์ รูขุมขนและผิวพรรณสมจริงระดับ 16.8 MP โบเก้ทะเลสีครามนุ่มละลายด้านหลัง สีฟิล์ม Kodak Portra 400",
+        en: "Ultra-photorealistic Vogue editorial portrait shot on 85mm f/1.4 lens. The character from Picture 1 wears minimalist cream linen standing on a weathered limestone terrace along the Amalfi Coast at golden hour, luminous sunset rim light dancing through wind-swept hair, natural skin micro-texture, dreamy ocean bokeh, subtle Kodak Portra 400 film grain.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_h3_916,
+        title_th: "สตรีทซามูไรฝนตกไฟนีออน",
+        title_en: "Rainy Neon Street Photography",
+        th: "ภาพถ่ายสตรีทอาร์ตสุดดราม่าติก กลางคืนฝนตกหนักในตรอกญี่ปุ่นเก่า ผสานไฟนีออนสีแดง–ฟ้าสะท้อนพื้นหินเปียกน้ำใสราวกระจก หญิงสาวถือร่มใสยืนใต้ป้ายโคมไฟแดงมีละอองฝนเกาะบนร่มคมชัดทุกรายละเอียด องค์ประกอบภาพยนตร์อนามอร์ฟิก แสงเงาจัดจ้านคมกริบ",
+        en: "Dramatic nocturnal Tokyo street photograph during heavy rain. A stylish woman holding a clear umbrella pauses beneath glowing red paper lanterns and vivid cyan neon reflected sharply across mirror-wet cobblestones. Individual raindrops sparkle on clear vinyl, rich cinematic contrast, anamorphic depth and razor-sharp micro-detail.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_h3_169,
+        title_th: "มาโครนาฬิกาหรูสไตล์สวิส",
+        title_en: "Luxury Swiss Watch Macro",
+        th: "ภาพถ่ายสตูดิโอระดับไฮเอนด์ นาฬิกาข้อมือกลไกสวิสหน้าปัดเปลือยเห็นเฟืองทองคำและทับทิมแดงละเอียดทุกชิ้น วางเฉียงบนหินสเลตสีดำเปียกน้ำมีหยดน้ำใสเกาะขอบตัวเรือนไทเทเนียม แสงสปอตไลต์นุ่มขับประกายโลหะขัดเงาและกระจกแซฟไฟร์ไร้แสงสะท้อนกวนสายตา",
+        en: "Ultra-crisp luxury studio macro photograph of a skeletonized Swiss mechanical timepiece resting on wet dark slate. Intricate brushed-gold gears, tiny jewel bearings, blued steel hands, and crystal-clear water beads gleam under precision softbox lighting with dramatic reflections on brushed titanium.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_h3_169,
+        title_th: "วิลล่ากระจกลอยฟ้าเหนือทะเลเมฆ",
+        title_en: "Glass Villa Above Cloud Sea",
+        th: "ภาพถ่ายสถาปัตยกรรมสุดล้ำระดับ Architectural Digest วิลล่ากระจกและไม้ซีดาร์ดีไซน์โมเดิร์นตั้งอยู่ริมหน้าผาสูงเหนือทะเลเมฆยามพระอาทิตย์ตก แสงไฟอินทีเรียร์สีส้มอุ่นสว่างนวลตัดกับท้องฟ้าสีม่วง–พีช สระว่ายน้ำอินฟินิตี้สะท้อนเงาเมฆและดวงดาวแรกของค่ำคืน",
+        en: "Architectural Digest twilight masterpiece of a cantilevered modern glass-and-cedar cliffside villa floating above a vast glowing sea of clouds. Warm amber interior lighting contrasts exquisitely with pastel-peach and violet dusk skies reflected across a glassy infinity pool.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_h3_169,
+        title_th: "มาโครน้ำผึ้งทองหยดลงขนมปังอุ่น",
+        title_en: "Golden Honey Drizzle Food Macro",
+        th: "ภาพถ่ายอาหารระดับสตูดิโอคอมเมอร์เชียล น้ำผึ้งสีอำพันใสบริสุทธิ์กำลังไหลเป็นสายเกลียวเนียนเงาจากไม้น้ำผึ้งลงบนครัวซองต์อบใหม่กรอบเป็นชั้นๆ ที่มีไออุ่นจางๆ และผงน้ำตาลไอซิ่งโปรยบางๆ แสงแบ็คไลท์สีทองขับให้น้ำผึ้งเรืองแสงชวนน้ำลายสอ",
+        en: "Commercial gourmet food macro shot capturing glistening amber honey twisting down from a wooden dipper onto a flaky freshly baked croissant dusted lightly with powdered sugar. Warm backlit sunbeams ignite glowing translucent liquid highlights against a soft dark cafe background.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_h3_169,
+        title_th: "เกาะแฟนตาซีน้ำตกทะลุเมฆ",
+        title_en: "Floating Sky Island Waterfall",
+        th: "ภาพคอนเซปต์อาร์ตภาพยนตร์ระดับมหากาพย์ เกาะลอยฟ้าปกคลุมด้วยป่าสนมรกตและวิหารหินโบราณลอยอยู่เหนือทะเลเมฆยามเช้า น้ำตกสายยักษ์ไหลดิ่งลงมาจากขอบผาหายเข้าไปในสายหมอกสีทอง ฟีลแสงอาทิตย์ส่องทะลุเป็นลำและฝูงนกขาวบินตัดฉากหน้าให้ความรู้สึกใหญ่โตอลังการ",
+        en: "Breathtaking cinematic matte-painting realism of a colossal floating island crowned with emerald pine forests and mossy ancient ruins soaring above sunlit morning clouds. Thunderous silver waterfalls plunge off sheer cliffs into glowing mist as tiny white birds soar across dramatic volumetric sunbeams.",
+      },
+    ],
+    image_ideogram: [
+      {
+        preset: SHOWREEL_PRESETS.image_ideo_916,
+        title_th: "โปสเตอร์ภาพยนตร์ไซไฟสุดเท่",
+        title_en: "Sci-Fi Movie Poster Typography",
+        th: "โปสเตอร์ภาพยนตร์ไซไฟฟอร์มยักษ์แนวตั้ง องค์ประกอบนักบินอวกาศยืนหันหลังมองดาวเคราะห์วงแหวนสีทองยักษ์และยานอวกาศลอยในสายฝนดาวตก ด้านล่างจัดวางตัวอักษรไตเติลเมทัลลิกคมกริบเขียนว่า \"HORIZON 2099\" และคำโปรยเล็กๆ ด้านบนว่า \"BEYOND THE LAST STAR\" ดีไซน์ระดับโรงภาพยนตร์ IMAX",
+        en: "Epic IMAX sci-fi theatrical movie poster featuring a lone astronaut standing before a luminous golden ringed planet and drifting starships in atmospheric mist. Crisp metallic embossed title typography at bottom reading \"HORIZON 2099\" with sleek spaced tagline above reading \"BEYOND THE LAST STAR\", balanced cinematic negative space.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_ideo_169,
+        title_th: "ป้ายนีออนคาเฟ่มินิมอลสุดชิค",
+        title_en: "Neon Minimalist Cafe Sign",
+        th: "ภาพถ่ายหน้าร้านกาแฟสุดชิคสไตล์ญี่ปุ่น–มินิมอลยามพลบค่ำ ป้ายไฟนีออนดัดสีส้มอุ่นติดบนผนังคอนกรีตดิบเขียนคมกริบว่า \"NIGHT BREW\" พร้อมข้อความเล็กใต้ป้ายว่า \"OPEN 24 HOURS\" กระจกใสเผยให้เห็นบาริสต้าและแสงไฟอบอุ่นด้านใน โบเก้ถนนเปียกฝนสวยละมุน",
+        en: "Editorial twilight photograph of a stylish Japanese minimalist cafe facade. Warm glowing glass neon tube typography mounted cleanly on raw architectural concrete reads \"NIGHT BREW\" with crisp smaller lettering beneath reading \"OPEN 24 HOURS\". Warm interior glow, delicate rain sheen on dark pavement.",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_ideo_169,
+        title_th: "โปสเตอร์โฆษณากาแฟพรีเมียม",
+        title_en: "Artisan Coffee Ad Poster",
+        th: "โปสเตอร์โฆษณาแบรนด์กาแฟหรูสไตล์โมเดิร์น แก้วลาเต้เย็นสแปลชครีมนมและเมล็ดกาแฟลอยกลางอากาศบนพื้นหลังสีน้ำตาลเอสเปรสโซ่เรียบหรู ด้านบนจัดวางฟอนต์เซอริฟสีทองคมชัดเขียนว่า \"VELVET ROAST\" พร้อมป้ายกลมเล็กๆ มุมขวาว่า \"100% ARABICA\"",
+        en: "High-fashion beverage advertising poster showcasing an iced latte splashing velvety milk swirls and roasted beans mid-air against a rich espresso-brown gradient studio backdrop. Crisp editorial serif gold title reads \"VELVET ROAST\" with a refined minimal circular badge reading \"100% ARABICA\".",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_ideo_916,
+        title_th: "ปกนิตยสารเทคโนโลยีระดับโลก",
+        title_en: "Futuristic Tech Magazine Cover",
+        th: "ดีไซน์ปกนิตยสารเทคโนโลยีล้ำยุค ภาพพอร์ตเทรตหญิงสาวจากรูป 1 สวมแว่นใสสะท้อนแสงโฮโลแกรมสีคราม–ม่วงในสตูดิโอมืดคมชัด ด้านบนมีชื่อหัวนิตยสารฟอนต์โมเดิร์นสีขาวสะอาดขนาดใหญ่ว่า \"FUTURE\" พร้อมพาดหัวรองด้านล่างว่า \"THE AI CREATOR ERA\" ดูแพงระดับแผงหนังสือสากล",
+        en: "Sleek international technology magazine cover design featuring a dramatic portrait of the character from Picture 1 wearing translucent smart-glass frames reflecting subtle cyan and violet light. Bold clean white masthead across the top reads \"FUTURE\" with crisp editorial cover line at the bottom reading \"THE AI CREATOR ERA\".",
+      },
+      {
+        preset: SHOWREEL_PRESETS.image_ideo_916,
+        title_th: "การ์ดโปสเตอร์ท่องเที่ยวไทยสไตล์วินเทจ",
+        title_en: "Vintage Travel Poster Bangkok",
+        th: "โปสเตอร์ท่องเที่ยววินเทจสีสันอบอุ่น วาดสไตล์กราฟิกอาร์ตคมกริบ ภาพพระปรางค์วัดอรุณฯ ริมแม่น้ำเจ้าพระยายามอาทิตย์อัสดงสีทอง–ชมพูมีเรือหางยาวแล่นผ่าน พร้อมตัวอักษรเรโทรสุดประณีตด้านบนว่า \"BANGKOK\" และด้านล่างว่า \"CITY OF GOLDEN LIGHT\"",
+        en: "Collector-grade vintage mid-century travel poster illustration of Wat Arun along the Chao Phraya River at golden coral sunset with a classic long-tail boat gliding past. Crisp retro screen-print typography across the top reads \"BANGKOK\" with elegant subtitle at the bottom reading \"CITY OF GOLDEN LIGHT\".",
+      },
+    ],
+  };
+
+  const randomIdeaDecks = new Map();
+  let randomBtnAnimTimer = null;
+  let durAutoPulseTimer = null;
+  let presetAutoPulseTimer = null;
+
+  function pickNextRandomIdea(bucketKey, items) {
+    if (!Array.isArray(items) || items.length === 0) return null;
+    if (items.length === 1) return items[0];
+    let deck = randomIdeaDecks.get(bucketKey);
+    if (!deck || deck.order.length === 0 || deck.sourceLen !== items.length) {
+      const order = Array.from({ length: items.length }, (_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      if (deck && deck.lastIdx !== undefined && order[order.length - 1] === deck.lastIdx && order.length > 1) {
+        [order[0], order[order.length - 1]] = [order[order.length - 1], order[0]];
+      }
+      deck = { order, sourceLen: items.length, lastIdx: deck?.lastIdx };
+      randomIdeaDecks.set(bucketKey, deck);
+    }
+    const idx = deck.order.pop();
+    deck.lastIdx = idx;
+    return items[idx];
+  }
+
+  function pulseAutoPickedDurationButton() {
+    $$(".dur-btn.is-auto-picked").forEach((el) => el.classList.remove("is-auto-picked"));
+    const activeBtn = $$(".dur-btn.is-active")[0];
+    if (!activeBtn) return;
+    void activeBtn.offsetWidth;
+    activeBtn.classList.add("is-auto-picked");
+    clearTimeout(durAutoPulseTimer);
+    durAutoPulseTimer = setTimeout(() => {
+      activeBtn.classList.remove("is-auto-picked");
+    }, 700);
+  }
+
+  function pulseAutoPickedPresetInput() {
+    const inp = $("#preset-input");
+    if (!inp) return;
+    inp.classList.remove("is-auto-picked");
+    void inp.offsetWidth;
+    inp.classList.add("is-auto-picked");
+    clearTimeout(presetAutoPulseTimer);
+    presetAutoPulseTimer = setTimeout(() => {
+      inp.classList.remove("is-auto-picked");
+    }, 700);
+  }
+
+  function inferVramMbFromGpuName(gpuName) {
+    const s = String(gpuName || "").toLowerCase();
+    if (!s || s === "nvidia gpu") return 0;
+    const explicitGb = s.match(/\b(\d{1,2})\s*gb\b/i);
+    if (explicitGb) {
+      const gb = parseInt(explicitGb[1], 10);
+      if (gb >= 4 && gb <= 96) return gb * 1024;
+    }
+    const isLaptop = /laptop|mobile|max-q/i.test(s);
+    if (/5090/.test(s)) return isLaptop ? 24576 : 32768;
+    if (/pro\s*6000|a6000|6000\s*ada|l40|a100|h100/.test(s)) return 49152;
+    if (/4090/.test(s)) return isLaptop ? 16384 : 24576;
+    if (/3090|a5000|5000\s*ada/.test(s)) return 24576;
+    if (/5080|5070\s*ti|4080|4070\s*ti\s*super/.test(s)) return isLaptop ? 12288 : 16384;
+    if (/5060\s*ti|4060\s*ti/.test(s)) return 8192;
+    if (/5070|4070|3080\s*ti|3060(?!\s*ti)/.test(s)) return isLaptop ? 8192 : 12288;
+    if (/3080/.test(s)) return isLaptop ? 8192 : 10240;
+    if (/5060|4060|3070|3060\s*ti|2080|2070/.test(s)) return 8192;
+    if (/4050|3050|2060|1660/.test(s)) return 6144;
+    return 0;
+  }
+
+  function getGpuSafeRandomVideoProfile() {
+    const gpuName = getShortDetectedGpuName();
+    const detectedMb = getDetectedGpuVramMb() || inferVramMbFromGpuName(gpuName);
+    const totalMb = detectedMb > 0 ? detectedMb : 8192;
+    const totalGb = totalMb / 1024;
+
+    const hw = state.hwSnapshot;
+    const ramTotalGb = Number(hw?.ram_total_gb || 0);
+    const lowSystemRam = ramTotalGb > 0 && ramTotalGb < 20;
+    const warmHoldingVram = Boolean(state.warmEngine || state.warmStatus?.running);
+    const externalUsedGb = !warmHoldingVram && hw ? Math.max(0, Number(hw.vram_used_gb || 0)) : 0;
+    const contentionPenaltyGb = externalUsedGb > 2.5 ? externalUsedGb - 1.5 : 0;
+    const effectiveGb = Math.max(4, totalGb - contentionPenaltyGb);
+
+    const ckptName = String($("#checkpoint-select")?.value || "").toLowerCase();
+    const isInt8Ckpt = ckptName.includes("int8") && !ckptName.includes("nvfp4") && !ckptName.includes("int4");
+
+    let rawPool = [4, 6];
+    let shotPool = [3, 4];
+    let baseUpscalerPolicy = "off";
+
+    if (effectiveGb >= 30) {
+      baseUpscalerPolicy = lowSystemRam ? "relay_only" : "any_2k";
+      shotPool = [6, 8, 10, 12, 15];
+      if (lowSystemRam) {
+        rawPool = [8, 10, 12, 15, 20, 30];
+      } else if (ramTotalGb > 0 && ramTotalGb < 26) {
+        rawPool = [8, 10, 12, 15, 20, 30, 45, 60];
+      } else {
+        rawPool = [8, 10, 12, 15, 20, 30, 45, 60, 90, 120];
+      }
+    } else if (effectiveGb >= 20) {
+      baseUpscalerPolicy = lowSystemRam ? "relay_only" : "any_2k";
+      shotPool = [6, 8, 10, 12, 15];
+      if (lowSystemRam) {
+        rawPool = [8, 10, 12, 15, 20];
+      } else if (isInt8Ckpt || (ramTotalGb > 0 && ramTotalGb < 28)) {
+        rawPool = [8, 10, 12, 15, 20, 30, 45, 60];
+      } else {
+        rawPool = [8, 10, 12, 15, 20, 30, 45, 60, 90, 120];
+      }
+    } else if (effectiveGb >= 14.2) {
+      baseUpscalerPolicy = "relay_only";
+      shotPool = lowSystemRam ? [4, 5] : [5, 6, 8, 10];
+      if (lowSystemRam) {
+        rawPool = [6, 8];
+      } else if (isInt8Ckpt || externalUsedGb > 3.5) {
+        rawPool = [6, 8, 10, 12, 15];
+      } else if (ramTotalGb > 0 && ramTotalGb < 28) {
+        rawPool = [8, 10, 12, 15, 20];
+      } else {
+        rawPool = [8, 10, 12, 15, 20, 30];
+      }
+    } else if (effectiveGb >= 10.8) {
+      baseUpscalerPolicy = "off";
+      shotPool = [4, 5, 6];
+      rawPool = lowSystemRam || isInt8Ckpt || externalUsedGb >= 2.5 ? [6, 8] : [6, 8, 10, 12];
+    } else if (effectiveGb >= 7.2) {
+      baseUpscalerPolicy = "off";
+      shotPool = [3, 4];
+      rawPool = lowSystemRam || isInt8Ckpt || effectiveGb < 7.6 ? [3, 4] : [4, 6];
+    } else {
+      baseUpscalerPolicy = "off";
+      shotPool = [3];
+      rawPool = ramTotalGb > 0 && ramTotalGb < 16 ? [3] : [3, 4];
+    }
+
+    const durationPool = rawPool.filter((d) => state.proUnlocked || d <= 15);
+    const activePool = durationPool.length > 0 ? durationPool : [rawPool[0]];
+    const maxDurationS = activePool[activePool.length - 1];
+    const minDurationS = activePool[0];
+
+    return {
+      gpuName,
+      hasKnownVram: detectedMb > 0,
+      totalGb: Number(totalGb.toFixed(1)),
+      effectiveGb: Number(effectiveGb.toFixed(1)),
+      ramTotalGb: Number(ramTotalGb.toFixed(1)),
+      externalUsedGb: Number(externalUsedGb.toFixed(1)),
+      durationPool: activePool,
+      shotPool,
+      minDurationS,
+      maxDurationS,
+      baseUpscalerPolicy,
+    };
+  }
+
+  function resolveUpscalerPolicyForDuration(gpuProfile, pickedDurS) {
+    const base = gpuProfile?.baseUpscalerPolicy || "off";
+    if (base === "off") return "off";
+    if (pickedDurS > 60) {
+      return gpuProfile.effectiveGb >= 24 && (gpuProfile.ramTotalGb === 0 || gpuProfile.ramTotalGb >= 46)
+        ? "relay_only"
+        : "off";
+    }
+    if (pickedDurS > 15) {
+      if (gpuProfile.effectiveGb < 20 && pickedDurS > 20) return "off";
+      return "relay_only";
+    }
+    return base;
+  }
+
+  function pickRandomDurationForGpu(gpuProfile) {
+    const pool = gpuProfile?.durationPool || [6];
+    const bucketKey = `gpu_dur_${pool.join("_")}`;
+    return pickNextRandomIdea(bucketKey, pool) || pool[0];
+  }
+
+  function fitStoryboardShotsToGpuBudget(rawShots, gpuProfile, isEn) {
+    const shotPool = gpuProfile?.shotPool || [3, 4];
+    let list = rawShots.map((sh, idx) => ({
+      duration_s: pickNextRandomIdea(`gpu_sb_shot_${shotPool.join("_")}`, shotPool) || 4,
+      chain: idx > 0 ? Boolean(sh.chain) : false,
+      seed: "",
+      prompt: isEn ? sh.en : sh.th,
+    }));
+    if (gpuProfile.effectiveGb < 7.2 && list.length > 2) {
+      list = [
+        { ...list[0], duration_s: 3, chain: false },
+        { ...list[list.length - 1], duration_s: 3, chain: true },
+      ];
+    }
+    let total = list.reduce((acc, s) => acc + s.duration_s, 0);
+    while (total > MAX_VIDEO_DURATION_S) {
+      const longest = list.reduce((best, cur) => (cur.duration_s > best.duration_s ? cur : best), list[0]);
+      if (longest.duration_s <= 3) break;
+      longest.duration_s = Math.max(3, longest.duration_s - 2);
+      total = list.reduce((acc, s) => acc + s.duration_s, 0);
+    }
+    return list;
+  }
+
+  function pickBestShowreelVideoUpscaler(upscalerPolicy = "off") {
+    if (upscalerPolicy === "off") return "off";
+    const upSel = $("#native-upscaler-select");
+    if (!upSel) return "off";
+    const opts = [...upSel.options].map((o) => o.value);
+    const ups = state.upscalers || [];
+    const hasRelayX2 = ups.some((u) => {
+      const low = (u.family || u.name || "").toLowerCase();
+      return low.includes("relay") && !low.includes("x4");
+    });
+    const hasTaomate =
+      Boolean(state.hasTaomate2k) ||
+      ups.some((u) => /taomate|latent_upscaler/i.test(u.family || u.name || ""));
+    if (upscalerPolicy === "relay_only") {
+      return hasRelayX2 && opts.includes("relayvsr:x2") ? "relayvsr:x2" : "off";
+    }
+    if (hasTaomate && opts.includes("taomate:x2")) return "taomate:x2";
+    if (hasRelayX2 && opts.includes("relayvsr:x2")) return "relayvsr:x2";
+    return "off";
+  }
+
+  function applyShowreelPresetForIdea(
+    presetKey,
+    { preferVideo2K = false, upscalerPolicy = "off", preserveStoryboard = false, isEn = false } = {}
+  ) {
+    let resolvedKey = presetKey;
+    if (resolvedKey === SHOWREEL_PRESETS.ref2va_2k && upscalerPolicy !== "any_2k") {
+      if (state.presets?.[SHOWREEL_PRESETS.ref2va_std]) {
+        resolvedKey = SHOWREEL_PRESETS.ref2va_std;
+      }
+    }
+    const pObj = resolvedKey ? state.presets?.[resolvedKey] : null;
+    if (!pObj || (!state.proUnlocked && presetRequiresPro(pObj))) {
+      return { appliedPreset: "", upscalerVal: $("#native-upscaler-select")?.value || "off" };
+    }
+    const presetInp = $("#preset-input");
+    if (presetInp) presetInp.value = isEn ? tr(resolvedKey) : resolvedKey;
+    applyPreset(resolvedKey);
+
+    if ($("#chk-controlnet-enabled")) {
+      $("#chk-controlnet-enabled").checked = false;
+    }
+    if (state.tab !== "image") {
+      const upSel = $("#native-upscaler-select");
+      if (upSel) {
+        const safeUp = preferVideo2K ? pickBestShowreelVideoUpscaler(upscalerPolicy) : "off";
+        if ([...upSel.options].some((o) => o.value === safeUp)) {
+          upSel.value = safeUp;
+        } else {
+          upSel.value = "off";
+        }
+      }
+      const audioSel = $("#audio-mode-select");
+      if (audioSel && !audioSel.disabled) {
+        audioSel.value = "generate";
+        syncAudioLockVisibility();
+      }
+    }
+    if (preserveStoryboard) {
+      setStoryboardEnabled(true);
+    }
+    pulseAutoPickedPresetInput();
+    return {
+      appliedPreset: isEn ? tr(resolvedKey) : resolvedKey,
+      upscalerVal: $("#native-upscaler-select")?.value || "off",
+    };
+  }
+
+  function applyRandomPromptIdea() {
+    const btn = $("#btn-random-prompt");
+    if (btn) {
+      btn.classList.remove("is-rolling");
+      void btn.offsetWidth;
+      btn.classList.add("is-rolling");
+      clearTimeout(randomBtnAnimTimer);
+      randomBtnAnimTimer = setTimeout(() => btn.classList.remove("is-rolling"), 260);
+    }
+
+    const isEn = window.TelaI18n?.getLang() === "en";
+    state.savedThaiDraft = "";
+    state.lastConvertedPrompt = "";
+    state.savedStoryboardThaiDrafts = [];
+    setUndoThaiMode(false);
+
+    if (state.storyboardEnabled && state.tab !== "image") {
+      const origTab = state.tab;
+      const gpuProfile = getGpuSafeRandomVideoProfile();
+      const idea = pickNextRandomIdea("storyboard", RANDOM_PROMPT_IDEAS.storyboard);
+      if (!idea) return;
+      const nextShots = fitStoryboardShotsToGpuBudget(idea.shots, gpuProfile, isEn);
+      const totalS = nextShots.reduce((acc, s) => acc + (Number(s.duration_s) || 3), 0);
+      const sbUpPolicy = resolveUpscalerPolicyForDuration(gpuProfile, Math.max(...nextShots.map((s) => s.duration_s), 16));
+      const sbPreset = origTab === "t2v" ? SHOWREEL_PRESETS.t2v : SHOWREEL_PRESETS.ref2va_2k;
+      const { appliedPreset, upscalerVal } = applyShowreelPresetForIdea(sbPreset, {
+        preferVideo2K: true,
+        upscalerPolicy: sbUpPolicy,
+        preserveStoryboard: true,
+        isEn,
+      });
+      state.shots = nextShots;
+      renderStoryboardShots();
+      updateStoryboardTotalBadge();
+      scheduleSaveWorkspacePreferences();
+      const title = isEn ? idea.title_en : idea.title_th;
+      const gpuLbl = gpuProfile.hasKnownVram ? `${gpuProfile.gpuName} (${gpuProfile.totalGb} GB)` : gpuProfile.gpuName;
+      const upTag = upscalerVal && upscalerVal !== "off" ? ` · ${upscalerVal}` : "";
+      const pTag = appliedPreset ? ` · Preset: ${appliedPreset}` : "";
+      appendLogLine(
+        isEn
+          ? `🎲 Random Storyboard: ${title} (${state.shots.length} shots · ~${totalS}s matched to ${gpuLbl}${upTag}${pTag})`
+          : `🎲 สุ่มไอเดียหลายช็อต: ${title} (${state.shots.length} ช็อต · รวม ~${totalS}s ตามกำลังการ์ดจอ ${gpuLbl}${upTag}${pTag})`
+      );
+      return;
+    }
+
+    const ta = $("#prompt-textarea");
+    if (!ta) return;
+
+    if (state.tab === "image") {
+      const isIdeo = state.imageEngine === "ideogram";
+      const pool = isIdeo ? RANDOM_PROMPT_IDEAS.image_ideogram : RANDOM_PROMPT_IDEAS.image_h3;
+      const idea = pickNextRandomIdea(isIdeo ? "image_ideogram" : "image_h3", pool);
+      if (!idea) return;
+      const { appliedPreset } = applyShowreelPresetForIdea(idea.preset, {
+        preferVideo2K: false,
+        upscalerPolicy: "off",
+        preserveStoryboard: false,
+        isEn,
+      });
+      ta.value = isEn ? idea.en : idea.th;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      scheduleSaveWorkspacePreferences();
+      ta.focus();
+      const title = isEn ? idea.title_en : idea.title_th;
+      const pTag = appliedPreset ? ` · Preset: ${appliedPreset}` : "";
+      appendLogLine(
+        isEn
+          ? `🎲 Random Image Idea: ${title}${pTag}`
+          : `🎲 สุ่มไอเดียภาพนิ่ง: ${title}${pTag}`
+      );
+      return;
+    }
+
+    const gpuProfile = getGpuSafeRandomVideoProfile();
+    const pool = state.tab === "t2v" ? RANDOM_PROMPT_IDEAS.t2v : RANDOM_PROMPT_IDEAS.ref2va;
+    const idea = pickNextRandomIdea(state.tab, pool);
+    if (!idea) return;
+
+    const randomDurS = pickRandomDurationForGpu(gpuProfile);
+    const durUpPolicy = resolveUpscalerPolicyForDuration(gpuProfile, randomDurS);
+    const { appliedPreset, upscalerVal } = applyShowreelPresetForIdea(idea.preset, {
+      preferVideo2K: Boolean(idea.preferVideo2K),
+      upscalerPolicy: durUpPolicy,
+      preserveStoryboard: false,
+      isEn,
+    });
+    ta.value = isEn ? idea.en : idea.th;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    setDuration(randomDurS, { keepCustomOpen: false });
+    pulseAutoPickedDurationButton();
+    scheduleSaveWorkspacePreferences();
+    ta.focus();
+    const title = isEn ? idea.title_en : idea.title_th;
+    const gpuLbl = gpuProfile.hasKnownVram ? `${gpuProfile.gpuName} ${gpuProfile.totalGb}GB` : gpuProfile.gpuName;
+    const rangeLbl =
+      gpuProfile.minDurationS === gpuProfile.maxDurationS
+        ? `${gpuProfile.maxDurationS}s`
+        : `${gpuProfile.minDurationS}–${gpuProfile.maxDurationS}s`;
+    const upTag = upscalerVal && upscalerVal !== "off" ? ` · ${upscalerVal}` : "";
+    const pTag = appliedPreset ? ` · Preset: ${appliedPreset}` : "";
+    appendLogLine(
+      isEn
+        ? `🎲 Random Idea: ${title} · Rolled ${state.durationS}s (safe range ${rangeLbl} for ${gpuLbl})${upTag}${pTag}`
+        : `🎲 สุ่มไอเดีย: ${title} · สุ่มความยาวได้ ${state.durationS}s (ช่วงปลอดภัย ${rangeLbl} ของ ${gpuLbl})${upTag}${pTag}`
+    );
+  }
+
+  $("#btn-random-prompt")?.addEventListener("click", applyRandomPromptIdea);
 
   async function pollAgentPrompt(isInitial = false) {
     if (state.serverShutDown) return;
@@ -6463,6 +7436,28 @@
     }
     if ($("#ram-budget-select")) $("#ram-budget-select").value = p.ram_budget || "auto";
     if ($("#swiglu-quant-select")) $("#swiglu-quant-select").value = p.swiglu_quant || "auto";
+    if (p.plato_mode && $("#plato-mode-select") && [...$("#plato-mode-select").options].some((o) => o.value === p.plato_mode)) {
+      $("#plato-mode-select").value = p.plato_mode;
+      syncPlatoPromoVisibility();
+    }
+    if (typeof p.controlnet_enabled === "boolean" && $("#chk-controlnet-enabled")) {
+      $("#chk-controlnet-enabled").checked = p.controlnet_enabled;
+    }
+    if (p.controlnet_model && $("#controlnet-model-select")) {
+      const cnSel = $("#controlnet-model-select");
+      const cnOpt = [...cnSel.options].find((o) => o.value === p.controlnet_model || o.value.endsWith(p.controlnet_model));
+      if (cnOpt) cnSel.value = cnOpt.value;
+    }
+    if (p.controlnet_strength != null && $("#controlnet-strength-input")) {
+      $("#controlnet-strength-input").value = String(p.controlnet_strength);
+    }
+    if (p.controlnet_start != null && $("#controlnet-start-input")) {
+      $("#controlnet-start-input").value = String(p.controlnet_start);
+    }
+    if (p.controlnet_end != null && $("#controlnet-end-input")) {
+      $("#controlnet-end-input").value = String(p.controlnet_end);
+    }
+    updateInpaintAndVigglePills();
     state.autoSwitchedUpscalerFromVideo = "";
     populateNativeUpscalerSelect();
     let targetPresetUp = p.native_upscaler || "off";
@@ -6591,8 +7586,14 @@
       video_codec: $("#video-codec-select")?.value || "libx264",
       vae_video_dec: $("#vae-video-dec-select")?.value || "auto",
       text_quant: $("#text-quant-select")?.value || "auto",
+      plato_mode: $("#plato-mode-select")?.value || "auto_plato",
       guidance: ($("#guidance-select")?.value || "").trim(),
       slg: ($("#slg-input")?.value || "").trim(),
+      controlnet_enabled: Boolean($("#chk-controlnet-enabled")?.checked),
+      controlnet_model: $("#controlnet-model-select")?.value || "",
+      controlnet_strength: Number($("#controlnet-strength-input")?.value ?? 1.0),
+      controlnet_start: Number($("#controlnet-start-input")?.value ?? 0.0),
+      controlnet_end: Number($("#controlnet-end-input")?.value ?? 1.0),
       video_tool_mode: state.tab === "image" ? "off" : ($("#video-tool-mode-select")?.value || "off"),
       extend_anchor_frames: Number($("#extend-anchor-input")?.value) || 0,
       extend_inherit_size: $("#chk-extend-inherit-size")?.checked !== false,
@@ -7265,7 +8266,9 @@
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "btn-danger-icon";
-        delBtn.textContent = "🗑️";
+        delBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+        delBtn.setAttribute("aria-label", isEn ? "Delete this preset" : "ลบ Preset นี้");
         delBtn.title = isEn ? "Delete this preset" : "ลบ Preset นี้";
         delBtn.addEventListener("click", async () => {
           await deletePresetByName(key);
@@ -7600,7 +8603,8 @@
       vid.hidden = false;
     }
 
-    if (pathStr) $("#output-path-text").textContent = pathStr;
+    const pathTxtEl = $("#output-path-text");
+    if (pathStr && pathTxtEl) pathTxtEl.textContent = pathStr;
     const resBadge = $("#stage-res-badge");
     if (sizeLabel && resBadge) resBadge.textContent = sizeLabel;
     const isVideoFile =
@@ -7872,12 +8876,19 @@
     if (state.autoScrollLog) pre.scrollTop = pre.scrollHeight;
   }
 
+  let copyCmdResetTimer = null;
   $("#btn-copy-cmd").addEventListener("click", async () => {
+    const btn = $("#btn-copy-cmd");
     const txt = state.lastCommand || $("#live-log").textContent;
     try {
       await navigator.clipboard.writeText(txt);
-      $("#btn-copy-cmd").textContent = "✓";
-      setTimeout(() => ($("#btn-copy-cmd").textContent = "📋"), 1200);
+      if (btn) {
+        clearTimeout(copyCmdResetTimer);
+        btn.setAttribute("data-copied", "");
+        copyCmdResetTimer = setTimeout(() => {
+          btn.removeAttribute("data-copied");
+        }, 1300);
+      }
     } catch {}
   });
 
@@ -7969,27 +8980,35 @@
   }
 
   let lastThaiWarnIssue = null;
+  const thaiWarnDialogEl = $("#thai-prompt-warn-dialog");
+  attachDialogClosedByFallback(thaiWarnDialogEl);
+  if (thaiWarnDialogEl) {
+    thaiWarnDialogEl.addEventListener("close", () => {
+      thaiWarnDialogEl.returnValue = "";
+    });
+  }
 
   function showThaiPromptWarningDialog(issue) {
     lastThaiWarnIssue = issue;
     const dlg = $("#thai-prompt-warn-dialog");
-    const locEl = $("#thai-warn-location");
-    const snipEl = $("#thai-warn-snippet");
+    const briefEl = $("#thai-warn-brief");
     const titleEl = $("#thai-prompt-warn-title");
     const warnBtn = $("#btn-warn-convert-now");
     const targetNames = getActivePromptTargetNames();
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const shotSuffix =
+      issue?.mode === "storyboard" && typeof issue.shotIndex === "number" && issue.shotIndex >= 0
+        ? isEn
+          ? ` (Shot ${issue.shotIndex + 1})`
+          : ` (ช็อตที่ ${issue.shotIndex + 1})`
+        : "";
     if (titleEl) titleEl.textContent = targetNames.warnTitle;
     if (warnBtn) warnBtn.textContent = targetNames.btnWarnConvert;
-    if (locEl) locEl.textContent = tr(issue.locationLabel);
-    if (snipEl) snipEl.textContent = issue.snippet || "-";
+    if (briefEl) briefEl.textContent = `${targetNames.warnBrief}${shotSuffix}`;
     if (dlg && typeof dlg.showModal === "function") {
       dlg.showModal();
     } else {
-      const wantConvert = confirm(
-        `${targetNames.warnTitle} (${issue.locationLabel})\n\n` +
-          `ตรวจพบข้อความภาษาไทยที่ยังไม่ได้แปลงเป็น ${targetNames.shortName} ภาษาอังกฤษ:\n"${issue.snippet}"\n\n` +
-          `กด OK เพื่อแปลงเป็น ${targetNames.shortName} ตอนนี้ หรือกด Cancel เพื่อกลับไปแก้ไข`
-      );
+      const wantConvert = confirm(`${targetNames.warnTitle}\n${targetNames.warnBrief}${shotSuffix}`);
       if (wantConvert) {
         runConvertThaiToH3Flow();
       }
@@ -8356,8 +9375,11 @@
       }
     });
 
+    const batchCountVal = Math.max(1, parseInt($("#batch-count-input")?.value || "1", 10) || 1);
+    if ($("#batch-count-input")) $("#batch-count-input").value = String(batchCountVal);
     const payload = {
       ...collectCurrentPresetData(),
+      batch_count: batchCountVal,
       warm_engine: state.warmEngine,
       thai_draft: state.savedThaiDraft || "",
       frames: state.tab === "image" ? 1 : secondsToH3Frames(state.durationS),
@@ -8372,6 +9394,7 @@
       mask_path: state.inpaintMask?.path || "",
       extend_video_path: videoToolMode === "extend" ? (state.videoToolSrc?.path || "") : "",
       dub_video_path: videoToolMode === "dub" ? (state.videoToolSrc?.path || "") : "",
+      control_guide_path: state.controlGuide?.path || "",
     };
 
     try {
@@ -8400,6 +9423,23 @@
       alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: " + err.message);
     }
   }
+
+  const batchCountInputEl = $("#batch-count-input");
+  const batchCountPillEl = $("#batch-count-pill");
+  function syncBatchInputStyle({ clampOnBlur = false } = {}) {
+    if (!batchCountInputEl) return;
+    let n = parseInt(batchCountInputEl.value || "", 10);
+    if (clampOnBlur && (!Number.isFinite(n) || n < 1)) {
+      n = 1;
+      batchCountInputEl.value = "1";
+    }
+    const activeMulti = Number.isFinite(n) && n > 1;
+    batchCountPillEl?.classList.toggle("is-multi-batch", activeMulti);
+  }
+  batchCountInputEl?.addEventListener("input", () => syncBatchInputStyle({ clampOnBlur: false }));
+  batchCountInputEl?.addEventListener("blur", () => syncBatchInputStyle({ clampOnBlur: true }));
+  batchCountInputEl?.addEventListener("change", () => syncBatchInputStyle({ clampOnBlur: true }));
+  syncBatchInputStyle({ clampOnBlur: true });
 
   $("#btn-start-render").addEventListener("click", () => {
     executeStartRender({ skipThaiPromptCheck: false });
@@ -8813,6 +9853,65 @@
       };
     }
 
+    // 8b. ControlNet checkpoint / format / guide requirements
+    if (low.includes("controlnet")) {
+      return {
+        badge: "CONTROLNET",
+        headline: isEn
+          ? "ControlNet requires an INT8 video model & structure guide"
+          : "โหมด ControlNet ต้องใช้คู่กับโมเดลวิดีโอ INT8 และไฟล์ไกด์โครงร่าง",
+        cause: isEn
+          ? "MiniMax-H3 ControlNet-Union v2 requires a standard INT8/BF16 video checkpoint (not 4-Bit INT4/NVFP4 or still-image models) plus a Pose/Depth/Canny guide."
+          : "ControlNet-Union v2 ทำงานร่วมกับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8 (ไม่สามารถรันบนไฟล์ 4-Bit INT4/NVFP4 ได้) และต้องแนบคลิปหรือภาพไกด์โครงร่างครบถ้วน",
+        rawLine,
+        steps: isEn
+          ? [
+              "Ensure a guide video/image is placed in the ControlNet slot.",
+              "Download ControlNet-Union v2 and an INT8 H3 video checkpoint in '⚙ System Settings → ⬇ Download Models'.",
+            ]
+          : [
+              "ตรวจสอบว่าใส่ไฟล์คลิปหรือภาพไกด์ในกล่อง '🕹️ ControlNet' เรียบร้อยแล้ว",
+              "เปิดหน้า '⬇ ดาวน์โหลดโมเดล' เพื่อโหลดโมเดล ControlNet-Union v2 หรือสลับชุดโมเดลเป็น '💎 มาตรฐาน INT8' เพื่อโหลดโมเดลหลัก INT8",
+            ],
+        quickFixLabel: isEn ? "⬇ Open Model Download Center" : "⬇ เปิดหน้าดาวน์โหลดโมเดล",
+        quickFix: () => {
+          errorDoctorDialog?.close();
+          openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_controlnet_union2" });
+          return "";
+        },
+      };
+    }
+
+    // 8c. Plato Key / Text Encoder hidden-dimension mismatch
+    if (low.includes("plato") || low.includes("target hidden dim")) {
+      return {
+        badge: "PLATO KEY / ENCODER",
+        headline: isEn
+          ? "Compact Text Encoder & Plato Key mismatch"
+          : "ชุดสมองแปลภาษา Plato Key ยังขาดไฟล์คู่ที่ตรงขนาดกัน",
+        cause: isEn
+          ? "A 2B/4B/8B Qwen3-VL text encoder requires its matching calibrated Plato Key (.safetensors) to project into MiniMax-H3."
+          : "การใช้ Qwen3-VL รุ่นเล็ก (2B / 8B) ต้องมีไฟล์ตัวแปลง Plato Key ขนาดตรงรุ่นคู่กัน หรือสลับกลับไปใช้ Qwen3-VL 32B ชั่วคราว",
+        rawLine,
+        steps: isEn
+          ? [
+              "Download '🪶 Plato Key + Qwen 2B' in '⬇ Download Models', OR",
+              "Switch 'Text Encoder (Plato Key)' in the Checkpoint card to '💎 Full Qwen3-VL 32B'.",
+            ]
+          : [
+              "กดปุ่มด้านล่างเพื่อไปโหลดชุด '🪶 Plato Key + Qwen 2B' ให้ครบคู่ หรือ",
+              "สลับช่อง 'สมองแปลภาษา (Plato Key)' ในการ์ดโมเดลหลักเป็น '💎 Qwen3-VL 32B เต็มพิกัด'",
+            ],
+        quickFixLabel: isEn ? "⬇ Download Plato Key Pack" : "⬇ เปิดโหลดชุด Plato Key",
+        quickFix: () => {
+          errorDoctorDialog?.close();
+          setActiveDlOptionalFilter("plato");
+          openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_plato_2b" });
+          return "";
+        },
+      };
+    }
+
     // 9. General fallback diagnosis
     return {
       badge: "RENDER ERROR",
@@ -8842,62 +9941,165 @@
     };
   }
 
-  function openErrorDoctorDialog() {
+  async function refreshSystemHealthInDoctor() {
+    const sumEl = $("#err-doc-health-summary");
+    const listEl = $("#err-doc-health-list");
+    const refreshBtn = $("#btn-refresh-health-doctor");
+    if (!sumEl || !listEl) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    if (refreshBtn) refreshBtn.disabled = true;
+    sumEl.className = "err-doc-health-summary";
+    sumEl.textContent = isEn
+      ? "⏳ Checking GPU, CUDA driver, free VRAM/RAM, FFmpeg, and models..."
+      : "⏳ กำลังตรวจสุขภาพการ์ดจอ ไดรเวอร์ แรม และไฟล์โมเดล...";
+    try {
+      const res = await fetch("/api/doctor", { cache: "no-store" });
+      const doc = await res.json();
+      const lvl = doc.overall || "ok";
+      sumEl.className = `err-doc-health-summary is-${lvl}`;
+      sumEl.textContent = isEn ? doc.summary_en || doc.summary_th : doc.summary_th;
+      listEl.innerHTML = "";
+      for (const chk of doc.checks || []) {
+        const item = document.createElement("div");
+        item.className = `health-check-item is-${chk.level || "ok"}`;
+        const copy = document.createElement("div");
+        copy.className = "health-check-copy";
+        const icon = chk.level === "error" ? "🔴" : chk.level === "warn" ? "⚠️" : "✅";
+        const tEl = document.createElement("div");
+        tEl.className = "health-check-title";
+        tEl.textContent = `${icon} ${isEn ? chk.title_en || chk.title_th : chk.title_th}`;
+        const dEl = document.createElement("div");
+        dEl.className = "health-check-detail";
+        dEl.textContent = isEn ? chk.detail_en || chk.detail_th : chk.detail_th;
+        copy.append(tEl, dEl);
+        item.appendChild(copy);
+
+        if (chk.fix_action) {
+          const fBtn = document.createElement("button");
+          fBtn.type = "button";
+          fBtn.className = "btn-add-emerald";
+          fBtn.style.whiteSpace = "nowrap";
+          if (chk.fix_action === "vram_cap") {
+            const cap = pickRecommendedSafeVramCap();
+            fBtn.textContent = isEn ? `⚡ Cap ${cap.toUpperCase()}` : `⚡ จำกัด ${cap.toUpperCase()}`;
+            fBtn.addEventListener("click", async () => {
+              fBtn.disabled = true;
+              await fetch("/api/ui-prefs", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ vram_limit: cap }),
+              }).catch(() => {});
+              await fetch("/api/warm/free", { method: "POST" }).catch(() => {});
+              state.systemSettings.vram_limit = cap;
+              syncMainVramSelectWithSystemLimit(state.systemSettings, true);
+              await refreshSystemHealthInDoctor();
+            });
+          } else if (chk.fix_action === "downloads") {
+            fBtn.textContent = isEn ? "⬇ Models" : "⬇ โหลดโมเดล";
+            fBtn.addEventListener("click", () => {
+              errorDoctorDialog?.close();
+              openSystemSettingsDialog({ initialTab: "downloads" });
+            });
+          } else if (chk.fix_action === "paths") {
+            fBtn.textContent = isEn ? "📁 Folders" : "📁 โฟลเดอร์";
+            fBtn.addEventListener("click", () => {
+              errorDoctorDialog?.close();
+              openSystemSettingsDialog({ initialTab: "paths" });
+            });
+          }
+          if (fBtn.textContent) item.appendChild(fBtn);
+        }
+        listEl.appendChild(item);
+      }
+    } catch (err) {
+      sumEl.className = "err-doc-health-summary is-error";
+      sumEl.textContent = (isEn ? "Failed to run system check: " : "ตรวจสอบระบบไม่สำเร็จ: ") + (err?.message || "");
+    } finally {
+      if (refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+
+  $("#btn-refresh-health-doctor")?.addEventListener("click", refreshSystemHealthInDoctor);
+
+  function openErrorDoctorDialog({ healthOnly = false } = {}) {
     if (!errorDoctorDialog) return;
-    const snap = lastErrorDoctorSnap || {
-      phase_text: $("#phase-text")?.textContent || "",
-      error: "",
-      logs: ($("#live-log")?.textContent || "").split("\n").slice(-30),
-    };
-    const diag = diagnoseRenderError(snap);
-    if ($("#err-doc-badge")) $("#err-doc-badge").textContent = diag.badge;
-    if ($("#err-doc-headline")) $("#err-doc-headline").textContent = diag.headline;
-    if ($("#err-doc-cause-text")) $("#err-doc-cause-text").textContent = diag.cause;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const hasError = !healthOnly && Boolean(lastErrorDoctorSnap);
+    const titleEl = $("#error-doctor-title");
+    const heroEl = $("#err-doc-hero");
+    const causeSec = $("#err-doc-cause-section");
+    const fixSec = $("#err-doc-fix-section");
 
-    const rawEl = $("#err-doc-raw-line");
-    if (rawEl) {
-      if (diag.rawLine) {
-        rawEl.textContent = diag.rawLine;
-        rawEl.hidden = false;
+    if (titleEl) {
+      titleEl.textContent = hasError
+        ? isEn
+          ? "🛠️ Error Root-Cause & System Health"
+          : "🛠️ วิเคราะห์สาเหตุ Error & ตรวจสุขภาพเครื่อง"
+        : isEn
+        ? "🩺 System Health & Driver Diagnostics"
+        : "🩺 ตรวจสุขภาพเครื่อง ไดรเวอร์ & ความพร้อมระบบ";
+    }
+    if (heroEl) heroEl.hidden = !hasError;
+    if (causeSec) causeSec.hidden = !hasError;
+    if (fixSec) fixSec.hidden = !hasError;
+
+    if (hasError) {
+      const snap = lastErrorDoctorSnap || {
+        phase_text: $("#phase-text")?.textContent || "",
+        error: "",
+        logs: ($("#live-log")?.textContent || "").split("\n").slice(-30),
+      };
+      const diag = diagnoseRenderError(snap);
+      if ($("#err-doc-badge")) $("#err-doc-badge").textContent = diag.badge;
+      if ($("#err-doc-headline")) $("#err-doc-headline").textContent = diag.headline;
+      if ($("#err-doc-cause-text")) $("#err-doc-cause-text").textContent = diag.cause;
+
+      const rawEl = $("#err-doc-raw-line");
+      if (rawEl) {
+        if (diag.rawLine) {
+          rawEl.textContent = diag.rawLine;
+          rawEl.hidden = false;
+        } else {
+          rawEl.textContent = "";
+          rawEl.hidden = true;
+        }
+      }
+
+      const stepsOl = $("#err-doc-steps");
+      if (stepsOl) {
+        stepsOl.innerHTML = "";
+        for (const stTxt of diag.steps || []) {
+          const li = document.createElement("li");
+          li.textContent = stTxt;
+          stepsOl.appendChild(li);
+        }
+      }
+
+      const qfRow = $("#err-doc-quickfix-row");
+      const qfBtn = $("#btn-err-doc-quickfix");
+      const qfFb = $("#err-doc-quickfix-feedback");
+      if (qfFb) {
+        qfFb.textContent = "";
+        qfFb.hidden = true;
+      }
+      if (qfRow && qfBtn && typeof diag.quickFix === "function" && diag.quickFixLabel) {
+        activeQuickFixHandler = diag.quickFix;
+        qfBtn.textContent = diag.quickFixLabel;
+        qfBtn.disabled = false;
+        qfRow.hidden = false;
       } else {
-        rawEl.textContent = "";
-        rawEl.hidden = true;
+        activeQuickFixHandler = null;
+        if (qfRow) qfRow.hidden = true;
       }
-    }
-
-    const stepsOl = $("#err-doc-steps");
-    if (stepsOl) {
-      stepsOl.innerHTML = "";
-      for (const stTxt of diag.steps || []) {
-        const li = document.createElement("li");
-        li.textContent = stTxt;
-        stepsOl.appendChild(li);
-      }
-    }
-
-    const qfRow = $("#err-doc-quickfix-row");
-    const qfBtn = $("#btn-err-doc-quickfix");
-    const qfFb = $("#err-doc-quickfix-feedback");
-    if (qfFb) {
-      qfFb.textContent = "";
-      qfFb.hidden = true;
-    }
-    if (qfRow && qfBtn && typeof diag.quickFix === "function" && diag.quickFixLabel) {
-      activeQuickFixHandler = diag.quickFix;
-      qfBtn.textContent = diag.quickFixLabel;
-      qfBtn.disabled = false;
-      qfRow.hidden = false;
-    } else {
-      activeQuickFixHandler = null;
-      if (qfRow) qfRow.hidden = true;
     }
 
     if (!errorDoctorDialog.open) {
       errorDoctorDialog.showModal();
     }
+    refreshSystemHealthInDoctor();
   }
 
-  btnErrorDoctor?.addEventListener("click", openErrorDoctorDialog);
+  btnErrorDoctor?.addEventListener("click", () => openErrorDoctorDialog({ healthOnly: false }));
 
   $("#btn-err-doc-quickfix")?.addEventListener("click", async () => {
     if (typeof activeQuickFixHandler !== "function") return;
@@ -8927,7 +10129,7 @@
     const gpuTxt = $("#gpu-badge")?.textContent?.trim() || "-";
     const vramTxt = $("#hw-vram-txt")?.textContent?.trim() || "-";
     const ramTxt = $("#hw-ram-txt")?.textContent?.trim() || "-";
-    const uiVer = state.uiVersion || "1.3.5";
+    const uiVer = state.uiVersion || "1.3.6";
     const telaVer = state.telaVersion || "0.5.26";
     const ckpt = $("#checkpoint-select")?.value || "-";
     const upSel = $("#native-upscaler-select")?.value || "off";
@@ -8982,8 +10184,23 @@
       $("#meta-elapsed").textContent = fmtMMSS(s.elapsed_s);
       $("#meta-speed").textContent = s.sec_per_step != null ? s.sec_per_step.toFixed(1) : "--";
 
+      const isEn = window.TelaI18n?.getLang() === "en";
+      const bTot = Number(s.batch_total || 1);
+      const bIdx = Number(s.batch_index || 1);
       $("#btn-start-render").disabled = s.running;
-      $("#btn-start-render").textContent = s.running ? "⏳ เรนเดอร์..." : "🚀 เรนเดอร์";
+      if (batchCountInputEl) batchCountInputEl.disabled = s.running;
+      batchCountPillEl?.classList.toggle("is-disabled", Boolean(s.running));
+      $("#btn-start-render").textContent = s.running
+        ? bTot > 1
+          ? isEn
+            ? `⏳ Batch ${bIdx}/${bTot}...`
+            : `⏳ รอบ ${bIdx}/${bTot}...`
+          : isEn
+            ? "⏳ Rendering..."
+            : "⏳ เรนเดอร์..."
+        : isEn
+          ? "🚀 Render"
+          : "🚀 เรนเดอร์";
       const stopRenderBtn = $("#btn-stop-render");
       if (stopRenderBtn) {
         stopRenderBtn.disabled = !s.running;
@@ -8994,7 +10211,6 @@
       const liveImg = $("#stage-live-preview");
       const prevBadge = $("#live-preview-badge");
       const liveSeq = Number(s.live_preview_seq || 0);
-      const isEn = window.TelaI18n?.getLang() === "en";
       if (s.running && state.livePreview && s.using_warm_engine) {
         syncStageLivePreviewVisibility(false);
         if (prevBadge) {
@@ -9012,7 +10228,7 @@
         syncStageLivePreviewVisibility(true);
       } else {
         if (prevBadge) prevBadge.textContent = "🔴 LIVE PREVIEW";
-        if (!s.running) state.lastLivePreviewSeq = 0;
+        if (!s.running || liveSeq === 0) state.lastLivePreviewSeq = 0;
         syncStageLivePreviewVisibility(false);
       }
 
@@ -9041,6 +10257,9 @@
           showOutputMedia(s.output_url, s.output_path, s.output_kind, s.output_size_label, {
             autoplay: false,
           });
+          if (s.running) {
+            loadModelsCatalog(false);
+          }
         }
       }
 
@@ -9244,6 +10463,10 @@
       const [res, wRes] = await Promise.all([fetch("/api/hardware"), fetch("/api/warm/status")]);
       const h = await res.json();
       const w = await wRes.json();
+      state.hwSnapshot = h;
+      if (h.gpu_name && !String(h.gpu_name).includes("ไม่พบ")) {
+        state.gpuInfo = { ...(state.gpuInfo || {}), name: h.gpu_name };
+      }
       applyWarmStatus(w);
       const gpuEl = $("#gpu-badge");
       if (gpuEl) gpuEl.textContent = h.gpu_name || "ไม่พบ GPU";
@@ -9273,6 +10496,9 @@
 
     state.checkpoints = data.checkpoints || [];
     state.upscalers = data.upscalers || [];
+    state.controlnets = data.controlnets || [];
+    state.platoPairs = data.plato_pairs || [];
+    state.hasFull32b = Boolean(data.has_full_32b);
     state.lorasCatalog = data.loras || [];
     state.dwdAdapters = data.dwd_adapters || [];
     state.quantizeSources = data.quantize_sources || [];
@@ -9288,6 +10514,8 @@
       applyWarmStatus(data.warm_status);
     }
     populateDwdSelect();
+    populatePlatoModeSelect();
+    populateControlnetSelect();
     if (data.system_settings) {
       state.systemSettings = { ...state.systemSettings, ...data.system_settings };
       // Restore saved UI theme (Dark / Light) across restarts & zip overwrites
@@ -10058,16 +11286,16 @@
   function getConciseCurrentUiHighlights(isEn) {
     return isEn
       ? [
-          "🛠️ Smart Error Doctor button next to Render explains causes & 1-click fixes",
-          "🔄 Automatic version check on open + ★ Confirm Update button",
+          "🔁 Custom Batch Multi-Take input auto-randomizes Seed to pick your Best Shot",
+          "🎨 Auto-converts .jfif/.bmp/.avif reference images & guards Ideogram CFG=1",
+          "🛠️ Smart Error Doctor button next to Render + automatic version check",
           "🎬 Fixed TaoMate 2K on 4-Bit models & auto VRAM guard on ≤16 GB GPUs",
-          "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner UI controls",
         ]
       : [
-          "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์ แปล Error และกดแก้ได้ในคลิกเดียว",
-          "🔄 หน้าเช็คเวอร์ชั่นตรวจให้อัตโนมัติทันที พร้อมดาวกะพริบเมื่อมีอัปเดตใหม่",
+          "🔁 ช่องกำหนดจำนวนรอบ Batch อิสระ สุ่ม Seed ต่อเนื่องอัตโนมัติไว้คัด Best Shot",
+          "🎨 แปลงรูปอ้างอิง .jfif/.bmp/.avif อัตโนมัติ และกันพลาด CFG=1 ใน Ideogram",
+          "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์ และหน้าเช็คเวอร์ชั่นอัตโนมัติ",
           "🎬 แก้บัก TaoMate 2K บนโมเดล 4-Bit และคุม VRAM อัตโนมัติกัน Error 13",
-          "⭐ จัดหมวดหมู่ 14 Preset ใหม่ แปลงไทย → Ideogram และปุ่มกระชับขึ้น",
         ];
   }
 
@@ -10077,7 +11305,7 @@
     const changedFiles = Array.isArray(info?.changed_files) ? info.changed_files : [];
     const hasNotes = Array.isArray(notes) && notes.length > 0;
     const showBox = Boolean(info && (hasNotes || changedFiles.length > 0 || !info?.has_update));
-    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.3.5"}`;
+    const verTxt = info?.latest_version ? `v${info.latest_version}` : `v${state.uiVersion || "1.3.6"}`;
 
     for (const [wrapSel, headSel, listSel] of [
       ["#sys-ui-notes-wrap", "#sys-ui-notes-heading", "#sys-ui-notes-list"],
@@ -10302,10 +11530,181 @@
   let dlPollTimer = null;
   let lastDlRunning = false;
   let lastCompletedItemsCount = 0;
+  let activeDlOptionalFilter = "all";
+  let userToggledSysReqOpen = null;
+  let userToggledSplashReqOpen = null;
+  let createDynamicParamInfoButton = null;
+
+  function syncReqDetailsHintText(detailsEl, hintEl) {
+    if (!detailsEl || !hintEl) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    hintEl.textContent = detailsEl.open
+      ? isEn
+        ? "▴ Hide"
+        : "▴ ซ่อนรายการ"
+      : isEn
+      ? "▾ View 6 Items"
+      : "▾ ดูรายการ";
+  }
+
+  $("#sys-dl-req-details")?.addEventListener("toggle", (e) => {
+    const det = e.currentTarget;
+    if (det.dataset.autoSyncing !== "1") {
+      userToggledSysReqOpen = det.open;
+    }
+    syncReqDetailsHintText(det, $("#sys-dl-req-toggle-hint"));
+  });
+
+  $("#splash-dl-req-details")?.addEventListener("toggle", (e) => {
+    const det = e.currentTarget;
+    if (det.dataset.autoSyncing !== "1") {
+      userToggledSplashReqOpen = det.open;
+    }
+    syncReqDetailsHintText(det, $("#splash-dl-req-toggle-hint"));
+  });
+
+  function setActiveDlOptionalFilter(nextFilter) {
+    activeDlOptionalFilter = nextFilter || "all";
+    $$("#sys-dl-filter-bar .dl-filter-pill").forEach((btn) => {
+      const active = btn.dataset.dlFilter === activeDlOptionalFilter;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      if (active) {
+        btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    });
+    applyDlOptionalFilterToGrid();
+  }
+
+  function applyDlOptionalFilterToGrid() {
+    const sysOptEl = $("#sys-dl-optional-list");
+    if (!sysOptEl) return;
+    const rows = [...sysOptEl.querySelectorAll(".dl-item-row[data-dl-item-id]")];
+    let visibleCount = 0;
+    for (const row of rows) {
+      const grp = row.dataset.dlGroup || "video";
+      const inst = row.classList.contains("is-installed");
+      const activeDl = row.classList.contains("is-downloading") || row.classList.contains("is-queued") || row.classList.contains("has-inline-prog");
+      let show = true;
+      if (!activeDl) {
+        if (activeDlOptionalFilter === "missing") {
+          show = !inst;
+        } else if (activeDlOptionalFilter !== "all") {
+          show = grp === activeDlOptionalFilter;
+        }
+      }
+      row.hidden = !show;
+      if (show) visibleCount += 1;
+    }
+    let emptyMsg = sysOptEl.querySelector(".dl-empty-filter-msg");
+    if (visibleCount === 0 && rows.length > 0) {
+      if (!emptyMsg) {
+        emptyMsg = document.createElement("div");
+        emptyMsg.className = "dl-empty-filter-msg";
+        sysOptEl.appendChild(emptyMsg);
+      }
+      const isEn = window.TelaI18n?.getLang() === "en";
+      emptyMsg.textContent = isEn
+        ? "🎉 All optional add-on models are already installed!"
+        : "🎉 ติดตั้งโมเดลเสริมครบทุกรายการแล้ว!";
+      emptyMsg.hidden = false;
+    } else if (emptyMsg) {
+      emptyMsg.hidden = true;
+    }
+  }
+
+  const FALLBACK_DL_ITEM_META = {
+    req_video_vae: { group: "required", short_th: "1. Video VAE (ถอดรหัสภาพ)", short_en: "1. Video VAE (3D Decoder)" },
+    req_audio_vae: { group: "required", short_th: "2. Audio VAE (เสียงพูด & ซาวด์)", short_en: "2. Audio VAE (Speech & SFX)" },
+    req_text_encoder: { group: "required", short_th: "3. Plato Key + Qwen 2B ★", short_en: "3. Plato Key + Qwen 2B ★" },
+    req_ref2va_dit: { group: "required", short_th: "4. MiniMax-H3 Ref2VA", short_en: "4. MiniMax-H3 Ref2VA" },
+    req_fast_loras: { group: "required", short_th: "5. LoRA เร่งสปีด 4–6 สเต็ป", short_en: "5. Fast 4–6 Step LoRAs" },
+    req_taeh3_preview: { group: "required", short_th: "6. TAEH3 พรีวิวสด (9.9 MB)", short_en: "6. TAEH3 Live Preview" },
+    opt_plato_2b: { group: "plato", short_th: "🪶 Plato Key + Qwen 2B ★", short_en: "🪶 Plato Key + Qwen 2B ★" },
+    opt_plato_8b: { group: "plato", short_th: "🪶 Plato Key + Qwen 8B", short_en: "🪶 Plato Key + Qwen 8B" },
+    opt_controlnet_union2: { group: "video", short_th: "🕹️ ControlNet คุมท่าทาง v2", short_en: "🕹️ ControlNet-Union v2" },
+    opt_fl2va_bundle: { group: "video", short_th: "🎞️ FL2VA / T2V & ต่อคลิป", short_en: "🎞️ FL2VA / T2V & Extend" },
+    opt_relayvsr_x2: { group: "upscale", short_th: "⚡ RelayVSR ×2 ขยายชัดไว", short_en: "⚡ RelayVSR ×2 Upscaler" },
+    opt_taomate_2k: { group: "upscale", short_th: "🎬 TaoMate อัพสเกล 2K", short_en: "🎬 TaoMate 2K Upscaler" },
+    opt_h3_image_bundle: { group: "image", short_th: "🖼️ H3-Image ภาพนิ่ง 16MP", short_en: "🖼️ H3-Image 16MP Pack" },
+    opt_ideogram_46: { group: "image", short_th: "🎨 Ideogram 4.6 ภาพ & ป้ายคำ", short_en: "🎨 Ideogram 4.6 Suite" },
+    opt_seedvr2_3b: { group: "upscale", short_th: "✨ SeedVR2 3B อัพสเกลผิวเนียน", short_en: "✨ SeedVR2 3B Upscaler" },
+    opt_seedvr2_7b: { group: "upscale", short_th: "💎 SeedVR2 7B Sharp ชัดสุด", short_en: "💎 SeedVR2 7B Sharp" },
+    opt_relayvsr_x4: { group: "upscale", short_th: "🚀 RelayVSR ×4 ขยาย 4K", short_en: "🚀 RelayVSR ×4 (4K)" },
+    opt_viggle_remake: { group: "video", short_th: "🎭 Viggle สลับตัวละคร", short_en: "🎭 Viggle Character Swap" },
+    opt_viggle_edit: { group: "video", short_th: "✂️ Viggle Edit แก้/ลบในคลิป", short_en: "✂️ Viggle Remake Edit" },
+    opt_pih3_dwd: { group: "video", short_th: "⚡ พรีวิวด่วน 2–4 สเต็ป", short_en: "⚡ Fast 2–4 Step DWD" },
+    opt_video_vae_fp16: { group: "video", short_th: "💎 Video VAE FP16 สีเนียน", short_en: "💎 Video VAE FP16" },
+  };
+
+  function resolveDlItemGroup(it) {
+    return it?.group || FALLBACK_DL_ITEM_META[it?.id]?.group || it?.category || "video";
+  }
+
+  function updateDlFilterPillCounts(optItems) {
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const list = Array.isArray(optItems) ? optItems : [];
+    const counts = {
+      all: list.length,
+      plato: list.filter((it) => resolveDlItemGroup(it) === "plato").length,
+      video: list.filter((it) => resolveDlItemGroup(it) === "video").length,
+      image: list.filter((it) => resolveDlItemGroup(it) === "image").length,
+      upscale: list.filter((it) => resolveDlItemGroup(it) === "upscale").length,
+      missing: list.filter((it) => !it.installed).length,
+    };
+    const labels = isEn
+      ? {
+          all: `All (${counts.all})`,
+          plato: `🪶 Plato Key (${counts.plato})`,
+          video: `🎬 Video (${counts.video})`,
+          image: `🖼️ Image (${counts.image})`,
+          upscale: `⚡ Upscale (${counts.upscale})`,
+          missing: `⬇ Not Installed (${counts.missing})`,
+        }
+      : {
+          all: `ทั้งหมด (${counts.all})`,
+          plato: `🪶 Plato Key (${counts.plato})`,
+          video: `🎬 วิดีโอ (${counts.video})`,
+          image: `🖼️ ภาพนิ่ง (${counts.image})`,
+          upscale: `⚡ อัพสเกล (${counts.upscale})`,
+          missing: `⬇ ยังไม่มี (${counts.missing})`,
+        };
+    $$("#sys-dl-filter-bar .dl-filter-pill").forEach((btn) => {
+      const key = btn.dataset.dlFilter;
+      if (key && labels[key]) btn.textContent = labels[key];
+    });
+  }
+
+  $$("#sys-dl-filter-bar .dl-filter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setActiveDlOptionalFilter(btn.dataset.dlFilter || "all");
+    });
+  });
+
+  function revealHighlightedDownloadItem(itemId) {
+    if (!itemId) return;
+    const item = (state.downloadCatalog?.items || []).find((it) => it.id === itemId);
+    if (item?.category === "required") {
+      const reqDet = $("#sys-dl-req-details");
+      if (reqDet && !reqDet.open) {
+        reqDet.open = true;
+      }
+    } else if (activeDlOptionalFilter !== "all") {
+      setActiveDlOptionalFilter("all");
+    }
+    const rowEl = document.querySelector(`#sys-tab-panel-downloads [data-dl-item-id="${CSS.escape(itemId)}"]`);
+    if (rowEl) {
+      rowEl.hidden = false;
+      rowEl.classList.add("is-dl-highlighted");
+      rowEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setTimeout(() => rowEl.classList.remove("is-dl-highlighted"), 2400);
+    }
+  }
 
   function syncHfTokenStatusUI(cfg = state.systemSettings) {
     const inp = $("#sys-hf-token-input");
     const clrBtn = $("#btn-clear-hf-token");
+    const savedBadge = $("#sys-hf-saved-badge");
     const hasTok = Boolean(cfg?.has_hf_token);
     const masked = cfg?.hf_token_masked || "";
     if (inp) {
@@ -10317,6 +11716,10 @@
       }
     }
     if (clrBtn) clrBtn.hidden = !hasTok;
+    if (savedBadge) {
+      savedBadge.hidden = !hasTok;
+      savedBadge.textContent = window.TelaI18n?.getLang() === "en" ? "✓ Saved" : "✓ บันทึกแล้ว";
+    }
   }
 
   function formatSizeLabel(bytesNum) {
@@ -10397,39 +11800,17 @@
     const missingReq = items.filter((it) => it.category === "required" && !it.installed);
     const missingReqBytes = missingReq.reduce((acc, it) => acc + Number(it.missing_bytes || 0), 0);
 
-    // Selected uninstalled items across Required + Optional
-    const selectedUninstalled = items.filter(
-      (it) =>
-        !it.installed &&
-        (it.category === "required"
-          ? state.selectedRequiredDlIds.has(it.id)
-          : state.selectedOptionalDlIds.has(it.id))
-    );
-    const selBytes = selectedUninstalled.reduce((acc, it) => acc + Number(it.missing_bytes || 0), 0);
-    const selectedOptOnly = items.filter((it) => !it.installed && it.category === "optional" && state.selectedOptionalDlIds.has(it.id));
-    const selOptBytes = selectedOptOnly.reduce((acc, it) => acc + Number(it.missing_bytes || 0), 0);
-
     const btnSysReq = $("#btn-sys-download-required");
     if (btnSysReq) {
       if (cat.required_ready) {
+        btnSysReq.hidden = true;
         btnSysReq.disabled = true;
-        btnSysReq.textContent = isEn ? "✓ All Required Models Installed" : "✓ โมเดลจำเป็นครบทุกไฟล์แล้ว";
       } else {
+        btnSysReq.hidden = false;
         btnSysReq.disabled = Boolean(isRunning);
         btnSysReq.textContent = isEn
           ? `⬇ Download Missing Required (${missingReq.length} · ~${formatSizeLabel(missingReqBytes)})`
           : `⬇ โหลดโมเดลจำเป็นที่ยังขาด (${missingReq.length} ชุด · ~${formatSizeLabel(missingReqBytes)})`;
-      }
-    }
-
-    const btnSysOpt = $("#btn-sys-download-selected");
-    if (btnSysOpt) {
-      btnSysOpt.hidden = selectedOptOnly.length === 0;
-      btnSysOpt.disabled = selectedOptOnly.length === 0;
-      if (selectedOptOnly.length > 0) {
-        btnSysOpt.textContent = isEn
-          ? `⬇ Download Checked (${selectedOptOnly.length} · ~${formatSizeLabel(selOptBytes)})`
-          : `⬇ โหลดที่ติ๊กพร้อมกัน (${selectedOptOnly.length} ชุด · ~${formatSizeLabel(selOptBytes)})`;
       }
     }
 
@@ -10438,21 +11819,16 @@
       if (isRunning) {
         btnSplashStart.disabled = true;
         btnSplashStart.textContent = isEn ? "⏳ Downloading Models..." : "⏳ กำลังดาวน์โหลดโมเดลอัตโนมัติ...";
-      } else if (selectedUninstalled.length > 0) {
+      } else if (missingReq.length > 0) {
         btnSplashStart.disabled = false;
         btnSplashStart.textContent = isEn
-          ? `⬇ Auto-Download Selected Models (${selectedUninstalled.length} · ~${formatSizeLabel(selBytes)})`
-          : `⬇ ดาวน์โหลดโมเดลอัตโนมัติ (${selectedUninstalled.length} ชุด · ~${formatSizeLabel(selBytes)})`;
-      } else if (cat.required_ready) {
+          ? `⬇ Auto-Download Missing Required (${missingReq.length} · ~${formatSizeLabel(missingReqBytes)})`
+          : `⬇ ดาวน์โหลดโมเดลจำเป็นที่ยังขาด (${missingReq.length} ชุด · ~${formatSizeLabel(missingReqBytes)})`;
+      } else {
         btnSplashStart.disabled = false;
         btnSplashStart.textContent = isEn
           ? "🚀 All Required Models Ready — Enter Studio"
           : "🚀 โมเดลจำเป็นครบแล้ว — เข้าใช้งานโปรแกรมทันที";
-      } else {
-        btnSplashStart.disabled = false;
-        btnSplashStart.textContent = isEn
-          ? "⬇ Select Models to Download"
-          : "⬇ เลือกโมเดลที่ต้องการดาวน์โหลด";
       }
     }
   }
@@ -10460,8 +11836,10 @@
   function buildDownloadItemCard(item, scopePrefix) {
     const isEn = window.TelaI18n?.getLang() === "en";
     const row = document.createElement("div");
+    const fbMeta = FALLBACK_DL_ITEM_META[item.id] || {};
     row.className = "dl-item-row" + (item.installed ? " is-installed" : "");
     row.dataset.dlItemId = item.id;
+    row.dataset.dlGroup = resolveDlItemGroup(item);
 
     const mainLine = document.createElement("div");
     mainLine.className = "dl-item-main";
@@ -10469,69 +11847,38 @@
     const left = document.createElement("div");
     left.className = "dl-item-left";
 
-    const chk = document.createElement("input");
-    chk.type = "checkbox";
-    const itemTitleStr = isEn ? item.title_en || item.title_th : item.title_th;
-    chk.setAttribute("aria-label", itemTitleStr);
-    const isReq = item.category === "required";
-    if (item.installed) {
-      chk.checked = true;
-      chk.disabled = true;
-    } else {
-      chk.checked = isReq ? state.selectedRequiredDlIds.has(item.id) : state.selectedOptionalDlIds.has(item.id);
-      chk.addEventListener("change", () => {
-        const targetSet = isReq ? state.selectedRequiredDlIds : state.selectedOptionalDlIds;
-        if (chk.checked) targetSet.add(item.id);
-        else targetSet.delete(item.id);
-        $$(`[data-dl-item-id="${item.id}"] input[type="checkbox"]`).forEach((other) => {
-          if (other !== chk && !other.disabled) other.checked = chk.checked;
-        });
-        if (!isReq) {
-          const optArr = [...state.selectedOptionalDlIds];
-          state.systemSettings.selected_optional_downloads = optArr;
-          try {
-            localStorage.setItem("selected-optional-downloads", JSON.stringify(optArr));
-          } catch {}
-          fetch("/api/ui-prefs", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ selected_optional_downloads: optArr }),
-          }).catch(() => {});
-        }
-        syncDownloadActionButtons();
-      });
-    }
+    const shortTitleStr = isEn
+      ? item.short_en || fbMeta.short_en || item.title_en || item.title_th
+      : item.short_th || fbMeta.short_th || item.title_th;
+    const fullTitleTh = item.title_th || shortTitleStr;
+    const fullTitleEn = item.title_en || item.title_th || shortTitleStr;
 
-    const info = document.createElement("div");
-    info.className = "dl-item-info";
-
-    const titleLine = document.createElement("div");
-    titleLine.className = "dl-item-title-line";
     const titleTxt = document.createElement("span");
-    titleTxt.textContent = itemTitleStr;
-    titleLine.appendChild(titleTxt);
+    titleTxt.className = "dl-item-title-txt";
+    titleTxt.textContent = shortTitleStr;
+    left.appendChild(titleTxt);
 
-    if (item.gated) {
-      const gateTag = document.createElement("span");
-      gateTag.className = "dl-size-pill mono";
-      gateTag.textContent = "🔑 HF Token";
-      titleLine.appendChild(gateTag);
+    // Wire `ⓘ` Toggletip button to shared `#param-help-popover` (full description + installed filename / file size)
+    if (typeof createDynamicParamInfoButton === "function") {
+      const sizeStr = formatSizeLabel(item.total_bytes);
+      const filesCnt = (item.files || []).length;
+      const recTh = item.installed && item.found_summary
+        ? `✓ พบไฟล์ในเครื่อง: ${item.found_summary}`
+        : `📦 ขนาดรวมประมาณ ${sizeStr} (${filesCnt} ไฟล์)`;
+      const recEn = item.installed && item.found_summary
+        ? `✓ Found on disk: ${item.found_summary}`
+        : `📦 Approx. download size: ${sizeStr} (${filesCnt} file${filesCnt > 1 ? "s" : ""})`;
+      const helpKey = `dl_item_${scopePrefix}_${item.id}`;
+      const infoBtn = createDynamicParamInfoButton(helpKey, {
+        title_th: fullTitleTh,
+        title_en: fullTitleEn,
+        desc_th: item.desc_th || "",
+        desc_en: item.desc_en || item.desc_th || "",
+        rec_th: recTh,
+        rec_en: recEn,
+      });
+      if (infoBtn) left.appendChild(infoBtn);
     }
-
-    const descEl = document.createElement("div");
-    descEl.className = "dl-item-desc";
-    descEl.textContent = isEn ? item.desc_en || item.desc_th : item.desc_th;
-
-    info.append(titleLine, descEl);
-
-    if (item.found_summary) {
-      const foundEl = document.createElement("div");
-      foundEl.className = "dl-item-found mono";
-      foundEl.textContent = isEn ? `✓ Found: ${item.found_summary}` : `✓ พบไฟล์ในเครื่อง: ${item.found_summary}`;
-      info.appendChild(foundEl);
-    }
-
-    left.append(chk, info);
 
     const right = document.createElement("div");
     right.className = "dl-item-right";
@@ -10543,38 +11890,45 @@
 
     const stPill = document.createElement("span");
     const needsToken = Boolean(item.gated && !item.installed && !state.downloadCatalog?.has_hf_token);
+    const instCnt = (item.files || []).filter((f) => f.installed).length;
+    const totCnt = (item.files || []).length;
+    const isPartialMissing = !item.installed && instCnt > 0 && instCnt < totCnt;
+
     let basePillClass = "dl-status-pill is-missing";
     let basePillText = "";
+    let basePillHidden = false;
     if (item.installed) {
       basePillClass = "dl-status-pill is-ok";
-      basePillText = isEn ? "✓ Installed" : "✓ มีในเครื่องแล้ว";
-    } else if (needsToken) {
-      basePillClass = "dl-status-pill is-gated";
-      basePillText = isEn ? "🔒 HF Token Needed" : "🔒 ต้องใส่ HF Token";
+      basePillText = isEn ? "✓ Ready" : "✓ มีแล้ว";
+    } else if (isPartialMissing) {
+      basePillClass = "dl-status-pill is-missing";
+      basePillText = isEn ? `Missing ${totCnt - instCnt}/${totCnt}` : `ขาด ${totCnt - instCnt}/${totCnt}`;
     } else {
-      const instCnt = (item.files || []).filter((f) => f.installed).length;
-      const totCnt = (item.files || []).length;
-      basePillText =
-        instCnt > 0 && instCnt < totCnt
-          ? isEn
-            ? `⬇ Missing ${totCnt - instCnt}/${totCnt}`
-            : `⬇ ขาด ${totCnt - instCnt}/${totCnt} ไฟล์`
-          : isEn
-          ? "⬇ Not Downloaded"
-          : "⬇ ยังไม่มีไฟล์";
+      // Keep idle uninstalled cards sleek — the 1-click `⬇ โหลด` button already communicates action cleanly
+      basePillHidden = true;
     }
     stPill.className = basePillClass;
     stPill.textContent = basePillText;
+    stPill.hidden = basePillHidden;
     stPill.dataset.baseClass = basePillClass;
     stPill.dataset.baseText = basePillText;
+    stPill.dataset.baseHidden = basePillHidden ? "1" : "0";
     right.appendChild(stPill);
 
-    // Direct 1-click Download button (no checkbox tick needed!) + Inline Pause button
+    // Direct 1-click Download button + Inline Pause button
     if (!item.installed) {
       const oneBtn = document.createElement("button");
       oneBtn.type = "button";
       oneBtn.className = "btn-add-emerald dl-row-action-btn";
-      oneBtn.textContent = isEn ? "⬇ Download" : "⬇ โหลด";
+      const dlLabel = needsToken
+        ? isEn
+          ? "🔑 Download"
+          : "🔑 โหลด"
+        : isEn
+        ? "⬇ Download"
+        : "⬇ โหลด";
+      oneBtn.textContent = dlLabel;
+      oneBtn.dataset.baseLabel = dlLabel;
       oneBtn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -10587,7 +11941,7 @@
           if (det) det.open = true;
           $("#sys-hf-token-input")?.focus();
           alert(
-            "โมเดล Ideogram 4.6 dev ต้องกดยอมรับสิทธิ์บน HuggingFace และวางรหัส Access Token (hf_...) ในช่อง '🔑 ตั้งค่า HuggingFace Token' ด้านบนก่อนกดดาวน์โหลดครับ"
+            "โมเดล Ideogram 4.6 dev ต้องกดยอมรับสิทธิ์บน HuggingFace และวางรหัส Access Token (hf_...) ในช่อง '🔑 HuggingFace Token' ด้านล่างก่อนกดดาวน์โหลดครับ"
           );
           return;
         }
@@ -10668,34 +12022,54 @@
     }
 
     const items = Array.isArray(cat.items) ? cat.items : [];
-    // Initialize default checkbox state: all missing required items checked by default!
-    const validReqIds = new Set();
-    items.forEach((it) => {
-      if (it.category === "required" && !it.installed) {
-        validReqIds.add(it.id);
-        if (!state.dlSelectionInitialized) {
-          state.selectedRequiredDlIds.add(it.id);
-        }
-      }
-    });
-    // Ensure newly uncovered missing required items (e.g. after switching profile) are selected
-    validReqIds.forEach((id) => {
-      if (!state.selectedRequiredDlIds.has(id) && !state.dlSelectionInitialized) {
-        state.selectedRequiredDlIds.add(id);
-      }
-    });
-    state.dlSelectionInitialized = true;
 
     const reqBadgeTxt = cat.required_ready
       ? isEn
         ? `✓ ${cat.required_ready_count}/${cat.required_total_count} Ready`
-        : `✓ ${cat.required_ready_count}/${cat.required_total_count} พร้อมใช้งาน`
+        : `✓ ${cat.required_ready_count}/${cat.required_total_count} พร้อมใช้`
       : isEn
-      ? `${cat.required_ready_count}/${cat.required_total_count} Ready · Missing ~${cat.required_missing_gb} GB`
-      : `พร้อมแล้ว ${cat.required_ready_count}/${cat.required_total_count} · ขาดอีก ~${cat.required_missing_gb} GB`;
+      ? `${cat.required_ready_count}/${cat.required_total_count} · Missing ~${cat.required_missing_gb} GB`
+      : `มีแล้ว ${cat.required_ready_count}/${cat.required_total_count} · ขาด ~${cat.required_missing_gb} GB`;
 
     if ($("#sys-dl-req-badge")) $("#sys-dl-req-badge").textContent = reqBadgeTxt;
     if ($("#splash-dl-req-badge")) $("#splash-dl-req-badge").textContent = reqBadgeTxt;
+
+    const reqHeadTxt = cat.required_ready
+      ? isEn
+        ? "✅ 1. Core Required Models Ready"
+        : "✅ 1. โมเดลหลักพร้อมใช้งานครบแล้ว"
+      : isEn
+      ? "📦 1. Core Required Models"
+      : "📦 1. โมเดลหลักที่จำเป็น";
+    if ($("#sys-dl-req-heading")) $("#sys-dl-req-heading").textContent = reqHeadTxt;
+    if ($("#splash-dl-req-heading")) {
+      $("#splash-dl-req-heading").textContent = cat.required_ready
+        ? isEn
+          ? "✅ Core Required Models Ready"
+          : "✅ โมเดลหลักพร้อมใช้งานครบแล้ว"
+        : isEn
+        ? "📦 Core Required Models"
+        : "📦 โมเดลหลักที่จำเป็นเพื่อเริ่มใช้งาน";
+    }
+
+    // Auto-collapse Required block when 6/6 installed (unless user manually toggled it or a required download is active)
+    const reqActiveDl = items.some(
+      (it) => it.category === "required" && cat.download_status?.running && cat.download_status?.current_item_id === it.id
+    );
+    for (const [detEl, hintEl, userPref] of [
+      [$("#sys-dl-req-details"), $("#sys-dl-req-toggle-hint"), userToggledSysReqOpen],
+      [$("#splash-dl-req-details"), $("#splash-dl-req-toggle-hint"), userToggledSplashReqOpen],
+    ]) {
+      if (!detEl) continue;
+      detEl.classList.toggle("is-all-ready", Boolean(cat.required_ready));
+      const desiredOpen = !cat.required_ready || reqActiveDl ? true : userPref !== null ? userPref : false;
+      if (detEl.open !== desiredOpen) {
+        detEl.dataset.autoSyncing = "1";
+        detEl.open = desiredOpen;
+        detEl.dataset.autoSyncing = "";
+      }
+      syncReqDetailsHintText(detEl, hintEl);
+    }
 
     const gpuSum = $("#splash-gpu-summary");
     if (gpuSum) {
@@ -10717,6 +12091,8 @@
     const reqItems = items.filter((it) => it.category === "required");
     const optItems = items.filter((it) => it.category === "optional");
 
+    updateDlFilterPillCounts(optItems);
+
     const sysReqEl = $("#sys-dl-required-list");
     const sysOptEl = $("#sys-dl-optional-list");
     const spReqEl = $("#splash-dl-required-list");
@@ -10729,6 +12105,7 @@
     if (sysOptEl) {
       sysOptEl.innerHTML = "";
       optItems.forEach((it) => sysOptEl.appendChild(buildDownloadItemCard(it, "sys")));
+      applyDlOptionalFilterToGrid();
     }
     if (spReqEl) {
       spReqEl.innerHTML = "";
@@ -10757,14 +12134,9 @@
     const res = await fetch(`/api/downloads/catalog?${qs.toString()}`, { cache: "no-store" });
     const data = await res.json();
     if (data.ok) {
-      // Reset required selection when changing profile so newly missing required files are auto-checked
       if (profileOverride) {
-        state.selectedRequiredDlIds.clear();
-        (data.items || []).forEach((it) => {
-          if (it.category === "required" && !it.installed) {
-            state.selectedRequiredDlIds.add(it.id);
-          }
-        });
+        userToggledSysReqOpen = null;
+        userToggledSplashReqOpen = null;
       }
       renderDownloadCatalogUI(data);
     }
@@ -10806,9 +12178,11 @@
       const etaEl = row.querySelector(".dl-inline-eta");
 
       if (isCurrent && st.running) {
-        row.classList.add("is-downloading");
+        row.classList.add("is-downloading", "has-inline-prog");
         row.classList.remove("is-queued");
+        row.hidden = false;
         if (stPill) {
+          stPill.hidden = false;
           stPill.className = "dl-status-pill is-active-dl mono";
           stPill.textContent = `⏳ ${itemPct.toFixed(1)}%`;
         }
@@ -10829,22 +12203,25 @@
           }
         }
       } else if (isQueued) {
-        row.classList.remove("is-downloading");
+        row.classList.remove("is-downloading", "has-inline-prog");
         row.classList.add("is-queued");
+        row.hidden = false;
         if (stPill) {
+          stPill.hidden = false;
           stPill.className = "dl-status-pill is-queued";
-          stPill.textContent = isEn ? "⏳ Queued" : "⏳ รอคิวโหลด";
+          stPill.textContent = isEn ? "⏳ Queued" : "⏳ รอคิว";
         }
         if (oneBtn) {
-          oneBtn.hidden = false;
-          oneBtn.disabled = true;
-          oneBtn.textContent = isEn ? "Queued" : "ในคิว";
+          oneBtn.hidden = true;
         }
         if (stopBtn) stopBtn.hidden = true;
         if (inlineProg) inlineProg.hidden = true;
       } else if (isCurrent && !st.running && (st.phase === "stopped" || st.phase === "error")) {
         row.classList.remove("is-downloading", "is-queued");
+        row.classList.add("has-inline-prog");
+        row.hidden = false;
         if (stPill) {
+          stPill.hidden = false;
           stPill.className = stPill.dataset.baseClass || "dl-status-pill is-missing";
           stPill.textContent =
             st.phase === "stopped"
@@ -10885,21 +12262,23 @@
           }
         }
       } else {
-        row.classList.remove("is-downloading", "is-queued");
+        row.classList.remove("is-downloading", "is-queued", "has-inline-prog");
         if (stPill && stPill.dataset.baseClass) {
           stPill.className = stPill.dataset.baseClass;
           stPill.textContent = stPill.dataset.baseText || stPill.textContent;
+          stPill.hidden = stPill.dataset.baseHidden === "1";
         }
         if (oneBtn) {
           oneBtn.hidden = false;
           oneBtn.disabled = false;
-          oneBtn.textContent = isEn ? "⬇ Download" : "⬇ โหลด";
+          oneBtn.textContent = oneBtn.dataset.baseLabel || (isEn ? "⬇ Download" : "⬇ โหลด");
         }
         if (stopBtn) stopBtn.hidden = true;
         if (inlineProg) inlineProg.hidden = true;
       }
     });
 
+    applyDlOptionalFilterToGrid();
     syncDownloadActionButtons(Boolean(st.running));
   }
 
@@ -10959,8 +12338,14 @@
     // Optimistically unfold inline progress right under the clicked item immediately (0ms feedback)
     if (!lastDlRunning && itemIds.length > 0) {
       const firstId = itemIds[0];
+      const firstItem = (state.downloadCatalog?.items || []).find((it) => it.id === firstId);
+      if (firstItem?.category === "required") {
+        if ($("#sys-dl-req-details")) $("#sys-dl-req-details").open = true;
+        if ($("#splash-dl-req-details")) $("#splash-dl-req-details").open = true;
+      }
       $$(`.dl-item-row[data-dl-item-id="${firstId}"]`).forEach((row) => {
-        row.classList.add("is-downloading");
+        row.classList.add("is-downloading", "has-inline-prog");
+        row.hidden = false;
         const inlineProg = row.querySelector(".dl-item-inline-prog");
         const fileEl = row.querySelector(".dl-inline-file");
         const oneBtn = row.querySelector(".dl-row-action-btn");
@@ -11204,24 +12589,14 @@
   $("#btn-splash-start-dl")?.addEventListener("click", () => {
     const cat = state.downloadCatalog;
     if (!cat) return;
-    const ids = (cat.items || [])
-      .filter(
-        (it) =>
-          !it.installed &&
-          (it.category === "required"
-            ? state.selectedRequiredDlIds.has(it.id)
-            : state.selectedOptionalDlIds.has(it.id))
-      )
+    const missingReqIds = (cat.items || [])
+      .filter((it) => it.category === "required" && !it.installed)
       .map((it) => it.id);
-    if (ids.length === 0 && cat.required_ready) {
+    if (missingReqIds.length === 0) {
       closeSplashCleanly();
       return;
     }
-    if (ids.length === 0) {
-      alert("กรุณาติ๊กเลือกโมเดลที่ต้องการดาวน์โหลดอย่างน้อย 1 รายการครับ");
-      return;
-    }
-    startModelDownload(ids, $("#splash-dl-profile-select")?.value || cat.profile || "int4");
+    startModelDownload(missingReqIds, $("#splash-dl-profile-select")?.value || cat.profile || "int4");
   });
 
   $("#splash-dl-profile-select")?.addEventListener("change", (e) => {
@@ -11275,17 +12650,13 @@
     }
   });
 
-  $("#btn-sys-download-selected")?.addEventListener("click", () => {
-    const cat = state.downloadCatalog;
-    if (!cat) return;
-    const optIds = (cat.items || [])
-      .filter((it) => !it.installed && it.category === "optional" && state.selectedOptionalDlIds.has(it.id))
-      .map((it) => it.id);
-    if (optIds.length === 0) {
-      alert("กรุณาติ๊กเลือกโมเดลทางเลือก / เสริม ที่ต้องการดาวน์โหลดก่อนครับ");
-      return;
+  window.addEventListener("tela:langchange", () => {
+    if (state.downloadCatalog) {
+      renderDownloadCatalogUI(state.downloadCatalog);
     }
-    startModelDownload(optIds, $("#sys-dl-profile-select")?.value || cat.profile || "int4");
+    populatePlatoModeSelect();
+    populateControlnetSelect();
+    syncHfTokenStatusUI(state.systemSettings);
   });
 
   $("#btn-sys-stop-dl")?.addEventListener("click", stopModelDownload);
@@ -11385,8 +12756,14 @@
       video_codec: $("#video-codec-select")?.value || "libx264",
       vae_video_dec: $("#vae-video-dec-select")?.value || "auto",
       text_quant: $("#text-quant-select")?.value || "auto",
+      plato_mode: $("#plato-mode-select")?.value || "auto_plato",
       guidance: $("#guidance-select")?.value || "linear",
       slg: ($("#slg-input")?.value || "off").trim(),
+      controlnet_enabled: Boolean($("#chk-controlnet-enabled")?.checked),
+      controlnet_model: $("#controlnet-model-select")?.value || "",
+      controlnet_strength: Number($("#controlnet-strength-input")?.value ?? 1.0),
+      controlnet_start: Number($("#controlnet-start-input")?.value ?? 0.0),
+      controlnet_end: Number($("#controlnet-end-input")?.value ?? 1.0),
       last_sys_tab: activeSysTabBtn?.dataset?.sysTab || "api",
       quant_fmt: $("#quant-fmt-select")?.value || "",
     };
@@ -11529,8 +12906,24 @@
     setSelectIfValid("#video-codec-select", wp.video_codec);
     setSelectIfValid("#vae-video-dec-select", wp.vae_video_dec);
     setSelectIfValid("#text-quant-select", wp.text_quant);
+    setSelectIfValid("#plato-mode-select", wp.plato_mode);
+    syncPlatoPromoVisibility();
     setSelectIfValid("#guidance-select", wp.guidance);
     if (wp.slg && $("#slg-input")) $("#slg-input").value = String(wp.slg);
+    if (typeof wp.controlnet_enabled === "boolean" && $("#chk-controlnet-enabled")) {
+      $("#chk-controlnet-enabled").checked = wp.controlnet_enabled;
+    }
+    setSelectIfValid("#controlnet-model-select", wp.controlnet_model);
+    if (wp.controlnet_strength != null && $("#controlnet-strength-input")) {
+      $("#controlnet-strength-input").value = String(wp.controlnet_strength);
+    }
+    if (wp.controlnet_start != null && $("#controlnet-start-input")) {
+      $("#controlnet-start-input").value = String(wp.controlnet_start);
+    }
+    if (wp.controlnet_end != null && $("#controlnet-end-input")) {
+      $("#controlnet-end-input").value = String(wp.controlnet_end);
+    }
+    updateInpaintAndVigglePills();
     setSelectIfValid("#quant-fmt-select", wp.quant_fmt);
 
     if (wp.last_sys_tab && ["api", "downloads", "paths", "quant"].includes(wp.last_sys_tab)) {
@@ -12539,6 +13932,14 @@
       desc_en: `Inserts " || " to divide dialogue and action across 20–60s long-take windows so lines don't repeat.`,
       rec_en: `★ Recommended: Use on 20s–60s long-take videos (~10–15 seconds of dialogue per beat).`,
     },
+    btn_random_prompt: {
+      title_th: `สุ่มไอเดียเด็ด + สุ่มความยาวตามกำลังการ์ดจอ (สูงสุด 120s)`,
+      desc_th: `สุ่มบทฉากระดับโชว์รีลพร้อมเช็ครุ่นการ์ดจอ / VRAM และ RAM ของเครื่อง เพื่อสุ่มความยาวคลิปในช่วงที่การ์ดจอไหว (ตั้งแต่ 3–6s บนการ์ดเริ่มต้น ไปจนถึง 120s บนการ์ดแรง 24GB+) และจับคู่ตัวอัพสเกลที่ไม่ทำให้แรมเต็มอัตโนมัติ`,
+      rec_th: `★ แนะนำ: กดซ้ำเพื่อสุ่มทั้งฉากและเวลาใหม่ได้เรื่อยๆ แล้วกด "✨ แปลงไทย → H3 Prompt" ต่อได้ทันที`,
+      title_en: `Random Idea + GPU-Matched Random Duration (Up to 120s)`,
+      desc_en: `Picks a showreel prompt and checks your GPU model, free VRAM, and RAM to roll a random OOM-safe duration matched to your hardware (up to 120s on 24GB+ GPUs) with safe upscaler pairing.`,
+      rec_en: `★ Recommended: Click repeatedly to roll new scenes and durations; convert with "✨ Thai → H3 Prompt" if needed.`,
+    },
     btn_convert_thai: {
       title_th: `แปลงไทย → H3 Prompt / คืนพร้อมต์ไทย`,
       desc_th: `คลิกเพื่อแปลงคำบรรยายภาษาไทยเป็นโครงสร้าง H3 Prompt และคลิกปุ่มเดิมซ้ำ ("↩ คืนพร้อมต์ไทย") เพื่อสลับกลับเป็นข้อความไทยต้นฉบับ`,
@@ -12971,6 +14372,22 @@
       desc_en: `Optionally fuses a single LoRA directly into the converted 4-bit weights.`,
       rec_en: `★ Recommended: Keep "Do not bake LoRA" so you can swap LoRAs freely per project.`,
     },
+    "plato-mode-select": {
+      title_th: `สมองแปลภาษา Plato Key (ประหยัดแรม & เร็วขึ้น 4×)`,
+      desc_th: `ใช้โมเดล Qwen3-VL 2B/8B คู่กับไฟล์ตัวแปลง Plato Key แทนตัวใหญ่ 32B (ลดพื้นที่จาก 15–27 GB เหลือเพียง 4.3 GB และอ่าน Prompt ไวขึ้น ~4 เท่า)`,
+      rec_th: `★ แนะนำ: เลือก "🪶 Plato Key อัตโนมัติ" (หากเน้นเสียงพูดไทยยาวๆ หรือใบหน้าหลายตัวละครเป๊ะสูงสุด ให้สลับเป็น "💎 Qwen3-VL 32B เต็มพิกัด")`,
+      title_en: `Plato Key Compact Text Encoder`,
+      desc_en: `Projects compact Qwen3-VL 2B/8B models into MiniMax-H3's 32B space (4.3 GB vs 27 GB, ~4× faster cold prompt encode).`,
+      rec_en: `★ Recommended: Keep "🪶 Plato Key Auto" (switch to "💎 Full Qwen3-VL 32B" when maximum multi-character/dialogue fidelity is needed).`,
+    },
+    controlnet_card: {
+      title_th: `ControlNet คุมท่าทาง / โครงร่าง (Pose · Depth · Canny)`,
+      desc_th: `บังคับท่าทางตัวละคร ความลึกฉาก หรือเส้นขอบตามคลิป/ภาพไกด์ด้วยโมเดล MiniMax-H3 Fun ControlNet-Union v2`,
+      rec_th: `★ แนะนำ: ใช้ความแรง 1.00 ช่วง 0.00–1.00 คู่กับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8`,
+      title_en: `ControlNet Structure Control (Pose · Depth · Canny)`,
+      desc_en: `Locks motion, depth, or edges to a guide video/image via MiniMax-H3 Fun ControlNet-Union v2.`,
+      rec_en: `★ Recommended: Strength 1.00 (0.00–1.00) paired with an INT8 H3 video checkpoint.`,
+    },
     "quant-out-name": {
       title_th: `ชื่อไฟล์โมเดล 4-Bit ผลลัพธ์`,
       desc_th: `ชื่อไฟล์ .safetensors ใหม่ที่จะถูกบันทึกไว้ในโฟลเดอร์ models\\diffusion_models`,
@@ -13159,6 +14576,12 @@
       return btn;
     };
 
+    createDynamicParamInfoButton = (key, entry) => {
+      if (!key || !entry) return null;
+      PARAM_HELP_CATALOG[key] = entry;
+      return createInfoBtn(key);
+    };
+
     // 1. Wire existing #btn-res-info button in index.html + hover help on action buttons
     const existingResBtn = $("#btn-res-info");
     if (existingResBtn) {
@@ -13225,6 +14648,7 @@
     });
     wireHoverHelpOnActionButton($("#btn-toggle-storyboard"), "btn_storyboard");
     wireHoverHelpOnActionButton($("#btn-insert-beat"), "btn_insert_beat");
+    wireHoverHelpOnActionButton($("#btn-random-prompt"), "btn_random_prompt");
     wireHoverHelpOnActionButton($("#btn-convert-thai"), "btn_convert_thai");
     wireHoverHelpOnActionButton($("#preset-count"), "btn_preset_count");
     wireHoverHelpOnActionButton($("#btn-import-meta-file"), "btn_import_meta");
@@ -13296,7 +14720,7 @@
       ["#ref-pics-group > .ref-group-head > span:first-child", "ref_pics"],
       ["#ref-vids-group > summary > span:first-child", "ref_vids"],
       ["#ref-auds-group > .ref-group-head > span:first-child", "ref_auds"],
-      ["#longtake-heading", "longtake"],
+      ["#longtake-heading > span:first-child", "longtake"],
     ]) {
       const spanEl = document.querySelector(sel);
       if (spanEl) {
@@ -13308,6 +14732,7 @@
     appendInfoTo(document.querySelector("#card-extend-dub > summary .card-title"), "extend_dub");
     appendInfoTo(document.querySelector("#card-inpaint > summary .card-title"), "inpaint_card");
     appendInfoTo(document.querySelector("#card-viggle > summary .card-title"), "viggle_card");
+    appendInfoTo(document.querySelector("#card-controlnet > summary .card-title"), "controlnet_card");
     appendInfoTo(document.querySelector(".stage-card > .card-head .card-title"), "output_stage");
 
     const promptHeading = $("#prompt-card-heading");

@@ -1,24 +1,24 @@
 {
-  "version": "1.3.5",
-  "published_at": "2026-12-25 15:19:11",
+  "version": "1.3.6",
+  "published_at": "2026-12-25 18:32:16",
   "notes_th": [
-    "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์ แปล Error และกดแก้ได้ในคลิกเดียว",
-    "🔄 หน้าเช็คเวอร์ชั่นตรวจให้อัตโนมัติทันที พร้อมดาวกะพริบเมื่อมีอัปเดตใหม่",
-    "🎬 แก้บัก TaoMate 2K บนโมเดล 4-Bit และคุม VRAM อัตโนมัติกัน Error 13",
-    "⭐ จัดหมวดหมู่ 14 Preset ใหม่ แปลงไทย → Ideogram และปุ่มกระชับขึ้น"
+    "🪶 Plato Key (ค่าเริ่มต้นแนะนำ) ใช้ไฟล์แค่ 4.3 GB แทน Text Encoder 32B พร้อมโหมด ControlNet",
+    "⬇ โฉมใหม่หน้าดาวน์โหลดโมเดลกระชับไม่ตาลาย เพิ่มปุ่มโหลด SeedVR2 และ Viggle Remake Edit",
+    "🎲 สุ่มไอเดียเช็ครุ่นการ์ดจอ/VRAM สุ่มเวลาอัตโนมัติ (สูงสุด 120s) + กำหนดจำนวนรอบ Batch อิสระ",
+    "🩺 เมนูตรวจสุขภาพเครื่อง & วิเคราะห์ Error อัตโนมัติ พร้อมแก้บักรูป .jfif/.bmp และ Ideogram CFG=1"
   ],
   "notes_en": [
-    "🛠️ Smart Error Doctor button next to Render explains causes & 1-click fixes",
-    "🔄 Automatic version check on open + ★ Confirm Update button",
-    "🎬 Fixed TaoMate 2K on 4-Bit models & auto VRAM guard on ≤16 GB GPUs",
-    "⭐ Grouped 14 easy Presets, Ideogram Thai converter & cleaner UI controls"
+    "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet support",
+    "⬇ Compact zero-scroll Model Download Center with SeedVR2 & Viggle Remake Edit cards",
+    "🎲 GPU-aware Random Idea duration (up to 120s) + free-input Batch Multi-Take counter",
+    "🩺 System Health & Error Doctor dialog + auto .jfif/.bmp conversion & Ideogram CFG=1 guard"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "86b57b852e7853425ba96c0844a73c25421597b2e8a00d831c232e0b21142c31",
-      "size": 364558
+      "sha256": "259d2a9a1eb01ada941ba7f3959cda13a78b6c4b5a6fbad33d1c25c6c1aba441",
+      "size": 405880
     },
     {
       "path": "studio/h3_compiler.py",
@@ -35,8 +35,8 @@
     {
       "path": "studio/model_downloader.py",
       "remote": "studio/model_downloader.py",
-      "sha256": "dbb9089a73699c74559ac3bbce86a654572f0d035d3560a7ce4770012abac066",
-      "size": 55318
+      "sha256": "856d81063878ee8b4f79403cd85c52a2ef4e787d195f641b57800ee97966548c",
+      "size": 72236
     },
     {
       "path": "studio/two_stage_runner.py",
@@ -53,32 +53,32 @@
     {
       "path": "studio/manual_th.html",
       "remote": "studio/manual_th.html",
-      "sha256": "2352f2838d1b8d560c5d08030261037dc758105d7ae12c8788a1491d5e50db29",
+      "sha256": "04b7116eadf542672be8b8c6d7e1636c942c92f1715ea72f1b610d0e5d41670c",
       "size": 41670
     },
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "15535563f59207850cae23d36783097d05ed88cbd1ccbb51db3e5903498c74df",
-      "size": 171776
+      "sha256": "b0e49d79bd6919713d8debfb11668d8aa2b71986c576ccb1c6d721fb6c71afcf",
+      "size": 180731
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "506b9a114155e5fd1727f95c028f27bc99d6db908a00d2b8bb7ac810bc37f626",
-      "size": 610783
+      "sha256": "65fe2351a862ff5edad12f2eda80041bc14f5378d4d2628bf6e804a21a7612f8",
+      "size": 722137
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "e29cc397681d0b9bc59f72a18b5776b785d54bff20cadae8cc1197b5b287ad12",
-      "size": 149958
+      "sha256": "3e3abd8f6adc9add58a4cbcdfebd3b47a250091887fd6fdfaba32c637608cc4b",
+      "size": 159947
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "1877260aaaebbe3ed49810ced5560d44cf8c2fac2244c642d2dd0c48466c27b3",
-      "size": 165145
+      "sha256": "9c0d61683227222cd322e1f0aa0145f6e7ee44c1552b102bffc22f04a6f57917",
+      "size": 170796
     }
   ]
 }

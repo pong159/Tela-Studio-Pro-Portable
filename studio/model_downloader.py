@@ -16,19 +16,15 @@ def _hf_url(repo: str, rpath: str) -> str:
 def detect_recommended_profile(gpu_cc: int = 0, vram_mb: int = 0, ram_gb: float = 0.0) -> str:
     """
     Picks the friendliest default weight profile for the user's GPU:
-    - Blackwell RTX 50 series (cc >= 120): 'nvfp4' (12.8 GB DiT, fastest native FP4 Tensor Cores)
-    - RTX 30 / 40 series (cc 86 / 89) or <= 24 GB VRAM or < 48 GB RAM: 'int4' (11.8 GB DiT + 14.7 GB Text Encoder, universal W4A8)
-    - Large workstation (>= 24 GB VRAM and >= 60 GB RAM on Ada/Ampere): 'int4' is still smallest/fastest download for beginners,
-      while 'int8' remains selectable with 1 click.
+    - Default starter recommendation: 'int4_plato' (11.8 GB INT4 DiT + 4.3 GB Qwen3-VL 2B + Plato Key — saves >10 GB disk & loads 4x faster).
+    - Users can switch to 'int4' (full 32B INT4), 'nvfp4' (RTX 50 Blackwell), or 'int8' with 1 click.
     """
-    if gpu_cc >= 120:
-        return "nvfp4"
-    return "int4"
+    return "int4_plato"
 
 
 def _normalize_profile(profile: str, gpu_cc: int = 0) -> str:
     p = (profile or "").strip().lower()
-    if p in {"int4", "nvfp4", "int8"}:
+    if p in {"int4_plato", "int4", "nvfp4", "int8"}:
         return p
     return detect_recommended_profile(gpu_cc=gpu_cc)
 
@@ -42,6 +38,10 @@ def _find_existing_file(rel_subpath: str, roots: list[Path], alt_names: tuple[st
             return [sd, Path("vae")]
         if sd.name == "vae":
             return [sd, Path("vae_approx")]
+        if sd.name == "upscale_models":
+            return [sd, Path("diffusion_models")]
+        if sd.name == "diffusion_models":
+            return [sd, Path("upscale_models")]
         return [sd]
 
     for root in roots:
@@ -118,6 +118,11 @@ def build_model_catalog(
             _hf_url("sfumato-ai/Viggle-Remake-NVFP4", "dit/viggle-remake-swap-nvfp4.safetensors"),
             12_830_000_000,
         )
+        viggle_edit_file = (
+            "diffusion_models/viggle-remake-edit-nvfp4.safetensors",
+            _hf_url("sfumato-ai/Viggle-Remake-NVFP4", "dit/viggle-remake-edit-nvfp4.safetensors"),
+            12_830_000_000,
+        )
     elif prof == "int8":
         te_file = (
             "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
@@ -144,6 +149,11 @@ def build_model_catalog(
         viggle_file = (
             "diffusion_models/viggle_remake_swap_pruned_int8_convrot.safetensors",
             _hf_url("Viggle/Viggle-Remake", "int8/viggle_remake_swap_pruned_int8_convrot.safetensors"),
+            20_970_000_000,
+        )
+        viggle_edit_file = (
+            "diffusion_models/viggle_remake_edit_pruned_int8_convrot.safetensors",
+            _hf_url("Viggle/Viggle-Remake", "int8/viggle_remake_edit_pruned_int8_convrot.safetensors"),
             20_970_000_000,
         )
     else:
@@ -174,12 +184,93 @@ def build_model_catalog(
             _hf_url("sfumato-ai/Viggle-Remake-INT4", "dit/viggle-remake-swap-int4.safetensors"),
             11_780_000_000,
         )
+        viggle_edit_file = (
+            "diffusion_models/viggle-remake-edit-int4.safetensors",
+            _hf_url("sfumato-ai/Viggle-Remake-INT4", "dit/viggle-remake-edit-int4.safetensors"),
+            11_780_000_000,
+        )
+
+    prof_label = "INT4" if prof == "int4_plato" else prof.upper()
+    plato_2b_files = [
+        {
+            "rel_path": "text_encoders/qwen3vl_2b_bf16.safetensors",
+            "url": _hf_url("Qwen/Qwen3-VL-2B-Instruct", "model.safetensors"),
+            "approx_bytes": 4_255_140_312,
+            "alt_names": ("qwen3vl_2b_instruct_bf16.safetensors", "qwen3vl_2b_int8_convrot.safetensors"),
+        },
+        {
+            "rel_path": "plato_keys/qwen3vl_2b_to_h3_32b_ridge.safetensors",
+            "url": f"{HF_BASE}/datasets/sfumato-ai/tela-showcase/resolve/main/plato-keys/keys/qwen3vl_2b_to_h3_32b_ridge.safetensors",
+            "approx_bytes": 42_022_140,
+            "alt_names": (),
+        },
+    ]
+    plato_8b_files = [
+        {
+            "rel_path": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+            "url": _hf_url("Comfy-Org/Qwen3-VL", "text_encoders/qwen3vl_8b_int8_convrot.safetensors"),
+            "approx_bytes": 9_350_798_360,
+            "alt_names": ("qwen3vl_8b_w4a8.safetensors", "qwen3vl_8b_bf16.safetensors", "qwen3vl_8b_nvfp4.safetensors"),
+        },
+        {
+            "rel_path": "plato_keys/qwen3vl_8b_to_h3_32b_ridge.safetensors",
+            "url": f"{HF_BASE}/datasets/sfumato-ai/tela-showcase/resolve/main/plato-keys/keys/qwen3vl_8b_to_h3_32b_ridge.safetensors",
+            "approx_bytes": 83_981_564,
+            "alt_names": (),
+        },
+    ]
+    req_te_entry = (
+        {
+            "id": "req_text_encoder",
+            "category": "required",
+            "group": "required",
+            "short_th": "3. Plato Key + Qwen3-VL 2B ★",
+            "short_en": "3. Plato Key + Qwen3-VL 2B ★",
+            "title_th": "3. สมองแปลภาษา Plato Key + Qwen3-VL 2B (4.3 GB · แนะนำเริ่มต้น โหลดไว ประหยัดแรม 84% ★)",
+            "title_en": "3. Plato Key + Qwen3-VL 2B Compact Encoder (4.3 GB · Recommended Starter ★)",
+            "desc_th": "ตัวอ่าน Prompt และภาพอ้างอิงขนาดกะทัดรัด (ประหยัดพื้นที่ดิสก์กว่า 10 GB โหลดไวขึ้น 4 เท่า · หากมี Qwen3-VL 32B ในเครื่องอยู่แล้วถือว่าพร้อมใช้ทันที)",
+            "desc_en": "Compact 4.3 GB Qwen3-VL 2B + 42 MB Plato Key projection (4× faster cold prompt encode; any installed Qwen3-VL 32B also satisfies this).",
+            "gated": False,
+            "accept_any_h3_te": True,
+            "files": plato_2b_files,
+        }
+        if prof == "int4_plato"
+        else {
+            "id": "req_text_encoder",
+            "category": "required",
+            "group": "required",
+            "short_th": f"3. Qwen3-VL 32B ({prof_label})",
+            "short_en": f"3. Qwen3-VL 32B ({prof_label})",
+            "title_th": f"3. {te_file[3]}",
+            "title_en": f"3. {te_file[3]}",
+            "desc_th": "สมองหลักสำหรับตีความคำสั่ง Prompt และวิเคราะห์ใบหน้าจากภาพอ้างอิง (มีรุ่นใดรุ่นหนึ่งหรือชุด Plato Key ถือว่าพร้อมใช้ทันที)",
+            "desc_en": "Multimodal text & vision encoder for prompts and reference images (any installed Qwen3-VL 32B or Plato Key pair satisfies this).",
+            "gated": False,
+            "accept_any_h3_te": True,
+            "files": [
+                {
+                    "rel_path": te_file[0],
+                    "url": te_file[1],
+                    "approx_bytes": te_file[2],
+                    "alt_names": (
+                        "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+                        "qwen3vl_32b_minimax_h3_int4.safetensors",
+                        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+                        "qwen3vl_32b_minimax_h3_bf16.safetensors",
+                    ),
+                }
+            ],
+        }
+    )
 
     raw_items = [
         # ==================== CATEGORY 1: REQUIRED ====================
         {
             "id": "req_video_vae",
             "category": "required",
+            "group": "required",
+            "short_th": "1. Video VAE (ถอดรหัสภาพ)",
+            "short_en": "1. Video VAE (3D Decoder)",
             "title_th": "1. Video VAE (ตัวถอดรหัสภาพวิดีโอ 3D)",
             "title_en": "1. Video VAE (3D Video Encoder/Decoder)",
             "desc_th": "จำเป็นต้องมี 100% สำหรับถอดรหัสภาพวิดีโอและอ่านภาพ/คลิปอ้างอิง",
@@ -197,6 +288,9 @@ def build_model_catalog(
         {
             "id": "req_audio_vae",
             "category": "required",
+            "group": "required",
+            "short_th": "2. Audio VAE (เสียงพูด & ซาวด์)",
+            "short_en": "2. Audio VAE (Speech & SFX)",
             "title_th": "2. BigVGAN Audio VAE (ตัวสร้างเสียงพูด & ซาวด์เอฟเฟกต์)",
             "title_en": "2. BigVGAN Audio VAE (Speech & Sound Synthesis)",
             "desc_th": "จำเป็นต้องมี 100% สำหรับสร้างเสียงพูดลิปซิงค์และเสียงบรรยากาศพร้อมวิดีโอ",
@@ -211,31 +305,13 @@ def build_model_catalog(
                 }
             ],
         },
-        {
-            "id": "req_text_encoder",
-            "category": "required",
-            "title_th": f"3. {te_file[3]}",
-            "title_en": f"3. {te_file[3]}",
-            "desc_th": "สมองหลักสำหรับตีความคำสั่ง Prompt และวิเคราะห์ใบหน้าจากภาพอ้างอิง (มีรุ่นใดรุ่นหนึ่งถือว่าพร้อมใช้ทันที)",
-            "desc_en": "Multimodal text & vision encoder for prompts and reference images (any installed Qwen3-VL 32B satisfies this).",
-            "gated": False,
-            "files": [
-                {
-                    "rel_path": te_file[0],
-                    "url": te_file[1],
-                    "approx_bytes": te_file[2],
-                    "alt_names": (
-                        "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
-                        "qwen3vl_32b_minimax_h3_int4.safetensors",
-                        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-                        "qwen3vl_32b_minimax_h3_bf16.safetensors",
-                    ),
-                }
-            ],
-        },
+        req_te_entry,
         {
             "id": "req_ref2va_dit",
             "category": "required",
+            "group": "required",
+            "short_th": f"4. MiniMax-H3 Ref2VA ({prof_label})",
+            "short_en": f"4. MiniMax-H3 Ref2VA ({prof_label})",
             "title_th": f"4. โมเดลหลักสร้างวิดีโอ {ref2va_file[3]}",
             "title_en": f"4. Main Video Checkpoint — {ref2va_file[3]}",
             "desc_th": "โมเดลหลักสำหรับสร้างวิดีโอพร้อมเสียงพูด ทั้งโหมดอ้างอิงใบหน้า/เสียง (Ref2VA) และข้อความเป็นวิดีโอ",
@@ -254,6 +330,9 @@ def build_model_catalog(
         {
             "id": "req_fast_loras",
             "category": "required",
+            "group": "required",
+            "short_th": "5. LoRA เร่งสปีด 4–6 สเต็ป",
+            "short_en": "5. Fast 4–6 Step LoRAs",
             "title_th": "5. ชุด LoRA เร่งสปีด 4–6 สเต็ป (AnyFlow2 + Pika Flex)",
             "title_en": "5. Fast 4–6 Step Distiller LoRAs (AnyFlow2 + Pika Flex)",
             "desc_th": "ช่วยให้เรนเดอร์คลิปเสร็จไวใน 4–6 สเต็ป (แทน 32 สเต็ป) ตรงตาม Preset มาตรฐานของโปรแกรม",
@@ -277,6 +356,9 @@ def build_model_catalog(
         {
             "id": "req_taeh3_preview",
             "category": "required",
+            "group": "required",
+            "short_th": "6. TAEH3 พรีวิวสด (9.9 MB)",
+            "short_en": "6. TAEH3 Live Preview",
             "title_th": "6. TAEH3 Live Preview (ดูภาพพรีวิวสดขณะเรนเดอร์ · 9.9 MB)",
             "title_en": "6. TAEH3 Live Preview Decoder (9.9 MB)",
             "desc_th": "ไฟล์ขนาดจิ๋วสำหรับแสดงภาพพรีวิวสดบนหน้าจอระหว่างรอเรนเดอร์ (ฟีเจอร์ใหม่ Tela v0.5.22+)",
@@ -292,8 +374,61 @@ def build_model_catalog(
         },
         # ==================== CATEGORY 2: OPTIONAL ====================
         {
+            "id": "opt_plato_2b",
+            "category": "optional",
+            "group": "plato",
+            "short_th": "🪶 Plato Key + Qwen 2B ★",
+            "short_en": "🪶 Plato Key + Qwen 2B ★",
+            "title_th": "🪶 ชุดสมองแปลภาษาเบาพิเศษ Plato Key + Qwen3-VL 2B (4.3 GB · แนะนำเริ่มต้น ★)",
+            "title_en": "🪶 Ultra-Light Plato Key + Qwen3-VL 2B Encoder (4.3 GB · Recommended ★)",
+            "desc_th": "ใช้แทน Qwen3-VL 32B ได้ทันที! ไฟล์เล็กลง 84% (เหลือ 4.3 GB) อ่าน Prompt ไวขึ้น ~4 เท่า และรันบนการ์ดจอ VRAM 3–8 GB ได้สบาย",
+            "desc_en": "Replaces the 27 GB Qwen3-VL 32B encoder with a 4.26 GB 2B encoder + 42 MB calibrated Plato Key (4× faster cold encode, fits in 3 GB VRAM).",
+            "gated": False,
+            "files": plato_2b_files,
+        },
+        {
+            "id": "opt_plato_8b",
+            "category": "optional",
+            "group": "plato",
+            "short_th": "🪶 Plato Key + Qwen 8B",
+            "short_en": "🪶 Plato Key + Qwen 8B",
+            "title_th": "🪶 ชุดสมองแปลภาษาสมดุลคมชัด Plato Key + Qwen3-VL 8B (ใช้ไฟล์ 8B ร่วมกับ Ideogram 4.6 ได้!)",
+            "title_en": "🪶 Balanced Plato Key + Qwen3-VL 8B Encoder (Shares 8B Encoder with Ideogram 4.6)",
+            "desc_th": "สมดุลความแม่นยำสูงขึ้นในขนาดกะทัดรัด (หากโหลด Ideogram 4.6 ไว้แล้ว จะโหลดไฟล์ Plato Key เพิ่มเพียง 84 MB เท่านั้น!)",
+            "desc_en": "Higher semantic precision than 2B; if Ideogram 4.6's 8B encoder is already installed, only downloads the 84 MB Plato Key.",
+            "gated": False,
+            "files": plato_8b_files,
+        },
+        {
+            "id": "opt_controlnet_union2",
+            "category": "optional",
+            "group": "video",
+            "short_th": "🕹️ ControlNet คุมท่าทาง v2",
+            "short_en": "🕹️ ControlNet-Union v2",
+            "title_th": "🕹️ โมเดลควบคุมท่าทาง โครงร่าง & ความลึก (MiniMax-H3 Fun ControlNet-Union v2 INT8)",
+            "title_en": "🕹️ Pose, Depth & Canny Structure Control (MiniMax-H3 Fun ControlNet-Union v2 INT8)",
+            "desc_th": "บังคับท่าทางตัวละครและมุมกล้องตามคลิป/ภาพไกด์ (Pose / Depth / Canny) ได้แม่นยำ 100% (ใช้คู่กับโมเดลหลัก H3 แบบ INT8)",
+            "desc_en": "Unified Pose, Depth, and Canny ControlNet v2 for MiniMax-H3 (pairs with INT8/BF16 pruned H3 video checkpoints).",
+            "gated": False,
+            "files": [
+                {
+                    "rel_path": "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
+                    "url": _hf_url("Comfy-Org/MiniMax-H3", "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors"),
+                    "approx_bytes": 4_531_220_608,
+                    "alt_names": (
+                        "minimax_h3_fun_controlnet_union_2.0_pruned_bf16.safetensors",
+                        "minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors",
+                        "minimax_h3_fun_controlnet_union_pruned_bf16.safetensors",
+                    ),
+                }
+            ],
+        },
+        {
             "id": "opt_fl2va_bundle",
             "category": "optional",
+            "group": "video",
+            "short_th": "🎞️ FL2VA / T2V & ต่อคลิป",
+            "short_en": "🎞️ FL2VA / T2V & Extend",
             "title_th": "🎞️ ชุดโหมดคีย์เฟรมต้น-จบ & ต่อความยาวคลิป (FL2VA / T2V + LoRA 4/8-Step)",
             "title_en": "🎞️ First/Last Keyframe & Video Extend Pack (FL2VA / T2V + 4/8-Step LoRAs)",
             "desc_th": "สำหรับแท็บ FL2VA,T2V (กำหนดภาพเฟรมแรก-เฟรมจบ, ทำคลิปลูปเนียน และฟีเจอร์ใหม่ --extend ต่อความยาวคลิป)",
@@ -328,6 +463,9 @@ def build_model_catalog(
         {
             "id": "opt_relayvsr_x2",
             "category": "optional",
+            "group": "upscale",
+            "short_th": "⚡ RelayVSR ×2 ขยายชัดไว",
+            "short_en": "⚡ RelayVSR ×2 Upscaler",
             "title_th": "⚡ ตัวอัพสเกลวิดีโอ/ภาพ C++ ความเร็วสูง (RelayVSR ×2 · ขยายชัด 2 เท่าใน ~4 วิ)",
             "title_en": "⚡ Ultra-Fast C++ Video/Image Upscaler (RelayVSR ×2 · ~4s)",
             "desc_th": "แนะนำอย่างยิ่ง! ขยายวิดีโอและภาพนิ่งชัดขึ้น 2 เท่าด้วย C++ ในตัว (กิน VRAM ต่ำสุดแค่ 3 GB และคงเสียงพูดเดิม 100%)",
@@ -351,6 +489,9 @@ def build_model_catalog(
         {
             "id": "opt_taomate_2k",
             "category": "optional",
+            "group": "upscale",
+            "short_th": "🎬 TaoMate อัพสเกล 2K",
+            "short_en": "🎬 TaoMate 2K Upscaler",
             "title_th": "🎬 ตัวอัพสเกลวิดีโอ 2K แท้ (TaoMate-RefVSR 2K · ใหม่ล่าสุด v0.5.24)",
             "title_en": "🎬 Native 2K Video Upscaler (TaoMate-RefVSR 2K · New in v0.5.24)",
             "desc_th": "ขยายวิดีโอ H3 ขึ้นระดับ 2K พร้อมเติมรายละเอียดผิวและใบหน้าด้วย Spatial-Residual Upsampler (กิน VRAM ≤12 GB)",
@@ -374,6 +515,9 @@ def build_model_catalog(
         {
             "id": "opt_h3_image_bundle",
             "category": "optional",
+            "group": "image",
+            "short_th": "🖼️ H3-Image ภาพนิ่ง 16MP",
+            "short_en": "🖼️ H3-Image 16MP Pack",
             "title_th": "🖼️ ชุดเจนภาพนิ่งความละเอียดสูง 16.8 MP (MiniMax H3-Image + Ostris 2D VAE)",
             "title_en": "🖼️ 16.8 MP High-Res Still Image Pack (MiniMax H3-Image + Ostris 2D VAE)",
             "desc_th": "สำหรับสร้างภาพนิ่งตัวละครคมชัดระดับโปสเตอร์ 16.8 ล้านพิกเซล พร้อม Ostris Image VAE ลดอาการภาพเป็นวุ้น",
@@ -402,6 +546,9 @@ def build_model_catalog(
         {
             "id": "opt_ideogram_46",
             "category": "optional",
+            "group": "image",
+            "short_th": "🎨 Ideogram 4.6 ภาพ & ป้ายคำ",
+            "short_en": "🎨 Ideogram 4.6 Suite",
             "title_th": "🎨 ชุดโมเดลภาพนิ่ง & ตัวอักษรคมกริบ Ideogram 4.6 dev (ใหม่! ครบชุด 3 ไฟล์)",
             "title_en": "🎨 Ideogram 4.6 dev Image & Typography Suite (New! Complete 3-File Stack)",
             "desc_th": "เจนภาพนิ่งและป้ายข้อความภาษาอังกฤษแม่นยำสูงใน ~4 วิ + แก้ชุด/วัตถุโดยล็อกฉากหลังเป๊ะ (--snapback) *ต้องกดยอมรับสิทธิ์บนเว็บ HF และใส่ HF Token",
@@ -430,8 +577,67 @@ def build_model_catalog(
             ],
         },
         {
+            "id": "opt_seedvr2_3b",
+            "category": "optional",
+            "group": "upscale",
+            "short_th": "✨ SeedVR2 3B อัพสเกลผิวเนียน",
+            "short_en": "✨ SeedVR2 3B Upscaler",
+            "title_th": "✨ ตัวอัพสเกลรายละเอียดผิวหนัง & วิดีโอ 3D (SeedVR2 3B INT8 + EMA VAE)",
+            "title_en": "✨ High-Texture 2D/3D Upscaler (SeedVR2 3B INT8 + EMA VAE)",
+            "desc_th": "เกลี่ยรูขุมขนและรายละเอียดผิวธรรมชาติคมชัดทั้งภาพนิ่งและวิดีโอ ×2 พร้อมคงเสียงพูดเดิม (กิน VRAM ต่ำ รันได้ตั้งแต่การ์ด 6–8 GB)",
+            "desc_en": "1-step 3D NaDiT + causal EMA VAE upscaler for natural skin pores and crisp ×2 stills/videos.",
+            "gated": False,
+            "files": [
+                {
+                    "rel_path": "upscale_models/seedvr2_3b_int8_convrot.safetensors",
+                    "url": _hf_url("Comfy-Org/SeedVR2", "diffusion_models/seedvr2_3b_int8_convrot.safetensors"),
+                    "approx_bytes": 3_458_259_704,
+                    "alt_names": ("seedvr2_3b_fp16.safetensors", "seedvr2_ema_3b_fp16.safetensors"),
+                },
+                {
+                    "rel_path": "vae/seedvr2_ema_vae_fp16.safetensors",
+                    "url": _hf_url("Comfy-Org/SeedVR2", "vae/seedvr2_ema_vae_fp16.safetensors"),
+                    "approx_bytes": 501_324_814,
+                    "alt_names": ("ema_vae_fp16.safetensors",),
+                },
+            ],
+        },
+        {
+            "id": "opt_seedvr2_7b",
+            "category": "optional",
+            "group": "upscale",
+            "short_th": "💎 SeedVR2 7B Sharp ชัดสุด",
+            "short_en": "💎 SeedVR2 7B Sharp",
+            "title_th": "💎 ตัวอัพสเกลผิวคมกริบระดับเรือธง (SeedVR2 7B Sharp INT8 + EMA VAE)",
+            "title_en": "💎 Flagship High-Fidelity Upscaler (SeedVR2 7B Sharp INT8 + EMA VAE)",
+            "desc_th": "รุ่นใหญ่ 7B Sharp สำหรับงาน Hero Shot ที่ต้องการผิวและเส้นผมคมกริบสูงสุดทั้งภาพนิ่งและวิดีโอ ×2",
+            "desc_en": "Flagship 7B Sharp INT8-ConvRot 2D/3D upscaler for maximum skin/hair fidelity on hero stills and clips.",
+            "gated": False,
+            "files": [
+                {
+                    "rel_path": "upscale_models/seedvr2_7b_sharp_int8_convrot.safetensors",
+                    "url": _hf_url("Comfy-Org/SeedVR2", "diffusion_models/seedvr2_7b_sharp_int8_convrot.safetensors"),
+                    "approx_bytes": 8_334_897_976,
+                    "alt_names": (
+                        "seedvr2_7b_sharp_fp16.safetensors",
+                        "seedvr2_ema_7b_sharp_fp16.safetensors",
+                        "seedvr2_7b_int8_convrot.safetensors",
+                    ),
+                },
+                {
+                    "rel_path": "vae/seedvr2_ema_vae_fp16.safetensors",
+                    "url": _hf_url("Comfy-Org/SeedVR2", "vae/seedvr2_ema_vae_fp16.safetensors"),
+                    "approx_bytes": 501_324_814,
+                    "alt_names": ("ema_vae_fp16.safetensors",),
+                },
+            ],
+        },
+        {
             "id": "opt_relayvsr_x4",
             "category": "optional",
+            "group": "upscale",
+            "short_th": "🚀 RelayVSR ×4 ขยาย 4K",
+            "short_en": "🚀 RelayVSR ×4 (4K)",
             "title_th": "🚀 ตัวอัพสเกลขยาย 4 เท่า (RelayVSR ×4 · สำหรับงาน 4K)",
             "title_en": "🚀 4× Video/Image Upscaler (RelayVSR ×4 · 4K Output)",
             "desc_th": "ขยายวิดีโอหรือภาพนิ่งให้ใหญ่ขึ้น 4 เท่าด้วยเอ็นจิน C++ ความเร็วสูง",
@@ -453,8 +659,59 @@ def build_model_catalog(
             ],
         },
         {
+            "id": "opt_viggle_remake",
+            "category": "optional",
+            "group": "video",
+            "short_th": "🎭 Viggle สลับตัวละคร",
+            "short_en": "🎭 Viggle Character Swap",
+            "title_th": "🎭 โมเดลสลับตัวละครตามคลิปต้นแบบ (Viggle Remake Swap)",
+            "title_en": "🎭 Character Swap Model (Viggle Remake Swap)",
+            "desc_th": "สำหรับฟีเจอร์ Viggle Remake สลับคนในคลิปไกด์เป็นตัวละครจากภาพเรฟใน 6 สเต็ป",
+            "desc_en": "Dedicated 6-step Viggle Remake character-sheet video swap checkpoint.",
+            "gated": False,
+            "files": [
+                {
+                    "rel_path": viggle_file[0],
+                    "url": viggle_file[1],
+                    "approx_bytes": viggle_file[2],
+                    "alt_names": (
+                        "viggle_remake_swap_pruned_int8_convrot.safetensors",
+                        "viggle-remake-swap-int4.safetensors",
+                        "viggle-remake-swap-nvfp4.safetensors",
+                    ),
+                }
+            ],
+        },
+        {
+            "id": "opt_viggle_edit",
+            "category": "optional",
+            "group": "video",
+            "short_th": "✂️ Viggle Edit แก้/ลบในคลิป",
+            "short_en": "✂️ Viggle Remake Edit",
+            "title_th": "✂️ โมเดลสั่งลบ/แก้ไขวัตถุในคลิปวิดีโอ (Viggle Remake Edit)",
+            "title_en": "✂️ Video Object Removal & Editing Model (Viggle Remake Edit)",
+            "desc_th": "สำหรับสั่งลบวัตถุ เปลี่ยนฉาก หรือแก้ไขรายละเอียดในคลิปวิดีโอพร้อมปักหมุดเฟรม (--pins) ใน 6 สเต็ป",
+            "desc_en": "Dedicated 6-step Viggle Remake Edit checkpoint for removing objects or editing video clips with pinned keyframes.",
+            "gated": False,
+            "files": [
+                {
+                    "rel_path": viggle_edit_file[0],
+                    "url": viggle_edit_file[1],
+                    "approx_bytes": viggle_edit_file[2],
+                    "alt_names": (
+                        "viggle_remake_edit_pruned_int8_convrot.safetensors",
+                        "viggle-remake-edit-int4.safetensors",
+                        "viggle-remake-edit-nvfp4.safetensors",
+                    ),
+                }
+            ],
+        },
+        {
             "id": "opt_pih3_dwd",
             "category": "optional",
+            "group": "video",
+            "short_th": "⚡ พรีวิวด่วน 2–4 สเต็ป",
+            "short_en": "⚡ Fast 2–4 Step DWD",
             "title_th": "⚡ พรีวิวด่วน 2–4 สเต็ป (Stanford pi-H3 1.5 DWD Adapters)",
             "title_en": "⚡ Ultra-Fast 2–4 Step Preview (Stanford pi-H3 1.5 DWD Adapters)",
             "desc_th": "ข้ามการถอดรหัส Video VAE เพื่อเช็กจังหวะท่าทางและเสียงพูดคร่าวๆ ใน ~15 วินาที (ใช้คู่กับโมเดล FL2VA INT8)",
@@ -476,29 +733,11 @@ def build_model_catalog(
             ],
         },
         {
-            "id": "opt_viggle_remake",
-            "category": "optional",
-            "title_th": "🎭 โมเดลสลับตัวละครตามคลิปต้นแบบ (Viggle Remake Swap)",
-            "title_en": "🎭 Character Swap Model (Viggle Remake Swap)",
-            "desc_th": "สำหรับฟีเจอร์ Viggle Remake สลับคนในคลิปไกด์เป็นตัวละครจากภาพเรฟใน 6 สเต็ป",
-            "desc_en": "Dedicated 6-step Viggle Remake character-sheet video swap checkpoint.",
-            "gated": False,
-            "files": [
-                {
-                    "rel_path": viggle_file[0],
-                    "url": viggle_file[1],
-                    "approx_bytes": viggle_file[2],
-                    "alt_names": (
-                        "viggle_remake_swap_pruned_int8_convrot.safetensors",
-                        "viggle-remake-swap-int4.safetensors",
-                        "viggle-remake-swap-nvfp4.safetensors",
-                    ),
-                }
-            ],
-        },
-        {
             "id": "opt_video_vae_fp16",
             "category": "optional",
+            "group": "video",
+            "short_th": "💎 Video VAE FP16 สีเนียน",
+            "short_en": "💎 Video VAE FP16",
             "title_th": "💎 Video VAE FP16 สีเนียนพิเศษ (สำหรับ --quant vae-video-dec=fp16 · ใหม่ v0.5.22)",
             "title_en": "💎 Native FP16 Video VAE (for --quant vae-video-dec=fp16 · New in v0.5.22)",
             "desc_th": "ทางเลือกเสริมสำหรับผู้ที่ต้องการถอดรหัสสีวิดีโอแบบ FP16 เต็มความแม่นยำ",
@@ -514,6 +753,32 @@ def build_model_catalog(
             ],
         },
     ]
+
+    def _find_any_valid_h3_te() -> list[str]:
+        # Checks if any full Qwen3-VL 32B OR any calibrated (2B/4B/8B + Plato Key) pair is already installed
+        for c32 in (
+            "text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors",
+            "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+            "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+            "text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors",
+        ):
+            p32 = _find_existing_file(c32, roots)
+            if p32 is not None:
+                src_t = "Tela" if str(p32.resolve()).lower().startswith(str(tela_models_dir.resolve()).lower()) else "ComfyUI"
+                return [f"{p32.name} ({src_t})"]
+        for te_rel, te_alts, pk_rel in (
+            ("text_encoders/qwen3vl_2b_bf16.safetensors", ("qwen3vl_2b_instruct_bf16.safetensors", "qwen3vl_2b_int8_convrot.safetensors"), "plato_keys/qwen3vl_2b_to_h3_32b_ridge.safetensors"),
+            ("text_encoders/qwen3vl_8b_int8_convrot.safetensors", ("qwen3vl_8b_w4a8.safetensors", "qwen3vl_8b_bf16.safetensors", "qwen3vl_8b_nvfp4.safetensors"), "plato_keys/qwen3vl_8b_to_h3_32b_ridge.safetensors"),
+            ("text_encoders/qwen3vl_4b_bf16.safetensors", ("qwen3vl_4b_int8_convrot.safetensors", "qwen3vl_4b_w4a8.safetensors"), "plato_keys/qwen3vl_4b_to_h3_32b_ridge.safetensors"),
+        ):
+            pte = _find_existing_file(te_rel, roots, te_alts)
+            ppk = _find_existing_file(pk_rel, roots)
+            if pte is not None and ppk is not None:
+                src_t = "Tela" if str(pte.resolve()).lower().startswith(str(tela_models_dir.resolve()).lower()) else "ComfyUI"
+                return [f"{pte.name} + {ppk.name} ({src_t})"]
+        return []
+
+    any_valid_h3_te_locs = _find_any_valid_h3_te()
 
     catalog_out = []
     req_ready_count = 0
@@ -555,6 +820,11 @@ def build_model_catalog(
                 }
             )
 
+        if not all_installed and item.get("accept_any_h3_te") and any_valid_h3_te_locs:
+            all_installed = True
+            item_missing_bytes = 0
+            found_locations = list(any_valid_h3_te_locs)
+
         if item["category"] == "required":
             req_total_count += 1
             if all_installed:
@@ -566,6 +836,9 @@ def build_model_catalog(
             {
                 "id": item["id"],
                 "category": item["category"],
+                "group": item.get("group", item["category"]),
+                "short_th": item.get("short_th", item["title_th"]),
+                "short_en": item.get("short_en", item["title_en"]),
                 "title_th": item["title_th"],
                 "title_en": item["title_en"],
                 "desc_th": item["desc_th"],

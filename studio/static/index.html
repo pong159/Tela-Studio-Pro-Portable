@@ -25,12 +25,12 @@
       }
     } catch {}
   </script>
-  <title>Tela Studio Pro v1.3.5 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
+  <title>Tela Studio Pro v1.3.6 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=1.3.5">
+  <link rel="stylesheet" href="/styles.css?v=1.3.6">
 </head>
 <body class="widescreen-fit">
   <!-- ================= TOP HEADER BAR ================= -->
@@ -172,6 +172,10 @@
             <span class="sys-menu-icon" aria-hidden="true">👋</span>
             <span class="sys-menu-label">หน้าต้อนรับเริ่มต้น</span>
           </button>
+          <button type="button" id="menu-item-health-doctor" class="sys-menu-item">
+            <span class="sys-menu-icon" aria-hidden="true">🩺</span>
+            <span class="sys-menu-label">ตรวจสุขภาพเครื่อง &amp; Error</span>
+          </button>
           <button type="button" id="menu-item-check-version" class="sys-menu-item">
             <span class="sys-menu-icon" aria-hidden="true">🔄</span>
             <span class="sys-menu-label">เช็คเวอร์ชั่น</span>
@@ -248,7 +252,15 @@
             >▼</button>
           </div>
           <button type="button" class="btn-emerald" id="btn-save-preset" title="บันทึกค่าปัจจุบันเป็น Preset">💾 เซฟ</button>
-          <button type="button" class="btn-danger-icon" id="btn-delete-preset" title="ลบ Preset นี้">🗑️</button>
+          <button type="button" class="btn-danger-icon" id="btn-delete-preset" aria-label="ลบ Preset นี้" title="ลบ Preset นี้">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M3 6h18"/>
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <line x1="10" y1="11" x2="10" y2="17"/>
+              <line x1="14" y1="11" x2="14" y2="17"/>
+            </svg>
+          </button>
         </div>
         <input type="file" id="meta-file-input" accept=".mp4,.png,.mov,.mkv,.webm,video/*,image/png" hidden>
       </article>
@@ -286,6 +298,17 @@
           <span class="lora-trigger-caret" aria-hidden="true">▼</span>
         </button>
         <div id="ckpt-sync-banner" class="lora-smart-banner ckpt-sync-banner" role="status" aria-live="polite" hidden></div>
+        <div id="plato-field-wrap" class="sub-field-row">
+          <label for="plato-mode-select" class="mini-label">สมองแปลภาษา (Plato Key)</label>
+          <select id="plato-mode-select" name="plato_mode" class="studio-select compact">
+            <option value="auto_plato" selected>🪶 Plato Key ประหยัดแรม &amp; โหลดไว (แนะนำ ★)</option>
+            <option value="full_32b">💎 Qwen3-VL 32B เต็มพิกัด (เน้นพูดไทย/หน้าเป๊ะ)</option>
+          </select>
+        </div>
+        <div id="plato-promo-row" class="plato-promo-row" hidden>
+          <span>🪶 โหลด <strong>Plato Key 2B (4.3 GB)</strong> เพื่อประหยัดแรม &amp; อ่าน Prompt ไวขึ้น 4×</span>
+          <button type="button" class="btn-add-emerald" id="btn-goto-dl-plato">⬇ โหลดฟรี</button>
+        </div>
         <div id="dwd-field-wrap" class="sub-field-row">
           <label for="dwd-adapter-select" class="mini-label">พรีวิวด่วน pi-H3 DWD</label>
           <select id="dwd-adapter-select" name="dwd_adapter" class="studio-select compact" title="ข้ามการถอดรหัส Video VAE เพื่อพรีวิววิดีโอ+เสียงใน 2–4 สเต็ปอย่างรวดเร็ว">
@@ -628,6 +651,68 @@
           </details>
         </div>
       </details>
+
+      <!-- 8. ControlNet Structure Control (Pose / Depth / Canny) -->
+      <details class="card collapsible-card" id="card-controlnet">
+        <summary class="collapsible-card-summary">
+          <span class="card-title"><span class="dot"></span>🕹️ ControlNet คุมท่าทาง / มุมกล้อง</span>
+          <span class="collapsible-summary-right">
+            <span class="pill-count" id="controlnet-active-pill" hidden></span>
+            <span class="mini-btn expand-toggle-chip">
+              <span class="lbl-expand">▾ ขยาย</span>
+              <span class="lbl-collapse">▴ ย่อเก็บ</span>
+            </span>
+          </span>
+        </summary>
+        <div class="collapsible-card-body">
+          <div class="sys-check-row compact-check-row">
+            <input type="checkbox" id="chk-controlnet-enabled" name="controlnet_enabled">
+            <label for="chk-controlnet-enabled"><strong>เปิดบังคับโครงร่างตามคลิป/ภาพไกด์ (Pose · Depth · Canny)</strong></label>
+          </div>
+
+          <div id="controlnet-missing-box" class="ideogram-missing-box" hidden>
+            <span>ยังไม่มีโมเดล <strong>ControlNet-Union v2</strong> ในเครื่อง</span>
+            <button type="button" class="btn-add-emerald" id="btn-goto-dl-controlnet">⬇ ดาวน์โหลด ControlNet</button>
+          </div>
+
+          <div class="inline-btns wrap-btns">
+            <button
+              type="button"
+              class="btn-add-emerald"
+              id="btn-use-stage-control-guide"
+              title="นำวิดีโอหรือภาพล่าสุดบนจอ Output Stage มาใช้เป็นไฟล์ไกด์โครงร่างทันที"
+            >📌 ใช้คลิป/ภาพบนจอเป็นไกด์</button>
+          </div>
+
+          <div class="single-slots-list">
+            <div class="drop-slot" id="slot-control-guide"></div>
+          </div>
+
+          <div>
+            <label for="controlnet-model-select" class="mini-label">ไฟล์โมเดล ControlNet (model_patches/)</label>
+            <select id="controlnet-model-select" name="controlnet_model" class="studio-select compact">
+              <option value="">เลือกโมเดล ControlNet-Union v2...</option>
+            </select>
+          </div>
+
+          <div class="builder-row three">
+            <div>
+              <label for="controlnet-strength-input" class="mini-label">ความแรง (0–2)</label>
+              <input type="number" id="controlnet-strength-input" name="controlnet_strength" class="mono" min="0" max="2" step="0.05" value="1.00">
+            </div>
+            <div>
+              <label for="controlnet-start-input" class="mini-label">ช่วงเริ่ม (0–1)</label>
+              <input type="number" id="controlnet-start-input" name="controlnet_start" class="mono" min="0" max="1" step="0.05" value="0.00">
+            </div>
+            <div>
+              <label for="controlnet-end-input" class="mini-label">ช่วงจบ (0–1)</label>
+              <input type="number" id="controlnet-end-input" name="controlnet_end" class="mono" min="0" max="1" step="0.05" value="1.00">
+            </div>
+          </div>
+
+          <span class="mini-muted">หมายเหตุ: ControlNet ทำงานร่วมกับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8 (หากเลือก 4-Bit อยู่ ระบบจะสลับไปใช้ไฟล์ INT8 ในเครื่องให้อัตโนมัติ)</span>
+        </div>
+      </details>
     </section>
 
     <!-- ========== CENTER COLUMN ========== -->
@@ -698,7 +783,6 @@
         </div>
 
         <div class="stage-path-bar">
-          <code class="output-path-text" id="output-path-text">outputs\</code>
           <div class="inline-btns">
             <button
               type="button"
@@ -738,6 +822,24 @@
               <button type="button" class="btn-error-doctor" id="btn-error-doctor" hidden>
                 🛠️ ดูสาเหตุ &amp; วิธีแก้
               </button>
+              <label
+                class="batch-count-pill"
+                id="batch-count-pill"
+                title="พิมพ์กำหนดจำนวนรอบเรนเดอร์ต่อเนื่องได้อย่างอิสระ (สุ่ม Seed ใหม่ทุกรอบอัตโนมัติเพื่อคัด Best Shot · กิน VRAM เท่าเดิม)"
+              >
+                <span class="batch-count-prefix mono" aria-hidden="true">×</span>
+                <input
+                  type="number"
+                  id="batch-count-input"
+                  class="batch-count-input mono"
+                  min="1"
+                  step="1"
+                  value="1"
+                  inputmode="numeric"
+                  aria-label="จำนวนรอบเรนเดอร์ต่อเนื่อง (Batch)"
+                >
+                <span class="batch-count-unit">รอบ</span>
+              </label>
               <button type="button" class="btn-render-primary" id="btn-start-render">
                 🚀 เรนเดอร์
               </button>
@@ -765,7 +867,7 @@
               id="btn-toggle-storyboard"
               aria-pressed="false"
             >
-              🎬 หลายช็อต (Storyboard)
+              🎬 หลายช็อต
             </button>
             <button
               type="button"
@@ -773,6 +875,13 @@
               id="btn-insert-beat"
             >
               ➕ คั่นจังหวะ ||
+            </button>
+            <button
+              type="button"
+              class="btn-random-prompt"
+              id="btn-random-prompt"
+            >
+              🎲 สุ่มไอเดีย
             </button>
             <button type="button" class="btn-convert-h3" id="btn-convert-thai">
               ✨ แปลงไทย → H3 Prompt
@@ -885,7 +994,7 @@
         <div class="duration-grid" id="duration-grid" role="group" aria-label="ความยาววิดีโอมาตรฐาน 3 ถึง 15 วินาที"></div>
         <div class="longtake-section" id="longtake-section">
           <div class="longtake-label" id="longtake-heading">
-            <span>🎞️ คลิปลองเทคยาวพิเศษ (20s – 120s · กิน VRAM เท่าเดิม · แบ่งบทพูดด้วย ||)</span>
+            <span>🎞️ คลิปลองเทค (20s – 120s)</span>
             <button type="button" class="pro-lock-pill is-clickable" id="btn-longtake-pro-pill" data-pro-lock-badge hidden>🔒 Pro · ปลดล็อกฟรี</button>
           </div>
           <div class="longtake-grid" id="longtake-grid" role="group" aria-labelledby="longtake-heading"></div>
@@ -1225,8 +1334,36 @@
         <div class="card-head">
           <h2 class="card-title"><span class="dot"></span>บันทึกการทำงาน (Live Log)</h2>
           <div class="inline-btns">
-            <button type="button" class="mini-btn" id="btn-copy-cmd" title="คัดลอกคำสั่ง CLI ล่าสุด">📋</button>
-            <button type="button" class="mini-btn" id="btn-clear-log" title="ล้างหน้าต่างบันทึก">🗑️</button>
+            <button
+              type="button"
+              class="mini-btn icon-action-btn is-copy-btn"
+              id="btn-copy-cmd"
+              aria-label="คัดลอกคำสั่ง CLI ล่าสุด"
+              title="คัดลอกคำสั่ง CLI ล่าสุด"
+            >
+              <svg class="ico-copy-default" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="9" y="9" width="13" height="13" rx="2.2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <svg class="ico-copy-done" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="mini-btn icon-action-btn is-trash-btn"
+              id="btn-clear-log"
+              aria-label="ล้างหน้าต่างบันทึก"
+              title="ล้างหน้าต่างบันทึก"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 6h18"/>
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                <line x1="10" y1="11" x2="10" y2="17"/>
+                <line x1="14" y1="11" x2="14" y2="17"/>
+              </svg>
+            </button>
           </div>
         </div>
         <pre class="live-log mono" id="live-log">> พร้อมใช้งาน Tela Studio Pro — เลือกโมเดลและกดเริ่มเรนเดอร์ได้เลยครับ</pre>
@@ -1271,7 +1408,7 @@
     </div>
 
     <div class="hw-right-group">
-      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.5</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
+      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.6</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
     </div>
   </footer>
 
@@ -1517,16 +1654,17 @@
     <section id="sys-tab-panel-downloads" role="tabpanel" aria-labelledby="sys-tab-btn-downloads" class="sys-tab-panel" hidden>
       <div class="dl-top-toolbar">
         <div>
-          <label for="sys-dl-profile-select" class="mini-label">ชุดขนาดโมเดลที่ต้องการดาวน์โหลด (เลือกให้เหมาะกับการ์ดจอ)</label>
+          <label for="sys-dl-profile-select" class="mini-label">ชุดขนาดโมเดลตามการ์ดจอ</label>
           <select id="sys-dl-profile-select" class="studio-select compact">
-            <option value="int4">⚡ ชุด 4-Bit INT4 ประหยัดพื้นที่ &amp; แรม 45% (แนะนำ · ใช้ได้ทุกการ์ด RTX 30/40/50 ★)</option>
-            <option value="nvfp4">🚀 ชุด 4-Bit NVFP4 เร็วสูงสุด (เฉพาะการ์ดจอ RTX 50 Blackwell)</option>
-            <option value="int8">💎 ชุดมาตรฐาน INT8 เต็มความละเอียด (ไฟล์ใหญ่ ~21–27 GB/ไฟล์)</option>
+            <option value="int4_plato" selected>🪶 แนะนำเริ่มต้น: 4-Bit INT4 + Plato Key 2B (เบาสุด ประหยัดพื้นที่ 10 GB ★)</option>
+            <option value="int4">⚡ 4-Bit INT4 + Qwen3-VL 32B เต็ม (แม่นยำสูง · ทุกการ์ด RTX)</option>
+            <option value="nvfp4">🚀 4-Bit NVFP4 เร็วสูงสุด (เฉพาะการ์ดจอ RTX 50)</option>
+            <option value="int8">💎 มาตรฐาน INT8 เต็มความละเอียด (ไฟล์ใหญ่ ~21–27 GB)</option>
           </select>
         </div>
         <div class="dl-toolbar-actions">
-          <button type="button" class="mini-btn" id="btn-sys-refresh-catalog">↻ เช็กไฟล์ในเครื่องใหม่</button>
-          <button type="button" class="btn-emerald" id="btn-sys-download-required">⬇ โหลดโมเดลจำเป็นที่ยังขาด</button>
+          <button type="button" class="mini-btn" id="btn-sys-refresh-catalog">↻ เช็กไฟล์ใหม่</button>
+          <button type="button" class="btn-emerald" id="btn-sys-download-required" hidden>⬇ โหลดโมเดลจำเป็นที่ยังขาด</button>
         </div>
       </div>
 
@@ -1550,9 +1688,40 @@
         </div>
       </div>
 
+      <!-- Category 1: Required Models (Auto-collapses into a 1-line green banner once 6/6 ready) -->
+      <details class="dl-req-details" id="sys-dl-req-details" open>
+        <summary class="dl-req-summary">
+          <span class="dl-cat-title" id="sys-dl-req-heading">📦 1. โมเดลหลักที่จำเป็น</span>
+          <div class="dl-req-summary-right">
+            <span class="pill-count mono" id="sys-dl-req-badge">0 / 6 พร้อมใช้</span>
+            <span class="dl-req-toggle-hint" id="sys-dl-req-toggle-hint">▾ ดูรายการ</span>
+          </div>
+        </summary>
+        <div id="sys-dl-required-list" class="dl-items-list dl-grid-2col top-gap"></div>
+      </details>
+
+      <!-- Category 2: Optional Add-on Models with Quick Category Filter Pills -->
+      <div class="dl-category-block">
+        <div class="dl-category-head">
+          <span class="dl-cat-title">✨ 2. โมเดลเสริม (เลือกโหลดเฉพาะฟีเจอร์ที่อยากใช้)</span>
+          <div class="dl-filter-bar" id="sys-dl-filter-bar" role="group" aria-label="กรองหมวดหมู่โมเดลเสริม">
+            <button type="button" class="dl-filter-pill is-active" data-dl-filter="all" aria-pressed="true">ทั้งหมด</button>
+            <button type="button" class="dl-filter-pill" data-dl-filter="plato" aria-pressed="false">🪶 Plato Key</button>
+            <button type="button" class="dl-filter-pill" data-dl-filter="video" aria-pressed="false">🎬 วิดีโอ</button>
+            <button type="button" class="dl-filter-pill" data-dl-filter="image" aria-pressed="false">🖼️ ภาพนิ่ง</button>
+            <button type="button" class="dl-filter-pill" data-dl-filter="upscale" aria-pressed="false">⚡ อัพสเกล</button>
+            <button type="button" class="dl-filter-pill" data-dl-filter="missing" aria-pressed="false">⬇ ยังไม่มี</button>
+          </div>
+        </div>
+        <div id="sys-dl-optional-list" class="dl-items-list dl-grid-2col"></div>
+      </div>
+
       <!-- Optional HuggingFace Token for Gated Models (Ideogram 4.6) -->
       <details class="adv-params dl-hf-token-details">
-        <summary>🔑 ตั้งค่า HuggingFace Token (เฉพาะผู้ที่ต้องการโหลดโมเดลจำกัดสิทธิ์ เช่น Ideogram 4.6 dev)</summary>
+        <summary class="dl-hf-summary">
+          <span>🔑 HuggingFace Token (เฉพาะโหลด Ideogram 4.6)</span>
+          <span class="dl-status-pill is-ok mono" id="sys-hf-saved-badge" hidden>✓ บันทึกแล้ว</span>
+        </summary>
         <div class="sys-field-group top-gap">
           <div class="sys-path-row">
             <input type="password" id="sys-hf-token-input" class="mono" placeholder="วางรหัส hf_... จาก huggingface.co/settings/tokens" autocomplete="off" spellcheck="false">
@@ -1566,24 +1735,6 @@
           </div>
         </div>
       </details>
-
-      <!-- Category 1: Required Models -->
-      <div class="dl-category-block">
-        <div class="dl-category-head">
-          <span class="dl-cat-title">📦 1. โมเดลที่จะต้องดาวน์โหลด (จำเป็นต้องมี — บังคับสำหรับการทำงานหลัก)</span>
-          <span class="pill-count mono" id="sys-dl-req-badge">0 / 6 พร้อมใช้</span>
-        </div>
-        <div id="sys-dl-required-list" class="dl-items-list"></div>
-      </div>
-
-      <!-- Category 2: Optional Add-on Models -->
-      <div class="dl-category-block">
-        <div class="dl-category-head">
-          <span class="dl-cat-title">✨ 2. โมเดลทางเลือก / เสริม (ไม่บังคับ — เลือกโหลดเพิ่มเฉพาะฟีเจอร์ที่อยากใช้)</span>
-          <button type="button" class="btn-add-emerald" id="btn-sys-download-selected">⬇ ดาวน์โหลดรายการที่ติ๊กเลือก</button>
-        </div>
-        <div id="sys-dl-optional-list" class="dl-items-list"></div>
-      </div>
     </section>
 
     <!-- TAB 3: 1-CLICK MODEL QUANTIZER (NVFP4 / INT4) -->
@@ -1946,33 +2097,23 @@
     </div>
   </dialog>
 
-  <dialog id="thai-prompt-warn-dialog" class="studio-dialog update-confirm-dialog" closedby="any" aria-labelledby="thai-prompt-warn-title">
+  <dialog id="thai-prompt-warn-dialog" class="studio-dialog thai-warn-dialog" closedby="any" aria-labelledby="thai-prompt-warn-title">
     <div class="dialog-head">
-      <h1 id="thai-prompt-warn-title" class="dialog-title">⚠️ Prompt ยังเป็นภาษาไทย (ยังไม่ได้แปลงเป็น H3 Prompt)</h1>
+      <h1 id="thai-prompt-warn-title" class="dialog-title">⚠️ พร้อมต์ยังเป็นภาษาไทย</h1>
       <form method="dialog">
         <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างแจ้งเตือน Prompt ภาษาไทย">✕</button>
       </form>
     </div>
 
-    <div class="upd-safe-callout thai-warn-callout">
-      💡 <strong>ลืมกดแปลง Prompt หรือเปล่าครับ?</strong> ตรวจพบคำบรรยายฉากภาษาไทยที่ยังไม่ได้แปลงเป็นโครงสร้าง <strong>H3 Prompt ภาษาอังกฤษ</strong> — แนะนำให้กดปุ่มแปลงก่อนเรนเดอร์เพื่อให้โมเดลเข้าใจฉาก มุมกล้อง และเสียงพูดได้แม่นยำที่สุด
-    </div>
-
-    <div class="ver-highlights-box quant-confirm-summary">
-      <div class="quant-summary-row">
-        <span class="mini-muted">ตำแหน่งที่พบ:</span>
-        <strong id="thai-warn-location">ช่อง Prompt หลัก</strong>
-      </div>
-      <div class="thai-warn-snippet" id="thai-warn-snippet">-</div>
-    </div>
+    <p class="thai-warn-brief" id="thai-warn-brief">แปลงเป็น H3 Prompt ก่อนเรนเดอร์ไหม?</p>
 
     <div class="dialog-actions sys-dialog-actions">
-      <button type="button" class="mini-btn" id="btn-force-render-thai" title="ข้ามคำเตือนและสั่งเรนเดอร์ข้อความปัจจุบันทันที">เรนเดอร์ต่อโดยไม่แปลง</button>
+      <button type="button" class="mini-btn" id="btn-force-render-thai">เรนเดอร์เลย</button>
       <div class="sys-actions-right">
         <form method="dialog">
-          <button type="submit" value="cancel" class="mini-btn" id="btn-cancel-thai-warn">กลับไปแก้ไข</button>
+          <button type="submit" value="cancel" class="mini-btn" id="btn-cancel-thai-warn">แก้ไข</button>
         </form>
-        <button type="button" class="btn-convert-h3" id="btn-warn-convert-now" autofocus>✨ แปลงไทย → H3 Prompt ตอนนี้</button>
+        <button type="button" class="btn-convert-h3" id="btn-warn-convert-now" autofocus>✨ แปลงตอนนี้</button>
       </div>
     </div>
   </dialog>
@@ -2309,7 +2450,8 @@
         <div class="splash-profile-wrap">
           <label for="splash-dl-profile-select" class="mini-label">ชุดโมเดลแนะนำ</label>
           <select id="splash-dl-profile-select" class="studio-select compact">
-            <option value="int4">⚡ 4-Bit INT4 (ประหยัดพื้นที่ · ทุกการ์ด RTX ★)</option>
+            <option value="int4_plato" selected>🪶 4-Bit INT4 + Plato Key 2B (แนะนำ · เบาสุด ★)</option>
+            <option value="int4">⚡ 4-Bit INT4 + Qwen 32B (ทุกการ์ด RTX)</option>
             <option value="nvfp4">🚀 4-Bit NVFP4 (เร็วสุด · เฉพาะ RTX 50)</option>
             <option value="int8">💎 INT8 มาตรฐาน (ไฟล์ใหญ่เต็มพิกัด)</option>
           </select>
@@ -2337,18 +2479,21 @@
       </div>
 
       <!-- Required Models List -->
-      <div class="dl-category-block">
-        <div class="dl-category-head">
-          <span class="dl-cat-title">📦 โมเดลที่จะต้องดาวน์โหลด (บังคับ — จำเป็นต้องมีเพื่อเริ่มใช้งาน)</span>
-          <span class="pill-count mono" id="splash-dl-req-badge">กำลังเช็ก...</span>
-        </div>
-        <div id="splash-dl-required-list" class="dl-items-list is-compact"></div>
-      </div>
+      <details class="dl-req-details" id="splash-dl-req-details" open>
+        <summary class="dl-req-summary">
+          <span class="dl-cat-title" id="splash-dl-req-heading">📦 โมเดลหลักที่จำเป็นเพื่อเริ่มใช้งาน</span>
+          <div class="dl-req-summary-right">
+            <span class="pill-count mono" id="splash-dl-req-badge">กำลังเช็ก...</span>
+            <span class="dl-req-toggle-hint" id="splash-dl-req-toggle-hint">▾ ดูรายการ</span>
+          </div>
+        </summary>
+        <div id="splash-dl-required-list" class="dl-items-list dl-grid-2col top-gap"></div>
+      </details>
 
       <!-- Optional Models Collapsible -->
       <details class="adv-params splash-opt-details">
-        <summary>✨ เลือกดาวน์โหลดโมเดลทางเลือก / เสริม เพิ่มเติมพร้อมกัน (ไม่บังคับ · โหลดทีหลังใน ⚙ ตั้งค่าระบบ ได้)</summary>
-        <div id="splash-dl-optional-list" class="dl-items-list is-compact top-gap"></div>
+        <summary>✨ โมเดลเสริมเพิ่มเติม (ไม่บังคับ · โหลดทีหลังใน ⚙ ตั้งค่าระบบ ได้)</summary>
+        <div id="splash-dl-optional-list" class="dl-items-list dl-grid-2col top-gap"></div>
       </details>
 
       <div class="splash-footer">
@@ -2546,33 +2691,42 @@
     </div>
   </dialog>
 
-  <!-- ================= SMART ERROR DOCTOR TROUBLESHOOTING DIALOG ================= -->
+  <!-- ================= SMART ERROR DOCTOR & SYSTEM HEALTH DIALOG ================= -->
   <dialog id="error-doctor-dialog" class="studio-dialog error-doctor-dialog" closedby="any" aria-labelledby="error-doctor-title">
     <div class="dialog-head">
-      <h1 id="error-doctor-title" class="dialog-title">🛠️ วิเคราะห์สาเหตุ Error &amp; วิธีแก้ไข</h1>
+      <h1 id="error-doctor-title" class="dialog-title">🩺 ตรวจสุขภาพเครื่อง &amp; วิเคราะห์ปัญหา</h1>
       <form method="dialog">
         <button type="submit" value="close" class="mini-btn" aria-label="ปิดหน้าต่างวิเคราะห์ปัญหา">✕</button>
       </form>
     </div>
 
-    <div class="err-doc-hero">
+    <div class="err-doc-hero" id="err-doc-hero">
       <span class="err-doc-badge" id="err-doc-badge">ERROR</span>
       <h2 class="err-doc-headline" id="err-doc-headline">ตรวจพบข้อผิดพลาดระหว่างเรนเดอร์</h2>
     </div>
 
-    <div class="err-doc-section is-cause">
+    <div class="err-doc-section is-cause" id="err-doc-cause-section">
       <div class="err-doc-sec-title">🔴 สาเหตุที่เกิดปัญหานี้</div>
       <p class="err-doc-cause-text" id="err-doc-cause-text"></p>
       <code class="err-doc-raw mono" id="err-doc-raw-line" hidden></code>
     </div>
 
-    <div class="err-doc-section is-fix">
+    <div class="err-doc-section is-fix" id="err-doc-fix-section">
       <div class="err-doc-sec-title">✅ วิธีแก้ไข (ทำตามได้ทันที)</div>
       <ol class="err-doc-steps" id="err-doc-steps"></ol>
       <div class="err-doc-quickfix-row" id="err-doc-quickfix-row" hidden>
         <button type="button" class="btn-emerald err-doc-quickfix-btn" id="btn-err-doc-quickfix"></button>
         <span class="err-doc-quickfix-feedback" id="err-doc-quickfix-feedback" role="status" aria-live="polite" hidden></span>
       </div>
+    </div>
+
+    <div class="err-doc-section is-health" id="err-doc-health-section">
+      <div class="err-doc-health-head">
+        <div class="err-doc-sec-title">🩺 ผลตรวจสุขภาพเครื่องสด (Tela Doctor)</div>
+        <button type="button" class="mini-btn" id="btn-refresh-health-doctor">↻ ตรวจซ้ำ</button>
+      </div>
+      <div class="err-doc-health-summary" id="err-doc-health-summary">กำลังตรวจสอบการ์ดจอ ไดรเวอร์ แรม และโมเดล...</div>
+      <div class="health-check-list" id="err-doc-health-list"></div>
     </div>
 
     <div class="dialog-actions err-doc-actions">
@@ -2590,7 +2744,7 @@
     <div class="param-help-rec" id="param-help-rec"></div>
   </div>
 
-  <script src="/i18n.js?v=1.3.5" defer></script>
-  <script src="/app.js?v=1.3.5" defer></script>
+  <script src="/i18n.js?v=1.3.6" defer></script>
+  <script src="/app.js?v=1.3.6" defer></script>
 </body>
 </html>

@@ -176,7 +176,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.5"
+UI_VERSION = "1.3.6"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -1927,6 +1927,12 @@ WORKSPACE_PREF_ALLOWED_KEYS = {
     "text_quant",
     "guidance",
     "slg",
+    "plato_mode",
+    "controlnet_enabled",
+    "controlnet_model",
+    "controlnet_strength",
+    "controlnet_start",
+    "controlnet_end",
     "last_sys_tab",
     "quant_fmt",
 }
@@ -2234,7 +2240,7 @@ def load_settings() -> dict:
                     or prof.get("download_profile")
                     or ""
                 ).strip().lower()
-                download_profile = raw_dlp if raw_dlp in {"int4", "nvfp4", "int8"} else ""
+                download_profile = raw_dlp if raw_dlp in {"int4_plato", "int4", "nvfp4", "int8"} else ""
 
                 if is_foreign and "deleted_presets" in prof:
                     deleted_presets = _normalize_deleted_presets_list(prof.get("deleted_presets"))
@@ -2321,7 +2327,7 @@ def load_settings() -> dict:
             defaults["comfy_setup_mode"] = str(prof.get("comfy_setup_mode")).lower()
         if "hide_welcome_splash" in prof:
             defaults["hide_welcome_splash"] = bool(prof.get("hide_welcome_splash"))
-        if str(prof.get("download_profile") or "").lower() in {"int4", "nvfp4", "int8"}:
+        if str(prof.get("download_profile") or "").lower() in {"int4_plato", "int4", "nvfp4", "int8"}:
             defaults["download_profile"] = str(prof.get("download_profile")).lower()
         if "deleted_presets" in prof:
             defaults["deleted_presets"] = _normalize_deleted_presets_list(prof.get("deleted_presets"))
@@ -2624,27 +2630,406 @@ def detect_installed_upscaler_flags() -> dict:
     has_seed_3b = False
     has_seed_7b = False
     for root in (TELA_MODELS, COMFY_MODELS):
-        dm_dir = root / "diffusion_models"
-        if not dm_dir.is_dir():
-            continue
-        for f in dm_dir.glob("*.safetensors"):
-            low = f.name.lower()
-            if "relayvsr" in low:
-                if "x4" in low:
-                    has_relay_x4 = True
-                else:
-                    has_relay_x2 = True
-            elif "seedvr" in low:
-                if "7b" in low:
-                    has_seed_7b = True
-                else:
-                    has_seed_3b = True
+        for sub_name in ("diffusion_models", "upscale_models"):
+            dm_dir = root / sub_name
+            if not dm_dir.is_dir():
+                continue
+            for f in dm_dir.glob("*.safetensors"):
+                low = f.name.lower()
+                if "relayvsr" in low:
+                    if "x4" in low:
+                        has_relay_x4 = True
+                    else:
+                        has_relay_x2 = True
+                elif "seedvr" in low:
+                    if "7b" in low:
+                        has_seed_7b = True
+                    else:
+                        has_seed_3b = True
     return {
         "relay_x2": has_relay_x2,
         "relay_x4": has_relay_x4,
         "taomate_x2": bool(find_taomate_upsampler_and_adapter()[0]),
         "seedvr2_3b": has_seed_3b,
         "seedvr2_7b": has_seed_7b,
+    }
+
+
+def discover_controlnet_models() -> list[dict]:
+    items: list[dict] = []
+    seen_names: set[str] = set()
+    for src_lbl, root in (("tela", TELA_MODELS), ("comfyui", COMFY_MODELS)):
+        if not root or not root.is_dir():
+            continue
+        for sub in ("model_patches", "controlnet", "diffusion_models"):
+            d = root / sub
+            if not d.is_dir():
+                continue
+            for f in sorted(d.glob("*.safetensors")):
+                low = f.name.lower()
+                if "controlnet" not in low:
+                    continue
+                if low in seen_names:
+                    continue
+                try:
+                    sz = f.stat().st_size
+                except OSError:
+                    continue
+                if sz < 50 * 1024 * 1024:
+                    continue
+                seen_names.add(low)
+                fmt = "BF16" if "bf16" in low else "INT8"
+                is_v2 = "2.0" in low or "_v2" in low or "union_2" in low
+                items.append(
+                    {
+                        "name": f.name,
+                        "value": str(f),
+                        "source": src_lbl,
+                        "format": fmt,
+                        "version": "v2" if is_v2 else "v1",
+                        "size_gb": round(sz / 1e9, 2),
+                    }
+                )
+    items.sort(key=lambda x: (0 if x["version"] == "v2" else 1, 0 if x["format"] == "INT8" else 1, x["name"].lower()))
+    return items
+
+
+def discover_plato_pairs() -> tuple[list[dict], bool]:
+    """
+    Scans active model roots for matching (Qwen3-VL 2B/4B/8B + calibrated Plato Key) pairs,
+    plus checks whether a full Qwen3-VL 32B text encoder is installed.
+    Note: skips `fp8` donor weights because Tela's Qwen3-VL loader accepts bf16, int8_convrot, w4a8, and nvfp4.
+    """
+    roots: list[tuple[str, Path]] = []
+    for src_lbl, r in (("tela", TELA_MODELS), ("comfyui", COMFY_MODELS)):
+        if r and r.is_dir() and all(r.resolve() != ex.resolve() for _, ex in roots):
+            roots.append((src_lbl, r))
+
+    has_full_32b = False
+    te_by_tier: dict[str, tuple[Path, str]] = {}
+    pk_by_tier: dict[str, tuple[Path, str]] = {}
+
+    for src_lbl, r in roots:
+        te_dir = r / "text_encoders"
+        if te_dir.is_dir():
+            for f in sorted(te_dir.glob("*.safetensors")):
+                low = f.name.lower()
+                try:
+                    if f.stat().st_size < 500 * 1024 * 1024:
+                        continue
+                except OSError:
+                    continue
+                if "qwen" not in low:
+                    continue
+                if "32b" in low:
+                    has_full_32b = True
+                    continue
+                if "fp8" in low:
+                    continue
+                for tier_tag in ("2b", "4b", "8b"):
+                    if re.search(rf"(?:^|[_-]){tier_tag}(?:[_.-]|$)", low) and tier_tag not in te_by_tier:
+                        te_by_tier[tier_tag] = (f, src_lbl)
+
+        pk_dir = r / "plato_keys"
+        if pk_dir.is_dir():
+            for f in sorted(pk_dir.glob("*.safetensors")):
+                low = f.name.lower()
+                try:
+                    if f.stat().st_size < 1024 * 1024:
+                        continue
+                except OSError:
+                    continue
+                for tier_tag in ("2b", "4b", "8b"):
+                    if re.search(rf"(?:^|[_-]){tier_tag}(?:[_.-]|$)", low) and tier_tag not in pk_by_tier:
+                        pk_by_tier[tier_tag] = (f, src_lbl)
+
+    pairs: list[dict] = []
+    tier_labels = {
+        "2b": ("Plato Key + Qwen3-VL 2B (เบาสุด 4.3 GB ★)", "Plato Key + Qwen3-VL 2B (Ultra-Light 4.3 GB ★)"),
+        "4b": ("Plato Key + Qwen3-VL 4B", "Plato Key + Qwen3-VL 4B"),
+        "8b": ("Plato Key + Qwen3-VL 8B (สมดุลคมชัด)", "Plato Key + Qwen3-VL 8B (Balanced Precision)"),
+    }
+    for tier_tag in ("2b", "8b", "4b"):
+        if tier_tag in te_by_tier and tier_tag in pk_by_tier:
+            te_p, te_src = te_by_tier[tier_tag]
+            pk_p, _ = pk_by_tier[tier_tag]
+            l_th, l_en = tier_labels[tier_tag]
+            pairs.append(
+                {
+                    "tier": tier_tag,
+                    "label_th": l_th,
+                    "label_en": l_en,
+                    "text_encoder_name": te_p.name,
+                    "text_encoder_path": str(te_p),
+                    "plato_key_name": pk_p.name,
+                    "plato_key_path": str(pk_p),
+                    "source": te_src,
+                    "total_gb": round((te_p.stat().st_size + pk_p.stat().st_size) / 1e9, 2),
+                }
+            )
+    return pairs, has_full_32b
+
+
+def run_system_health_doctor() -> dict:
+    """
+    Runs `tela.exe doctor --json` and combines it with Studio runtime checks to produce
+    an actionable, beginner-friendly system health & root-cause diagnostic report.
+    """
+    checks: list[dict] = []
+    raw_doc: dict = {}
+    doctor_ok = False
+    doctor_err = ""
+
+    if not TELA_EXE.is_file():
+        return {
+            "ok": False,
+            "overall": "error",
+            "summary_th": f"ไม่พบไฟล์เอ็นจินหลัก {TELA_EXE}",
+            "summary_en": f"Core engine binary missing: {TELA_EXE}",
+            "checks": [
+                {
+                    "id": "engine_bin",
+                    "level": "error",
+                    "title_th": "เอ็นจิน Tela C++/CUDA",
+                    "title_en": "Tela C++/CUDA Engine",
+                    "detail_th": f"ไม่พบไฟล์ {TELA_EXE} (อาจถูกโปรแกรมสแกนไวรัสบล็อกหรือแตกไฟล์ไม่ครบ)",
+                    "detail_en": f"Missing {TELA_EXE} (check antivirus quarantine or re-extract package).",
+                    "fix_action": "",
+                }
+            ],
+            "raw": {},
+        }
+
+    try:
+        proc = subprocess.run(
+            [str(TELA_EXE), "doctor", "--json"],
+            capture_output=True,
+            text=True,
+            env=base_tela_env(),
+            timeout=12.0,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        out_txt = (proc.stdout or "").strip()
+        if out_txt:
+            raw_doc = json.loads(out_txt)
+            doctor_ok = bool(raw_doc.get("ok", proc.returncode == 0))
+        else:
+            doctor_err = (proc.stderr or "").strip() or f"exit code {proc.returncode}"
+    except Exception as exc:
+        doctor_err = str(exc)
+
+    gpu = raw_doc.get("gpu") or {}
+    build = raw_doc.get("build") or {}
+    host = raw_doc.get("host") or {}
+    media = raw_doc.get("media") or {}
+    cache = raw_doc.get("cache") or {}
+    spill = raw_doc.get("spill") or {}
+
+    # 1. GPU & NVIDIA Driver / CUDA Kernel Check
+    gpu_name = str(gpu.get("name") or "ไม่พบการ์ดจอ NVIDIA")
+    gpu_cc = int(gpu.get("cc") or 0)
+    drv_ver = int(gpu.get("driver_version") or 0)
+    drv_str = f"CUDA {drv_ver // 1000}.{(drv_ver % 1000) // 10}" if drv_ver >= 1000 else "Unknown"
+    kern_ok = bool(gpu.get("kernel_image_ok", True))
+    gpu_supported = str(gpu.get("support") or "") == "supported" and bool(gpu.get("ok", False))
+    if not raw_doc:
+        checks.append(
+            {
+                "id": "gpu_driver",
+                "level": "error",
+                "title_th": "การ์ดจอ & ไดรเวอร์ CUDA",
+                "title_en": "GPU & CUDA Driver",
+                "detail_th": f"รัน tela doctor ไม่สำเร็จ: {doctor_err}",
+                "detail_en": f"tela doctor failed: {doctor_err}",
+                "fix_action": "",
+            }
+        )
+    elif not gpu_supported or not kern_ok:
+        kern_err = str(gpu.get("kernel_image_error") or "ไดรเวอร์เก่าเกินไปหรือการ์ดจอไม่รองรับ")
+        checks.append(
+            {
+                "id": "gpu_driver",
+                "level": "error",
+                "title_th": f"การ์ดจอ & ไดรเวอร์ ({gpu_name})",
+                "title_en": f"GPU & Driver ({gpu_name})",
+                "detail_th": f"พบปัญหา CUDA Kernel ({drv_str}): {kern_err} — แนะนำอัปเดตไดรเวอร์ NVIDIA เป็นเวอร์ชัน 572+ / R580+",
+                "detail_en": f"CUDA kernel issue ({drv_str}): {kern_err} — update NVIDIA driver to 572+ / R580+.",
+                "fix_action": "",
+            }
+        )
+    else:
+        checks.append(
+            {
+                "id": "gpu_driver",
+                "level": "ok",
+                "title_th": f"การ์ดจอ & ไดรเวอร์ ({gpu_name})",
+                "title_en": f"GPU & Driver ({gpu_name})",
+                "detail_th": f"พร้อมใช้งานเต็มประสิทธิภาพ (sm_{gpu_cc} · ไดรเวอร์รองรับ {drv_str} · Engine Build CUDA {build.get('cuda_toolkit', '13.4')})",
+                "detail_en": f"Ready (sm_{gpu_cc} · Driver {drv_str} · Engine Build CUDA {build.get('cuda_toolkit', '13.4')})",
+                "fix_action": "",
+            }
+        )
+
+    # 2. Live Free VRAM Check
+    vram_free_mb = int(gpu.get("vram_free_mb") or 0)
+    vram_tot_mb = int(gpu.get("vram_total_mb") or 0)
+    vram_free_gb = round(vram_free_mb / 1024.0, 1)
+    vram_tot_gb = round(vram_tot_mb / 1024.0, 1)
+    if vram_tot_mb > 0:
+        if vram_free_mb < 2600:
+            checks.append(
+                {
+                    "id": "vram_headroom",
+                    "level": "warn",
+                    "title_th": f"แรมการ์ดจอที่ว่างตอนนี้ ({vram_free_gb} / {vram_tot_gb} GB)",
+                    "title_en": f"Available GPU VRAM ({vram_free_gb} / {vram_tot_gb} GB)",
+                    "detail_th": "VRAM เหลือว่างน้อยกว่า 2.6 GB (อาจมี ComfyUI หรือเกมเปิดแย่งแรมอยู่ เสี่ยงเกิด Out of Memory / Error 13)",
+                    "detail_en": "Less than 2.6 GB VRAM currently free (another app like ComfyUI may be holding GPU memory).",
+                    "fix_action": "vram_cap",
+                }
+            )
+        else:
+            checks.append(
+                {
+                    "id": "vram_headroom",
+                    "level": "ok",
+                    "title_th": f"แรมการ์ดจอ ({vram_free_gb} / {vram_tot_gb} GB ว่าง)",
+                    "title_en": f"GPU VRAM ({vram_free_gb} / {vram_tot_gb} GB Free)",
+                    "detail_th": "พื้นที่ VRAM เพียงพอสำหรับการเรนเดอร์",
+                    "detail_en": "Healthy free VRAM headroom for rendering.",
+                    "fix_action": "",
+                }
+            )
+
+    # 3. Host System RAM & Spill/Cache Disk Check
+    ram_avail_gb = round(int(host.get("ram_avail_mb") or 0) / 1024.0, 1)
+    ram_tot_gb = round(int(host.get("ram_total_mb") or 0) / 1024.0, 1)
+    spill_free_gb = round(int(spill.get("free_bytes") or cache.get("free_bytes") or 0) / (1024**3), 1)
+    spill_writable = bool(spill.get("writable", True)) and bool(cache.get("writable", True))
+    if not spill_writable or (spill_free_gb > 0 and spill_free_gb < 5.0):
+        checks.append(
+            {
+                "id": "ram_disk",
+                "level": "error" if not spill_writable else "warn",
+                "title_th": "RAM เครื่อง & พื้นที่ดิสก์พักข้อมูล",
+                "title_en": "System RAM & Cache Disk Space",
+                "detail_th": f"RAM ว่าง {ram_avail_gb}/{ram_tot_gb} GB · พื้นที่ดิสก์ Cache เหลือ {spill_free_gb} GB (ควรมีพื้นที่ว่างอย่างน้อย 10 GB)",
+                "detail_en": f"RAM {ram_avail_gb}/{ram_tot_gb} GB free · Cache drive has {spill_free_gb} GB free (10+ GB recommended).",
+                "fix_action": "paths",
+            }
+        )
+    elif ram_tot_gb > 0 and ram_avail_gb < 5.5:
+        checks.append(
+            {
+                "id": "ram_disk",
+                "level": "warn",
+                "title_th": f"RAM เครื่องเหลือว่างน้อย ({ram_avail_gb} / {ram_tot_gb} GB)",
+                "title_en": f"Low Free System RAM ({ram_avail_gb} / {ram_tot_gb} GB)",
+                "detail_th": "แนะนำใช้โหมด 🪶 Plato Key 2B (4.3 GB) เพื่อประหยัด RAM เครื่องและป้องกันโปรแกรมค้าง",
+                "detail_en": "Use 🪶 Plato Key 2B (4.3 GB) to dramatically lower system RAM usage.",
+                "fix_action": "downloads",
+            }
+        )
+    else:
+        checks.append(
+            {
+                "id": "ram_disk",
+                "level": "ok",
+                "title_th": f"RAM เครื่อง & พื้นที่ดิสก์ ({ram_avail_gb}/{ram_tot_gb} GB ว่าง)",
+                "title_en": f"System RAM & Disk ({ram_avail_gb}/{ram_tot_gb} GB Free)",
+                "detail_th": f"พื้นที่พักไฟล์ Cache ว่าง {spill_free_gb} GB · Pinned RAM {'เปิด' if host.get('allow_pin') else 'อัตโนมัติ'}",
+                "detail_en": f"Cache drive {spill_free_gb} GB free · Host pin {'enabled' if host.get('allow_pin') else 'auto'}.",
+                "fix_action": "",
+            }
+        )
+
+    # 4. FFmpeg / Media Pipeline Check
+    ff_ok = bool(media.get("ffmpeg", True)) and bool(media.get("ffprobe", True))
+    checks.append(
+        {
+            "id": "media_tools",
+            "level": "ok" if ff_ok else "error",
+            "title_th": "ตัวถอดรหัสวิดีโอ & เสียง (FFmpeg / FFprobe)",
+            "title_en": "Video & Audio Pipeline (FFmpeg / FFprobe)",
+            "detail_th": "พร้อมทำงานครบ (FFmpeg + FFprobe + CodecGazer)" if ff_ok else "ไม่พบไฟล์ ffmpeg.exe / ffprobe.exe ในโฟลเดอร์ bin/",
+            "detail_en": "FFmpeg, FFprobe & CodecGazer ready." if ff_ok else "ffmpeg / ffprobe missing in bin/ folder.",
+            "fix_action": "",
+        }
+    )
+
+    # 5. Core Models + Plato Key Readiness
+    cfg_now = load_settings()
+    use_cm = cfg_now.get("comfy_setup_mode", "") != "standalone"
+    dl_cat = model_downloader.build_model_catalog(
+        tela_models_dir=TELA_MODELS,
+        comfy_models_dir=COMFY_MODELS if use_cm else None,
+        use_comfy=use_cm,
+        profile=cfg_now.get("download_profile") or "",
+        gpu_cc=gpu_cc,
+    )
+    plato_pairs, has_32b = discover_plato_pairs()
+    cns = discover_controlnet_models()
+    if not dl_cat["required_ready"]:
+        checks.append(
+            {
+                "id": "core_models",
+                "level": "warn",
+                "title_th": f"ไฟล์โมเดลหลัก ({dl_cat['required_ready_count']}/{dl_cat['required_total_count']} รายการ)",
+                "title_en": f"Core Models ({dl_cat['required_ready_count']}/{dl_cat['required_total_count']} Ready)",
+                "detail_th": f"ยังขาดไฟล์โมเดลหลักอีกประมาณ ~{dl_cat['required_missing_gb']} GB — กดปุ่มดาวน์โหลดอัตโนมัติได้เลย",
+                "detail_en": f"Missing ~{dl_cat['required_missing_gb']} GB of core model files.",
+                "fix_action": "downloads",
+            }
+        )
+    else:
+        te_summary_th = (
+            f"มี Plato Key ({', '.join(p['tier'].upper() for p in plato_pairs)})"
+            + (" + Qwen3-VL 32B" if has_32b else "")
+            if plato_pairs
+            else "ใช้ Qwen3-VL 32B (สามารถโหลด Plato Key 2B เพิ่มเพื่อประหยัดแรมได้)"
+        )
+        te_summary_en = (
+            f"Plato Key ({', '.join(p['tier'].upper() for p in plato_pairs)}) ready"
+            + (" + Qwen3-VL 32B" if has_32b else "")
+            if plato_pairs
+            else "Using Qwen3-VL 32B (Plato Key 2B available in Download Models)"
+        )
+        cn_note_th = f" · ControlNet ({len(cns)} ไฟล์)" if cns else ""
+        cn_note_en = f" · ControlNet ({len(cns)})" if cns else ""
+        checks.append(
+            {
+                "id": "core_models",
+                "level": "ok",
+                "title_th": f"โมเดลหลักครบพร้อมใช้ ({dl_cat['required_ready_count']}/{dl_cat['required_total_count']})",
+                "title_en": f"All Core Models Ready ({dl_cat['required_ready_count']}/{dl_cat['required_total_count']})",
+                "detail_th": te_summary_th + cn_note_th,
+                "detail_en": te_summary_en + cn_note_en,
+                "fix_action": "",
+            }
+        )
+
+    levels = [c["level"] for c in checks]
+    overall = "error" if "error" in levels else ("warn" if "warn" in levels else "ok")
+    if overall == "ok":
+        sum_th = f"✅ สุขภาพเครื่องสมบูรณ์พร้อมเรนเดอร์ ({gpu_name} · VRAM ว่าง {vram_free_gb} GB)"
+        sum_en = f"✅ System healthy & ready to render ({gpu_name} · {vram_free_gb} GB VRAM free)"
+    elif overall == "warn":
+        sum_th = "⚠️ เครื่องใช้งานได้ แต่มีจุดที่ควรระวัง (ดูคำแนะนำด้านล่าง)"
+        sum_en = "⚠️ System usable with minor warnings (see recommendations below)"
+    else:
+        sum_th = "🔴 ตรวจพบจุดผิดปกติที่ต้องแก้ไขก่อนเรนเดอร์"
+        sum_en = "🔴 Critical issue detected that blocks rendering"
+
+    return {
+        "ok": True,
+        "doctor_ok": doctor_ok,
+        "overall": overall,
+        "version": str(raw_doc.get("version") or ""),
+        "summary_th": sum_th,
+        "summary_en": sum_en,
+        "checks": checks,
+        "plato_pairs": plato_pairs,
+        "controlnets": cns,
     }
 
 
@@ -2674,6 +3059,68 @@ def ensure_ascii_path_for_tela(path_str: str) -> str:
     if not alias.is_file():
         shutil.copy2(p, alias)
     return str(alias)
+
+
+def normalize_image_ref_for_tela(path_str: str) -> str:
+    """
+    Ensures every reference image passed to `tela.exe` has a supported format & extension
+    (`.png`, `.jpg`, `.jpeg`, `.webp`) and an ASCII-safe path.
+    Automatically converts `.jfif`, `.bmp`, `.gif`, `.tiff`, `.avif`, or misnamed web downloads
+    so Ideogram 4.6 and MiniMax-H3 never fail with `unsupported --ref extension`.
+    """
+    s = (path_str or "").strip()
+    if not s:
+        return s
+    p = Path(s)
+    if not p.is_file():
+        migrated_up = UPLOAD_DIR / p.name
+        if migrated_up.is_file():
+            p = migrated_up
+        else:
+            return ensure_ascii_path_for_tela(s)
+
+    try:
+        st = p.stat()
+        with open(p, "rb") as f:
+            head = f.read(16)
+    except Exception:
+        return ensure_ascii_path_for_tela(str(p))
+
+    ext = p.suffix.lower()
+    is_png = head.startswith(b"\x89PNG\r\n\x1a\n")
+    is_jpg = head.startswith(b"\xff\xd8\xff")
+    is_webp = len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+
+    # Fast path: file bytes and extension already match one of Tela's native image decoders
+    if (is_png and ext == ".png") or (is_jpg and ext in {".jpg", ".jpeg"}) or (is_webp and ext == ".webp"):
+        return ensure_ascii_path_for_tela(str(p))
+
+    digest = hashlib.sha1(f"{p.resolve()}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8")).hexdigest()[:16]
+    # Fast byte-copy path when bytes are valid PNG/JPEG/WebP under another extension (e.g. `.jfif` from Chrome/FB)
+    if is_jpg or is_png or is_webp:
+        true_ext = ".jpg" if is_jpg else (".png" if is_png else ".webp")
+        alias = UPLOAD_DIR / f"normimg_{digest}{true_ext}"
+        if not alias.is_file():
+            shutil.copy2(p, alias)
+        return str(alias)
+
+    # Transcode BMP / GIF / TIFF / AVIF / HEIC via bundled ffmpeg into clean RGB PNG
+    out_png = UPLOAD_DIR / f"normimg_{digest}.png"
+    if not out_png.is_file():
+        try:
+            ffmpeg_bin = _resolve_local_media_tool("ffmpeg")
+            proc = subprocess.run(
+                [ffmpeg_bin, "-y", "-loglevel", "error", "-i", str(p), "-frames:v", "1", str(out_png)],
+                capture_output=True,
+                text=True,
+                timeout=20.0,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if proc.returncode == 0 and out_png.is_file():
+                return str(out_png)
+        except Exception:
+            pass
+    return ensure_ascii_path_for_tela(str(p))
 
 
 def list_convertible_checkpoints() -> list[dict]:
@@ -3022,6 +3469,9 @@ def discover_all() -> dict:
                 }
             )
 
+    controlnets = discover_controlnet_models()
+    plato_pairs, has_full_32b = discover_plato_pairs()
+
     return {
         "ui_version": get_current_ui_version(),
         "tela_exe": str(TELA_EXE),
@@ -3032,6 +3482,9 @@ def discover_all() -> dict:
         "gpu": gpu_info,
         "checkpoints": checkpoints,
         "upscalers": upscalers,
+        "controlnets": controlnets,
+        "plato_pairs": plato_pairs,
+        "has_full_32b": has_full_32b,
         "loras": loras,
         "dwd_adapters": dwd_adapters,
         "has_ostris_image_vae": has_ostris_image_vae(),
@@ -3556,6 +4009,7 @@ def extract_first_frame_for_mask(media_path_str: str) -> dict:
 # ---------------------------------------------------------------------------
 PIKA_6STEP_KNOTS = "1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0"
 VIGGLE_REMAKE_6STEP_KNOTS = "1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0"
+VIGGLE_EDIT_6STEP_KNOTS = "1.0,0.983607,0.96,0.923077,0.857143,0.705882,0.0"
 LATENT_UPSCALER_3D_NAME = "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors"
 
 ASPECT_RATIOS_MAP = {
@@ -3630,6 +4084,70 @@ def _resolve_int8_fallback_for_dwd(checkpoint: str, ckpt_formats: dict[str, str]
     return checkpoint, ""
 
 
+def _resolve_int8_fallback_for_controlnet(checkpoint: str, ckpt_formats: dict[str, str], tab: str) -> tuple[str, str, str]:
+    """
+    ControlNet on H3 requires an INT8 or BF16 pruned H3 video checkpoint (rejects 4-Bit INT4/NVFP4, H3-Image, and Ideogram).
+    Returns (resolved_ckpt, log_note, error_msg).
+    """
+    low = checkpoint.lower()
+    fmt = ckpt_formats.get(checkpoint, "").upper()
+    if not fmt:
+        fmt = "NVFP4" if "nvfp4" in low else ("INT4" if "int4" in low else "INT8")
+    is_valid_current = (
+        fmt in {"INT8", "BF16"}
+        and "image" not in low
+        and "ideogram" not in low
+        and "viggle" not in low
+    )
+    if is_valid_current:
+        return checkpoint, "", ""
+
+    prefer_fl = tab == "t2v" or "fl2va" in low
+    mapped = metadata_bridge.NVFP4_TO_COMFY_HINT.get(checkpoint, "")
+    ordered_hints = (
+        [
+            "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+            mapped,
+            "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+            "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+            "Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
+            "MiniMax-H3_DenoMix_ref2va_pruned_int8_v3.safetensors",
+        ]
+        if prefer_fl
+        else [
+            mapped,
+            "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+            "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
+            "Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
+            "MiniMax-H3_DenoMix_ref2va_pruned_int8_v3.safetensors",
+            "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        ]
+    )
+    for cand in ordered_hints:
+        if not cand:
+            continue
+        for root in (TELA_MODELS, COMFY_MODELS):
+            if (root / "diffusion_models" / cand).is_file():
+                return (
+                    cand,
+                    f"🕹️ โหมด ControlNet รองรับเฉพาะโมเดลวิดีโอ INT8/BF16 — ระบบสลับจาก '{checkpoint}' เป็น '{cand}' เฉพาะรอบนี้ให้อัตโนมัติ",
+                    "",
+                )
+    for name, c_fmt in ckpt_formats.items():
+        n_low = name.lower()
+        if c_fmt.upper() in {"INT8", "BF16"} and "image" not in n_low and "ideogram" not in n_low and "viggle" not in n_low:
+            return (
+                name,
+                f"🕹️ โหมด ControlNet รองรับเฉพาะโมเดลวิดีโอ INT8/BF16 — ระบบสลับจาก '{checkpoint}' เป็น '{name}' เฉพาะรอบนี้ให้อัตโนมัติ",
+                "",
+            )
+    return (
+        checkpoint,
+        "",
+        "ฟีเจอร์ ControlNet รองรับเฉพาะโมเดลหลัก H3 แบบมาตรฐาน INT8 เท่านั้น (ไม่สามารถใช้กับโมเดล 4-Bit INT4/NVFP4 หรือภาพนิ่งได้) — กรุณาสลับชุดดาวน์โหลดเป็น '💎 มาตรฐาน INT8' ในหน้า ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล เพื่อโหลดโมเดลหลัก INT8 ก่อนครับ",
+    )
+
+
 class RenderManager:
     def __init__(self):
         self.lock = threading.Lock()
@@ -3658,6 +4176,8 @@ class RenderManager:
         self._live_preview_seq = 0
         self._kitty_b64_chunks: list[str] = []
         self._kitty_meta: dict[str, str] = {}
+        self.batch_index = 1
+        self.batch_total = 1
 
     def _append_log(self, line: str) -> None:
         line = line.strip()
@@ -3680,14 +4200,19 @@ class RenderManager:
             if self.live_hud_summary:
                 logs_out.append("▶ " + self.live_hud_summary)
             out_exists = bool(self.output_path and Path(self.output_path).is_file())
+            disp_phase_text = self.phase_text
+            if self.batch_total > 1 and self.running and not disp_phase_text.startswith("[รอบ "):
+                disp_phase_text = f"[รอบ {self.batch_index}/{self.batch_total}] {disp_phase_text}"
             return {
                 "running": self.running,
                 "using_warm_engine": self.using_warm_engine,
                 "phase": self.phase,
-                "phase_text": self.phase_text,
+                "phase_text": disp_phase_text,
                 "step": self.step,
                 "total_steps": self.total_steps,
                 "percent": self.percent,
+                "batch_index": self.batch_index,
+                "batch_total": self.batch_total,
                 "elapsed_s": round(elapsed, 1),
                 "eta_s": round(eta, 1) if eta is not None else None,
                 "sec_per_step": round(self.sec_per_step, 2) if self.sec_per_step is not None else None,
@@ -3838,8 +4363,68 @@ class RenderManager:
 
             prompt_neg = (payload.get("prompt_neg") or "").strip()
 
-            # Check DWD adapter early (may switch NVFP4 -> ComfyUI INT8 base)
-            dwd_raw = (payload.get("dwd_adapter") or "").strip()
+            # Check ControlNet early (requires INT8/BF16 video H3 checkpoint and disables conflicting caches/windowing)
+            controlnet_enabled = (
+                bool(payload.get("controlnet_enabled", False))
+                and tab != "image"
+                and not is_ideogram_ckpt
+                and not dub_enabled
+                and not extend_enabled
+            )
+            controlnet_resolved = ""
+            control_guide_resolved = ""
+            controlnet_spec = ""
+            cn_note = ""
+            if controlnet_enabled:
+                cns_avail = discover_controlnet_models()
+                cn_model_raw = (payload.get("controlnet_model") or "").strip()
+                cn_guide_raw = (payload.get("control_guide_path") or "").strip()
+                if not cn_guide_raw or not Path(cn_guide_raw).is_file():
+                    return {
+                        "ok": False,
+                        "error": "เปิดใช้งาน ControlNet อยู่ กรุณาเลือกไฟล์คลิปหรือภาพไกด์โครงร่าง (Pose / Depth / Canny) ก่อนเริ่มเรนเดอร์ครับ",
+                    }
+                chosen_cn = ""
+                if cn_model_raw:
+                    p_cn = Path(cn_model_raw)
+                    if p_cn.is_file():
+                        chosen_cn = str(p_cn)
+                    else:
+                        hit_cn = next((c["value"] for c in cns_avail if c["name"].lower() == p_cn.name.lower()), "")
+                        if hit_cn:
+                            chosen_cn = hit_cn
+                if not chosen_cn and cns_avail:
+                    chosen_cn = cns_avail[0]["value"]
+                if not chosen_cn:
+                    return {
+                        "ok": False,
+                        "error": "ยังไม่มีไฟล์โมเดล ControlNet-Union v2 ในเครื่อง — สามารถกดดาวน์โหลดฟรีได้ที่เมนู ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล ครับ",
+                    }
+                checkpoint, cn_note, cn_err = _resolve_int8_fallback_for_controlnet(checkpoint, ckpt_formats, tab)
+                if cn_err:
+                    return {"ok": False, "error": cn_err}
+                controlnet_resolved = ensure_ascii_path_for_tela(chosen_cn)
+                g_ext = Path(cn_guide_raw).suffix.lower()
+                if g_ext in {".png", ".jpg", ".jpeg", ".webp", ".jfif", ".bmp", ".gif", ".tiff", ".avif"}:
+                    control_guide_resolved = normalize_image_ref_for_tela(cn_guide_raw)
+                else:
+                    control_guide_resolved = ensure_ascii_path_for_tela(cn_guide_raw)
+                try:
+                    cn_str = max(0.0, min(2.0, float(payload.get("controlnet_strength") if payload.get("controlnet_strength") is not None else 1.0)))
+                except Exception:
+                    cn_str = 1.0
+                try:
+                    cn_start = max(0.0, min(1.0, float(payload.get("controlnet_start") if payload.get("controlnet_start") is not None else 0.0)))
+                except Exception:
+                    cn_start = 0.0
+                try:
+                    cn_end = max(cn_start, min(1.0, float(payload.get("controlnet_end") if payload.get("controlnet_end") is not None else 1.0)))
+                except Exception:
+                    cn_end = 1.0
+                controlnet_spec = f"{controlnet_resolved}:{cn_str:g}:{cn_start:g}:{cn_end:g}"
+
+            # Check DWD adapter early (may switch NVFP4 -> ComfyUI INT8 base; bypassed when ControlNet is active)
+            dwd_raw = "" if controlnet_enabled else (payload.get("dwd_adapter") or "").strip()
             dwd_resolved = ""
             dwd_note = ""
             if dwd_raw and tab != "image":
@@ -3856,10 +4441,12 @@ class RenderManager:
             prompt_neg_file = RUNTIME_DIR / "_last_prompt_neg.txt"
             storyboard_file = RUNTIME_DIR / "_last_storyboard.json"
             extra_notes: list[str] = []
+            if cn_note:
+                extra_notes.append(cn_note)
             if dwd_note:
                 extra_notes.append(dwd_note)
 
-            remake_mode = bool(payload.get("remake_mode", False)) and tab != "image"
+            remake_mode = (bool(payload.get("remake_mode", False)) or ("viggle" in checkpoint.lower())) and tab != "image" and not controlnet_enabled
             pins_csv = (payload.get("pins") or "").strip() if tab != "image" else ""
             try:
                 keyframe_until = float(payload.get("keyframe_until") or (0.9 if remake_mode else 0.0))
@@ -3883,6 +4470,26 @@ class RenderManager:
 
             text_quant = (payload.get("text_quant") or "auto").strip().lower()
             vae_video_dec = (payload.get("vae_video_dec") or "auto").strip().lower()
+
+            # Resolve optional Plato Key + Compact Qwen3-VL (2B / 4B / 8B) Encoder (Recommended Default: 'auto_plato')
+            plato_mode = (payload.get("plato_mode") or "auto_plato").strip().lower()
+            active_plato_pair: dict | None = None
+            if not is_ideogram_ckpt and plato_mode != "full_32b":
+                installed_plato, has_32b_on_disk = discover_plato_pairs()
+                if installed_plato:
+                    if plato_mode in {"plato_2b", "2b"}:
+                        active_plato_pair = next((p for p in installed_plato if p["tier"] == "2b"), installed_plato[0])
+                    elif plato_mode in {"plato_8b", "8b"}:
+                        active_plato_pair = next((p for p in installed_plato if p["tier"] == "8b"), installed_plato[0])
+                    elif plato_mode in {"plato_4b", "4b"}:
+                        active_plato_pair = next((p for p in installed_plato if p["tier"] == "4b"), installed_plato[0])
+                    else:
+                        # auto_plato: prefer 2B first if installed for fastest/lowest-RAM starter experience, else 8B/4B
+                        active_plato_pair = (
+                            next((p for p in installed_plato if p["tier"] == "2b"), None)
+                            or next((p for p in installed_plato if p["tier"] == "8b"), None)
+                            or installed_plato[0]
+                        )
 
             quant_list: list[str] = []
             if is_ideogram_ckpt:
@@ -3938,7 +4545,7 @@ class RenderManager:
                 elif quant_preset == "bf16":
                     quant_list = ["dit=bf16"]
 
-                if text_quant in {"int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"}:
+                if not active_plato_pair and text_quant in {"int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"}:
                     quant_list.append(f"text={text_quant}")
 
                 if tab != "image" and vae_video_dec in {"fp16", "int4", "int8", "int8:bf16"}:
@@ -3948,18 +4555,32 @@ class RenderManager:
                 cmd += ["--quant", q]
                 serve_options.append(f"quant={q}")
 
+            if active_plato_pair:
+                cli_te_p = ensure_ascii_path_for_tela(active_plato_pair["text_encoder_path"])
+                cli_pk_p = ensure_ascii_path_for_tela(active_plato_pair["plato_key_path"])
+                cmd += ["--text-encoder", cli_te_p, "--plato-key", cli_pk_p]
+                extra_notes.append(
+                    f"🪶 ใช้สมองแปลภาษา Plato Key + Qwen3-VL {active_plato_pair['tier'].upper()} ({active_plato_pair['total_gb']} GB) — ประหยัดแรมและอ่าน Prompt ความเร็วสูง"
+                )
+
+            if controlnet_enabled and controlnet_spec and control_guide_resolved:
+                cmd += ["--controlnet", controlnet_spec, "--control", control_guide_resolved]
+                extra_notes.append(
+                    f"🕹️ เปิดใช้งาน ControlNet ({Path(controlnet_resolved).name}) — บังคับโครงร่าง/ท่าทางตามไฟล์ไกด์"
+                )
+
             spark_on = bool(payload.get("spark", True))
             if not is_ideogram_ckpt:
                 cmd += ["--spark", "on" if spark_on else "off"]
                 serve_options.append(f"spark={'on' if spark_on else 'off'}")
 
             spectral_mode = (payload.get("spectral") or "off").strip().lower()
-            if spectral_mode in {"on", "speed"} and not dub_enabled:
+            if spectral_mode in {"on", "speed"} and not dub_enabled and not controlnet_enabled:
                 cmd += ["--spectral", spectral_mode]
                 serve_options.append(f"spectral={spectral_mode}")
 
             step_cache = (payload.get("step_cache") or "off").strip().lower()
-            if step_cache in {"liteca", "tea", "taylor", "reuse", "reuse+tea", "reuse+taylor"} and not dub_enabled:
+            if step_cache in {"liteca", "tea", "taylor", "reuse", "reuse+tea", "reuse+taylor"} and not dub_enabled and not controlnet_enabled:
                 cmd += ["--step-cache", step_cache]
                 serve_options.append(f"step-cache={step_cache}")
 
@@ -4069,15 +4690,15 @@ class RenderManager:
             pic_scopes = [str(s or "").strip().lower() for s in (payload.get("ref_image_scopes") or [])]
             vid_scopes = [str(s or "").strip().lower() for s in (payload.get("ref_video_scopes") or [])]
 
-            cli_pics = [ensure_ascii_path_for_tela(p) for p in pics]
+            cli_pics = [normalize_image_ref_for_tela(p) for p in pics]
             cli_vids = [ensure_ascii_path_for_tela(v) for v in vids]
             cli_auds = [ensure_ascii_path_for_tela(a) for a in auds]
-            cli_first = ensure_ascii_path_for_tela(first_frame)
-            cli_last = ensure_ascii_path_for_tela(last_frame)
+            cli_first = normalize_image_ref_for_tela(first_frame) if first_frame else ""
+            cli_last = normalize_image_ref_for_tela(last_frame) if last_frame else ""
 
             snapback_on = bool(payload.get("snapback", True))
             serve_refs: list[str] = []
-            if tab == "image":
+            if tab == "image" or is_ideogram_ckpt:
                 if is_ideogram_ckpt:
                     for p in cli_pics:
                         cmd += ["--ref", p]
@@ -4177,8 +4798,8 @@ class RenderManager:
                 serve_options.append(f"extend={ext_spec}")
                 extra_notes.append(f"⏩ เปิดโหมดต่อความยาววิดีโอ+เสียงไร้รอยต่อ (--extend · เชื่อม {extend_anchor_frames or 'auto'} เฟรม)")
 
-            # Localized Inpainting & FaceFix
-            inpaint_enabled = bool(payload.get("inpaint_enabled", False)) and not dub_enabled and not extend_enabled
+            # Localized Inpainting & FaceFix (mutually exclusive with ControlNet)
+            inpaint_enabled = bool(payload.get("inpaint_enabled", False)) and not dub_enabled and not extend_enabled and not controlnet_enabled
             canvas_path = (payload.get("canvas_path") or "").strip() if inpaint_enabled else ""
             mask_path = (payload.get("mask_path") or "").strip() if inpaint_enabled else ""
             facefix_on = bool(payload.get("facefix", False)) and inpaint_enabled
@@ -4428,9 +5049,9 @@ class RenderManager:
                             f"🔊 ผูกต้นแบบเสียงโคลน <Audio 1..{len(auds)}> เข้ากับตัวละคร (S1) ตามโครงสร้าง 4 จุดให้อัตโนมัติแล้ว"
                         )
 
-                # Windowing logic & multistep / CFG / DWD guards
+                # Windowing logic & multistep / CFG / DWD / ControlNet guards
                 has_beat_splits = ("||" in prompt) and not storyboard_enabled
-                if not dwd_resolved and not storyboard_enabled:
+                if not dwd_resolved and not storyboard_enabled and not controlnet_enabled:
                     if window_blend not in ("", "auto", "single"):
                         eff_blend = window_blend
                         if sampler in MULTISTEP_SAMPLERS and (eff_blend == "average" or eff_blend.startswith("warmup")):
@@ -4467,7 +5088,7 @@ class RenderManager:
                 )
                 target_out = OUTPUT_DIR / f"{ts}_{int(round(frames/24.0))}s{tag_sfx}_s{actual_seed}.mp4"
 
-            if ref_cache != "off" and not is_windowed and not is_ideogram_ckpt and not dub_enabled and (pics or vids or payload.get("refmods")):
+            if ref_cache != "off" and not is_windowed and not is_ideogram_ckpt and not dub_enabled and not controlnet_enabled and (pics or vids or payload.get("refmods")):
                 cmd += ["--ref-cache", ref_cache]
                 serve_options.append(f"ref-cache={ref_cache}")
 
@@ -4482,10 +5103,11 @@ class RenderManager:
                     custom_knots = ",".join(k_parts)
 
             if is_ideogram_ckpt:
+                if cfg != 1.0:
+                    cfg = 1.0
+                    extra_notes.append("ℹ โมเดล Ideogram 4.6 เป็นแบบ CFG-Free — ปรับค่า CFG เป็น 1.0 ให้อัตโนมัติเพื่อป้องกันข้อผิดพลาด")
                 cmd += ["--sampler", sampler, "--steps", str(steps)]
                 serve_options += [f"sampler={sampler}", f"steps={steps}"]
-                if cfg != 1.0:
-                    cmd += ["--cfg", f"{cfg:g}"]
             elif not is_h3_image_ckpt:
                 cmd += ["--sampler", sampler]
                 serve_options.append(f"sampler={sampler}")
@@ -4499,8 +5121,9 @@ class RenderManager:
                     and steps == 6
                     and not valid_loras
                 ):
-                    cmd += ["--knots", VIGGLE_REMAKE_6STEP_KNOTS]
-                    serve_options.append(f"knots={VIGGLE_REMAKE_6STEP_KNOTS}")
+                    vig_knots = VIGGLE_EDIT_6STEP_KNOTS if "edit" in checkpoint.lower() else VIGGLE_REMAKE_6STEP_KNOTS
+                    cmd += ["--knots", vig_knots]
+                    serve_options.append(f"knots={vig_knots}")
                 elif (
                     not remake_mode
                     and not dwd_resolved
@@ -4527,7 +5150,9 @@ class RenderManager:
                     serve_options.append(f"slg={slg_spec}")
 
             if prompt_neg:
-                if cfg <= 1.0:
+                if is_ideogram_ckpt:
+                    extra_notes.append("ℹ โมเดล Ideogram 4.6 ไม่รองรับ Negative Prompt — ข้ามช่อง Negative Prompt ให้อัตโนมัติ")
+                elif cfg <= 1.0:
                     extra_notes.append("💡 หมายเหตุ: มีการระบุ Negative Prompt แต่ CFG = 1.0 (หากต้องการให้ Negative Prompt ออกฤทธิ์ แนะนำตั้งค่า CFG = 2.0–4.5 บนโมเดล Base ครับ)")
                 else:
                     prompt_neg_file.write_text(prompt_neg, encoding="utf-8")
@@ -4617,9 +5242,15 @@ class RenderManager:
                     native_upscaler_raw = "seedvr2-7b:x2"
                 elif low_up.startswith("seedvr2-7b") and not up_flags["seedvr2_7b"] and up_flags["seedvr2_3b"]:
                     native_upscaler_raw = "seedvr2:x2"
-                elif low_up.startswith("taomate") and (is_ideogram_ckpt or out_kind != "video"):
-                    # Auto-heal when user left TaoMate selected and switched to Still Image mode
-                    if up_flags["seedvr2_3b"]:
+                elif low_up.startswith("taomate") and (is_ideogram_ckpt or out_kind != "video" or controlnet_enabled):
+                    # Auto-heal when user left TaoMate selected and switched to Still Image or ControlNet mode
+                    if controlnet_enabled and up_flags["relay_x2"]:
+                        native_upscaler_raw = "relayvsr:x2"
+                        extra_notes.append("ℹ โหมด ControlNet ไม่รองรับ Latent Upscaler 2K — สลับเป็น RelayVSR ×2 อัตโนมัติ")
+                    elif controlnet_enabled:
+                        native_upscaler_raw = "off"
+                        extra_notes.append("ℹ โหมด ControlNet ไม่รองรับ TaoMate 2K — ข้ามการอัพสเกลอัตโนมัติ")
+                    elif up_flags["seedvr2_3b"]:
                         native_upscaler_raw = "seedvr2:x2"
                         extra_notes.append("ℹ สลับตัวอัพสเกลจาก TaoMate 2K (เฉพาะวิดีโอ) เป็น SeedVR2 3B ×2 ให้เข้ากับโหมดภาพนิ่งอัตโนมัติ")
                     elif up_flags["seedvr2_7b"]:
@@ -4702,6 +5333,8 @@ class RenderManager:
                 and not native_upscaler_spec
                 and not dub_enabled
                 and not extend_enabled
+                and not controlnet_enabled
+                and not active_plato_pair
             )
             if live_preview_on:
                 if use_warm:
@@ -4809,6 +5442,16 @@ class RenderManager:
                 "dub_video_path": dub_video_path,
             }
 
+            try:
+                batch_count = max(1, int(payload.get("batch_count") or 1))
+            except Exception:
+                batch_count = 1
+            if batch_count > 1:
+                extra_notes.append(
+                    f"🔁 เปิดโหมด Batch เรนเดอร์ต่อเนื่อง {batch_count} รอบ — สุ่ม Seed ใหม่ทุกรอบอัตโนมัติเพื่อคัดเลือก Best Shot (กิน VRAM เท่าเดิม)"
+                )
+
+            two_stage_job_template: dict | None = None
             if render_stages == 2:
                 stage1_scheduler = (payload.get("stage1_scheduler") or "beta").strip()
                 stage2_sigmas = (payload.get("stage2_sigmas") or "0.9035, 0.6316, 0.3158, 0.0000").strip()
@@ -4874,6 +5517,7 @@ class RenderManager:
                         "error": "โหมด '2 ขั้นตอน - อัพสเกล (Latent Upscaler 3D)' ต้องใช้ร่วมกับชุด ComfyUI_windows_portable ครับ — สำหรับการใช้งานแบบ Stand-alone แนะนำให้เลือกโหมด '1 ขั้นตอน' คู่กับ '⚡ อัพสเกล C++ (RelayVSR ×2)' แทนได้เลยครับ",
                     }
                 job_file = RUNTIME_DIR / "_last_2stage_job.json"
+                two_stage_job_template = dict(job_obj)
                 job_file.write_text(json.dumps(job_obj, ensure_ascii=False, indent=2), encoding="utf-8")
                 cmd = [comfy_py, "-u", str(STUDIO_DIR / "two_stage_runner.py"), "--job", str(job_file)]
                 cmd_display = (
@@ -4888,6 +5532,8 @@ class RenderManager:
 
             self.running = True
             self.using_warm_engine = use_warm
+            self.batch_index = 1
+            self.batch_total = batch_count
             self.phase = "load"
             self.phase_text = "เชื่อมต่อ Warm Engine (โมเดลพร้อมในหน่วยความจำ)..." if use_warm else "กำลังโหลดโมเดลเข้าสู่ GPU..."
             self.step = 0
@@ -4911,30 +5557,38 @@ class RenderManager:
             self._kitty_meta = {}
             metadata_bridge.save_sidecar_metadata(target_out, render_meta)
 
-            if use_warm:
-                serve_req = {
-                    "checkpoint": checkpoint,
-                    "prompt": prompt,
-                    "prompt_neg": prompt_neg if cfg > 1.0 else "",
-                    "size": size_clean,
-                    "frames": frames,
-                    "seed": actual_seed,
-                    "cfg": cfg,
-                    "crf": crf_val,
-                    "pix_fmt": pix_fmt,
-                    "refs": serve_refs,
-                    "options": serve_options,
-                    "out": str(target_out),
-                }
-                t = threading.Thread(
-                    target=self._run_warm_worker,
-                    args=(serve_req, cmd, target_out, out_kind, render_meta),
-                    daemon=True,
-                )
-            else:
-                t = threading.Thread(target=self._run_worker, args=(cmd, target_out, out_kind, render_meta), daemon=True)
+            base_serve_req = {
+                "checkpoint": checkpoint,
+                "prompt": prompt,
+                "prompt_neg": prompt_neg if (cfg > 1.0 and not is_ideogram_ckpt) else "",
+                "size": size_clean,
+                "frames": frames,
+                "seed": actual_seed,
+                "cfg": cfg,
+                "crf": crf_val,
+                "pix_fmt": pix_fmt,
+                "refs": serve_refs,
+                "options": serve_options,
+                "out": str(target_out),
+            }
+            t = threading.Thread(
+                target=self._run_batch_orchestrator,
+                args=(
+                    batch_count,
+                    use_warm,
+                    base_serve_req,
+                    cmd,
+                    target_out,
+                    actual_seed,
+                    out_kind,
+                    render_meta,
+                    render_stages,
+                    two_stage_job_template,
+                ),
+                daemon=True,
+            )
             t.start()
-            return {"ok": True, "command": cmd_display, "actual_seed": actual_seed}
+            return {"ok": True, "command": cmd_display, "actual_seed": actual_seed, "batch_count": batch_count}
 
     def start_standalone_upscale(self, payload: dict) -> dict:
         with self.lock:
@@ -5064,6 +5718,8 @@ class RenderManager:
 
             self.running = True
             self.using_warm_engine = False
+            self.batch_index = 1
+            self.batch_total = 1
             self.phase = "load"
             self.phase_text = f"⚡ กำลังอัพสเกลความละเอียด ×{up_factor} ด้วย {up_spec}..."
             self.step = 0
@@ -5093,9 +5749,129 @@ class RenderManager:
             t.start()
             return {"ok": True, "command": cmd_display}
 
-    def _run_warm_worker(
-        self, serve_req: dict, fallback_cmd: list[str], expected_out: Path, out_kind: str, render_meta: dict
+    def _cleanup_scratch_files(self) -> None:
+        for scratch_name in ("_last_2stage_job.json", "_last_prompt.txt", "_last_prompt_neg.txt", "_last_storyboard.json"):
+            try:
+                (RUNTIME_DIR / scratch_name).unlink(missing_ok=True)
+            except Exception:
+                pass
+
+    def _run_batch_orchestrator(
+        self,
+        batch_count: int,
+        use_warm: bool,
+        base_serve_req: dict,
+        base_cmd: list[str],
+        base_out: Path,
+        base_seed: int,
+        out_kind: str,
+        base_meta: dict,
+        render_stages: int,
+        two_stage_job_template: dict | None,
     ) -> None:
+        tot = max(1, int(batch_count or 1))
+        try:
+            for round_idx in range(1, tot + 1):
+                with self.lock:
+                    if self.phase == "stopped":
+                        self.running = False
+                        self.using_warm_engine = False
+                        return
+
+                is_final = round_idx == tot
+                if round_idx == 1:
+                    round_seed = base_seed
+                    round_out = base_out
+                else:
+                    round_seed = secrets.randbelow(2147483646) + 1
+                    next_pref = next_output_prefix(OUTPUT_DIR)
+                    new_name = re.sub(r"^\d{6}_\d{4,}", next_pref, base_out.name)
+                    new_name = re.sub(rf"_s{base_seed}(?=[_.])", f"_s{round_seed}", new_name)
+                    round_out = base_out.with_name(new_name)
+                    if round_out.exists():
+                        round_out = round_out.with_name(f"{round_out.stem}_b{round_idx}{round_out.suffix}")
+
+                round_meta = dict(base_meta)
+                round_meta["seed"] = round_seed
+                round_meta["actual_seed"] = round_seed
+                metadata_bridge.save_sidecar_metadata(round_out, round_meta)
+
+                round_cmd = list(base_cmd)
+                if render_stages == 2 and two_stage_job_template is not None:
+                    job_round = dict(two_stage_job_template)
+                    job_round["seed"] = round_seed
+                    job_round["target_out"] = str(round_out)
+                    (RUNTIME_DIR / "_last_2stage_job.json").write_text(
+                        json.dumps(job_round, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
+                else:
+                    for i_arg in range(len(round_cmd) - 1):
+                        if round_cmd[i_arg] == "--seed":
+                            round_cmd[i_arg + 1] = str(round_seed)
+                        elif round_cmd[i_arg] == "-o":
+                            round_cmd[i_arg + 1] = str(round_out)
+
+                round_serve_req = dict(base_serve_req)
+                round_serve_req["seed"] = round_seed
+                round_serve_req["out"] = str(round_out)
+
+                if round_idx > 1:
+                    with self.lock:
+                        if self.phase == "stopped":
+                            self.running = False
+                            self.using_warm_engine = False
+                            return
+                        self.batch_index = round_idx
+                        self.phase = "load"
+                        self.step = 0
+                        self.percent = 4
+                        self.eta_s = None
+                        self._detected_saved_path = ""
+                        self._live_preview_png = b""
+                        self._live_preview_seq = 0
+                        self._kitty_b64_chunks = []
+                        self._kitty_meta = {}
+                        self.phase_text = (
+                            "กำลังเริ่มเรนเดอร์ผ่าน Warm Engine..."
+                            if self.using_warm_engine
+                            else "กำลังเตรียมเรนเดอร์รอบถัดไป..."
+                        )
+                        self._append_log(f"🎲 [Batch รอบที่ {round_idx}/{tot}] สุ่ม Seed ใหม่: {round_seed} → {round_out.name}")
+
+                if use_warm and self.using_warm_engine:
+                    ok_round = self._run_warm_worker(
+                        round_serve_req,
+                        round_cmd,
+                        round_out,
+                        out_kind,
+                        round_meta,
+                        is_final_batch_round=is_final,
+                        cleanup_scratch=is_final,
+                    )
+                else:
+                    ok_round = self._run_worker(
+                        round_cmd,
+                        round_out,
+                        out_kind,
+                        round_meta,
+                        is_final_batch_round=is_final,
+                        cleanup_scratch=is_final,
+                    )
+                if not ok_round:
+                    return
+        finally:
+            self._cleanup_scratch_files()
+
+    def _run_warm_worker(
+        self,
+        serve_req: dict,
+        fallback_cmd: list[str],
+        expected_out: Path,
+        out_kind: str,
+        render_meta: dict,
+        is_final_batch_round: bool = True,
+        cleanup_scratch: bool = True,
+    ) -> bool:
         self._preflight_comfy_vram()
         WARM_MGR.forward_line_cb = self._process_line
         try:
@@ -5106,15 +5882,21 @@ class RenderManager:
             if not ok_ready:
                 with self.lock:
                     if self.phase == "stopped":
-                        return
+                        return False
                     self._append_log(f"⚠ Warm Engine ไม่พร้อม ({msg_ready}) — สลับไปรันโหมด CLI มาตรฐานให้อัตโนมัติ")
                     self.using_warm_engine = False
-                self._run_worker(fallback_cmd, expected_out, out_kind, render_meta)
-                return
+                return self._run_worker(
+                    fallback_cmd,
+                    expected_out,
+                    out_kind,
+                    render_meta,
+                    is_final_batch_round=is_final_batch_round,
+                    cleanup_scratch=cleanup_scratch,
+                )
 
             with self.lock:
                 if self.phase == "stopped":
-                    return
+                    return False
                 self.phase = "sample"
                 self.percent = max(self.percent, 16)
                 self.phase_text = "กำลังเรนเดอร์ผ่าน Warm Engine (ข้ามการโหลดโมเดลซ้ำ)..."
@@ -5163,23 +5945,26 @@ class RenderManager:
 
             with self.lock:
                 self.elapsed_s = time.monotonic() - self.start_ts
-                self.running = False
-                self.using_warm_engine = False
                 if self.phase == "stopped":
-                    return
+                    self.running = False
+                    self.using_warm_engine = False
+                    return False
 
                 if not res_data.get("ok"):
+                    self.running = False
+                    self.using_warm_engine = False
                     self.phase = "error"
                     self.error_msg = str(res_data.get("error") or "Warm Engine render failed")
                     self.phase_text = f"เกิดข้อผิดพลาด: {self.error_msg[:60]}"
                     self._append_log(f"✖ Warm Engine Error: {self.error_msg}")
-                    return
+                    return False
 
                 final_file = Path(res_data.get("out") or str(expected_out))
+                round_lbl = f"[{self.batch_index}/{self.batch_total}] " if self.batch_total > 1 else ""
                 if final_file.is_file():
                     ok_meta, msg_meta = metadata_bridge.embed_dual_metadata(final_file, render_meta)
                     self.output_path = str(final_file)
-                    self.output_url = f"/media/{urllib.parse.quote(final_file.name)}?t={int(time.time())}"
+                    self.output_url = f"/media/{urllib.parse.quote(final_file.name)}?t={int(time.time() * 1000)}"
                     self.output_kind = "video" if final_file.suffix.lower() == ".mp4" else "image"
                     cache_hit = bool(res_data.get("cache_hit"))
                     enc_s = float(res_data.get("encode_ms") or 0) / 1000.0
@@ -5187,9 +5972,9 @@ class RenderManager:
                     dec_s = float(res_data.get("decode_ms") or 0) / 1000.0
                     cache_txt = "⚡ Cache Hit ข้าม Qwen Encode!" if cache_hit else f"enc {enc_s:.1f}s"
                     self._append_log(
-                        f"🔥 Warm Engine เรนเดอร์เสร็จใน {self.elapsed_s:.1f}s ({cache_txt} · dit {dit_s:.1f}s · dec {dec_s:.1f}s)"
+                        f"🔥 {round_lbl}Warm Engine เรนเดอร์เสร็จ ({cache_txt} · dit {dit_s:.1f}s · dec {dec_s:.1f}s)"
                     )
-                    self._append_log(f"✓ บันทึกผลลัพธ์เรียบร้อย: {final_file}")
+                    self._append_log(f"✓ {round_lbl}บันทึกผลลัพธ์เรียบร้อย: {final_file}")
                     if ok_meta:
                         self._append_log(
                             f"✓ ฝัง Metadata (Tela Studio + ComfyUI Canvas) ลงในไฟล์เรียบร้อย (Seed: {render_meta.get('actual_seed')})"
@@ -5197,23 +5982,35 @@ class RenderManager:
                     else:
                         self._append_log(f"⚠ ไม่สามารถฝัง Metadata: {msg_meta}")
 
-                self.phase = "done"
-                self.step = self.total_steps
-                self.percent = 100
-                self.eta_s = 0.0
-                self.phase_text = f"เรนเดอร์เสร็จสมบูรณ์ ({self.elapsed_s:.1f} วินาที · Warm)"
+                if is_final_batch_round:
+                    self.running = False
+                    self.using_warm_engine = False
+                    self.phase = "done"
+                    self.step = self.total_steps
+                    self.percent = 100
+                    self.eta_s = 0.0
+                    if self.batch_total > 1:
+                        self.phase_text = f"เรนเดอร์ครบ {self.batch_total} รอบเสร็จสมบูรณ์ ({self.elapsed_s:.1f} วินาที · Warm)"
+                    else:
+                        self.phase_text = f"เรนเดอร์เสร็จสมบูรณ์ ({self.elapsed_s:.1f} วินาที · Warm)"
+                return True
         except Exception as exc:
             with self.lock:
                 if self.phase == "stopped":
-                    return
+                    self.running = False
+                    self.using_warm_engine = False
+                    return False
                 self.running = False
                 self.using_warm_engine = False
                 self.phase = "error"
                 self.error_msg = str(exc)
                 self.phase_text = "เกิดข้อผิดพลาดใน Warm Engine"
                 self._append_log(f"✖ Warm Engine Exception: {exc}")
+                return False
         finally:
             WARM_MGR.forward_line_cb = None
+            if cleanup_scratch:
+                self._cleanup_scratch_files()
 
     def _process_line(self, raw_line: str) -> None:
         if "\x1b_G" in raw_line:
@@ -5411,7 +6208,15 @@ class RenderManager:
         except Exception:
             pass
 
-    def _run_worker(self, cmd: list[str], expected_out: Path, out_kind: str, render_meta: dict) -> None:
+    def _run_worker(
+        self,
+        cmd: list[str],
+        expected_out: Path,
+        out_kind: str,
+        render_meta: dict,
+        is_final_batch_round: bool = True,
+        cleanup_scratch: bool = True,
+    ) -> bool:
         before_mtime = expected_out.stat().st_mtime if expected_out.exists() else 0.0
         # Always park Warm Engine VRAM before running standalone CLI render or 2-Stage ComfyUI Upscale
         WARM_MGR.free_vram()
@@ -5477,9 +6282,9 @@ class RenderManager:
             with self.lock:
                 self.elapsed_s = time.monotonic() - self.start_ts
                 self.proc = None
-                self.running = False
                 if self.phase == "stopped":
-                    return
+                    self.running = False
+                    return False
                 if rc == 0:
                     final_file = None
                     if expected_out.exists() and expected_out.stat().st_mtime >= before_mtime:
@@ -5497,12 +6302,13 @@ class RenderManager:
                             if newest.stat().st_mtime >= time.time() - (self.elapsed_s + 15):
                                 final_file = newest
 
+                    round_lbl = f"[{self.batch_index}/{self.batch_total}] " if self.batch_total > 1 else ""
                     if final_file:
                         ok_meta, msg_meta = metadata_bridge.embed_dual_metadata(final_file, render_meta)
                         self.output_path = str(final_file)
-                        self.output_url = f"/media/{urllib.parse.quote(final_file.name)}?t={int(time.time())}"
+                        self.output_url = f"/media/{urllib.parse.quote(final_file.name)}?t={int(time.time() * 1000)}"
                         self.output_kind = "video" if final_file.suffix.lower() == ".mp4" else "image"
-                        self._append_log(f"✓ บันทึกผลลัพธ์เรียบร้อย: {final_file}")
+                        self._append_log(f"✓ {round_lbl}บันทึกผลลัพธ์เรียบร้อย: {final_file}")
                         if ok_meta:
                             self._append_log(
                                 f"✓ ฝัง Metadata (Tela Studio + ComfyUI Canvas) ลงในไฟล์เรียบร้อย (Seed: {render_meta.get('actual_seed')})"
@@ -5510,12 +6316,19 @@ class RenderManager:
                         else:
                             self._append_log(f"⚠ ไม่สามารถฝัง Metadata: {msg_meta}")
 
-                    self.phase = "done"
-                    self.step = self.total_steps
-                    self.percent = 100
-                    self.eta_s = 0.0
-                    self.phase_text = f"เรนเดอร์เสร็จสมบูรณ์ ({self.elapsed_s:.1f} วินาที)"
+                    if is_final_batch_round:
+                        self.running = False
+                        self.phase = "done"
+                        self.step = self.total_steps
+                        self.percent = 100
+                        self.eta_s = 0.0
+                        if self.batch_total > 1:
+                            self.phase_text = f"เรนเดอร์ครบ {self.batch_total} รอบเสร็จสมบูรณ์ ({self.elapsed_s:.1f} วินาที)"
+                        else:
+                            self.phase_text = f"เรนเดอร์เสร็จสมบูรณ์ ({self.elapsed_s:.1f} วินาที)"
+                    return True
                 else:
+                    self.running = False
                     self.phase = "error"
                     self.error_msg = f"tela.exe exited with code {rc}"
                     joined_tail = "\n".join(self.logs[-25:])
@@ -5558,6 +6371,7 @@ class RenderManager:
                         else:
                             self.phase_text = f"เกิดข้อผิดพลาด (Exit {rc})"
                     self._append_log(f"✖ ข้อผิดพลาด: tela.exe จบการทำงานด้วยรหัส {rc}")
+                    return False
         except Exception as exc:
             with self.lock:
                 self.running = False
@@ -5566,12 +6380,10 @@ class RenderManager:
                 self.error_msg = str(exc)
                 self.phase_text = "เกิดข้อผิดพลาดในการเรียกใช้ tela.exe"
                 self._append_log(f"✖ Exception: {exc}")
+                return False
         finally:
-            for scratch_name in ("_last_2stage_job.json", "_last_prompt.txt", "_last_prompt_neg.txt", "_last_storyboard.json"):
-                try:
-                    (RUNTIME_DIR / scratch_name).unlink(missing_ok=True)
-                except Exception:
-                    pass
+            if cleanup_scratch:
+                self._cleanup_scratch_files()
 
 
 RENDER_MGR = RenderManager()
@@ -6717,6 +7529,10 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send_json(MODEL_DL_MGR.snapshot())
             return
 
+        if path == "/api/doctor":
+            self._send_json(run_system_health_doctor())
+            return
+
         if path == "/api/settings":
             cfg = apply_runtime_settings(load_settings())
             info = discover_all()
@@ -7296,7 +8112,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                         changed = True
                 if "download_profile" in payload:
                     ndp = str(payload.get("download_profile") or "").strip().lower()
-                    if ndp in {"int4", "nvfp4", "int8", ""} and cur.get("download_profile") != ndp:
+                    if ndp in {"int4_plato", "int4", "nvfp4", "int8", ""} and cur.get("download_profile") != ndp:
                         cur["download_profile"] = ndp
                         changed = True
                 if "selected_optional_downloads" in payload:
@@ -7333,6 +8149,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                     "selected_optional_downloads": cur.get("selected_optional_downloads", []),
                 }
             )
+            return
+
+        if path == "/api/doctor":
+            self._send_json(run_system_health_doctor())
             return
 
         if path == "/api/settings":
@@ -7414,7 +8234,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 
             if "download_profile" in payload:
                 raw_dlp = str(payload.get("download_profile") or "").strip().lower()
-                if raw_dlp in {"int4", "nvfp4", "int8", ""}:
+                if raw_dlp in {"int4_plato", "int4", "nvfp4", "int8", ""}:
                     cur["download_profile"] = raw_dlp
 
             explicit_clear_hf = bool(payload.get("clear_hf_token"))

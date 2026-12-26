@@ -16,6 +16,7 @@ import tarfile
 import tempfile
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -4907,40 +4908,35 @@ class RenderManager:
 
             # LoRAs — always prepend --lora none so Tela v0.5.26+ presets/default.txt never injects an unrequested default LoRA
             loras = payload.get("loras") or []
-            if is_ideogram_ckpt:
-                valid_loras = []
-                if any((l.get("file") or "").strip() for l in loras):
-                    extra_notes.append("ℹ โมเดล Ideogram 4.6 ไม่ใช้ไฟล์ LoRA ของ H3 — ระบบข้ามรายการ LoRA ให้อัตโนมัติเพื่อป้องกันข้อผิดพลาด")
-            else:
-                valid_loras = [] if dwd_resolved else [l for l in loras if (l.get("file") or "").strip()]
-                for l in valid_loras:
-                    resolved_lp = Path(resolve_lora_path(l["file"].strip()))
-                    if resolved_lp.is_file():
-                        l_arch = inspect_lora_safetensors_arch(resolved_lp)
-                        if l_arch["arch"] == "dwd_adapter":
+            valid_loras = [] if (dwd_resolved and not is_ideogram_ckpt) else [l for l in loras if (l.get("file") or "").strip()]
+            for l in valid_loras:
+                resolved_lp = Path(resolve_lora_path(l["file"].strip()))
+                if resolved_lp.is_file():
+                    l_arch = inspect_lora_safetensors_arch(resolved_lp)
+                    if l_arch["arch"] == "dwd_adapter":
+                        return {
+                            "ok": False,
+                            "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเร่งพรีวิว pi-H3 DWD Adapter (ไม่ใช่ไฟล์ LoRA ปกติ) — กรุณาลบออกจากรายการ LoRA แล้วเลือกจากช่อง 'พรีวิวด่วน pi-H3 DWD' ด้านบนแทนครับ",
+                        }
+                    if l_arch["arch"] == "upscaler_adapter":
+                        return {
+                            "ok": False,
+                            "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเสริมของระบบอัพสเกล TaoMate-RefVSR 2K — กรุณาลบออกจากรายการ LoRA (ระบบจะเรียกใช้อัตโนมัติเมื่อเลือกอัพสเกล TaoMate 2K ครับ)",
+                        }
+                    if is_ideogram_ckpt:
+                        if l_arch["arch"] in {"h3", "other_arch"}:
+                            fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
                             return {
                                 "ok": False,
-                                "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเร่งพรีวิว pi-H3 DWD Adapter (ไม่ใช่ไฟล์ LoRA ปกติ) — กรุณาลบออกจากรายการ LoRA แล้วเลือกจากช่อง 'พรีวิวด่วน pi-H3 DWD' ด้านบนแทนครับ",
+                                "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นของตระกูล {fam_lbl} (ไม่ใช่ LoRA ที่เทรนสำหรับ Ideogram 4.6) ไม่สามารถใช้ร่วมกับโมเดล Ideogram 4.6 ได้ครับ กรุณาถอดออกจากรายการ LoRA ก่อนเรนเดอร์",
                             }
-                        if l_arch["arch"] == "upscaler_adapter":
+                    else:
+                        if l_arch["arch"] in {"ideogram", "other_arch"}:
+                            fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
                             return {
                                 "ok": False,
-                                "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเสริมของระบบอัพสเกล TaoMate-RefVSR 2K — กรุณาลบออกจากรายการ LoRA (ระบบจะเรียกใช้อัตโนมัติเมื่อเลือกอัพสเกล TaoMate 2K ครับ)",
+                                "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นโมเดลตระกูล {fam_lbl} (ไม่ใช่ LoRA ของ MiniMax-H3) ไม่สามารถใช้เรนเดอร์ร่วมกับโมเดลนี้ได้ครับ กรุณาลบออกจากรายการ LoRA ก่อนเรนเดอร์",
                             }
-                        if is_ideogram_ckpt:
-                            if l_arch["arch"] in {"h3", "other_arch"}:
-                                fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
-                                return {
-                                    "ok": False,
-                                    "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นของตระกูล {fam_lbl} (ไม่ใช่ LoRA ที่เทรนสำหรับ Ideogram 4.6) ไม่สามารถใช้ร่วมกับโมเดล Ideogram 4.6 ได้ครับ กรุณาถอดออกจากรายการ LoRA ก่อนเรนเดอร์",
-                                }
-                        else:
-                            if l_arch["arch"] in {"ideogram", "other_arch"}:
-                                fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
-                                return {
-                                    "ok": False,
-                                    "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นโมเดลตระกูล {fam_lbl} (ไม่ใช่ LoRA ของ MiniMax-H3) ไม่สามารถใช้เรนเดอร์ร่วมกับโมเดลนี้ได้ครับ กรุณาลบออกจากรายการ LoRA ก่อนเรนเดอร์",
-                                }
             cmd += ["--lora", "none"]
             serve_options.append("lora=none")
             for l in valid_loras:
@@ -5259,6 +5255,7 @@ class RenderManager:
 
             is_h3_image_ckpt = "h3_image" in checkpoint.lower() or "h3-image" in checkpoint.lower()
             audio_mode = "none"
+            audio_lock_range = ""
             window_blend = (payload.get("window_blend") or "auto").strip()
             try:
                 dur_s = max(1.0, min(120.0, float(payload.get("duration_s") or 6)))
@@ -5636,7 +5633,14 @@ class RenderManager:
                     cmd += ["--frames", str(frames)]
                 cmd += ["--prompt", f"@{prompt_file}", "-o", str(target_out)]
 
-            tot_planned_rounds = len(batch_prompts) if batch_prompts else max(1, int(batch_count or 1))
+            if batch_prompts:
+                batch_count = len(batch_prompts)
+            else:
+                try:
+                    batch_count = max(1, int(payload.get("batch_count") or 1))
+                except Exception:
+                    batch_count = 1
+            tot_planned_rounds = batch_count
             if "warm_engine_mode" in payload:
                 req_warm_mode = normalize_warm_engine_mode(payload.get("warm_engine_mode"), payload.get("warm_engine", False))
             elif "warm_engine" in payload and WARM_MGR.mode != "auto":
@@ -5804,19 +5808,13 @@ class RenderManager:
                 "last_frame_path": last_frame,
             }
             if batch_prompts:
-                batch_count = len(batch_prompts)
                 extra_notes.append(
                     f"📚 เปิดโหมดปั่นคลิปต่อเนื่อง {batch_count} คลิป — ทุกคลิปใช้พร้อมต์ต่างกันไม่ซ้ำเรื่อง · สุ่ม Seed ใหม่ทุกรอบ (กิน VRAM เท่าเดิม)"
                 )
-            else:
-                try:
-                    batch_count = max(1, int(payload.get("batch_count") or 1))
-                except Exception:
-                    batch_count = 1
-                if batch_count > 1:
-                    extra_notes.append(
-                        f"🔁 เปิดโหมด Batch เรนเดอร์ต่อเนื่อง {batch_count} รอบ — ใช้พร้อมต์เดิม สุ่ม Seed ใหม่ทุกรอบอัตโนมัติ (กิน VRAM เท่าเดิม)"
-                    )
+            elif batch_count > 1:
+                extra_notes.append(
+                    f"🔁 เปิดโหมด Batch เรนเดอร์ต่อเนื่อง {batch_count} รอบ — ใช้พร้อมต์เดิม สุ่ม Seed ใหม่ทุกรอบอัตโนมัติ (กิน VRAM เท่าเดิม)"
+                )
 
             two_stage_job_template: dict | None = None
             if render_stages == 2:
@@ -8108,6 +8106,16 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
     def do_GET(self):
+        try:
+            self._do_get_impl()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+        except Exception as exc:
+            traceback.print_exc()
+            if self.path.startswith("/api/"):
+                self._send_json({"ok": False, "error": f"เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์: {exc}"}, status=500)
+
+    def _do_get_impl(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -8240,7 +8248,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send_json(UI_UPDATE_MGR.snapshot())
             return
         if path == "/api/yt-tutorials":
-            force_q = parse_qs(parsed.query).get("force", ["0"])[0] == "1"
+            force_q = urllib.parse.parse_qs(parsed.query).get("force", ["0"])[0] == "1"
             self._send_json(YT_TUTORIAL_MON.check(force=force_q))
             return
         if path == "/api/donation-info":
@@ -8430,6 +8438,15 @@ class StudioHandler(BaseHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
     def do_POST(self):
+        try:
+            self._do_post_impl()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+        except Exception as exc:
+            traceback.print_exc()
+            self._send_json({"ok": False, "error": f"เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์: {exc}"}, status=500)
+
+    def _do_post_impl(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 

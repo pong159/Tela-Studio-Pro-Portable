@@ -12154,8 +12154,17 @@
   // Voluntary Donation / Buy Me a Coffee Dialog (TrueMoney Wallet & PromptPay auto-detection)
   const donateDialog = $("#donate-dialog");
   attachDialogClosedByFallback(donateDialog);
-  let donateChannels = [];
-  let activeDonateChannelId = "truemoney";
+  let donateChannels = [
+    {
+      id: "promptpay",
+      label_th: "🟦 PromptPay (พร้อมเพย์)",
+      label_en: "🟦 PromptPay QR",
+      hint_th: "สแกนด้วยแอปธนาคารทุกธนาคาร (ตามอัธยาศัย)",
+      hint_en: "Scan with any Thai mobile banking app",
+      url: "/donation/promptpay_qr.png",
+    },
+  ];
+  let activeDonateChannelId = "promptpay";
 
   function renderDonateChannelsUI() {
     const activeWrap = $("#donate-qr-active-wrap");
@@ -12215,12 +12224,11 @@
     try {
       const res = await fetch("/api/donation-info", { cache: "no-store" });
       const data = await res.json();
-      if (data && data.ok) {
-        donateChannels = Array.isArray(data.channels) ? data.channels : [];
+      if (data && data.ok && Array.isArray(data.channels) && data.channels.length > 0) {
+        donateChannels = data.channels;
         renderDonateChannelsUI();
       }
     } catch {
-      donateChannels = [];
       renderDonateChannelsUI();
     }
   }

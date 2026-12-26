@@ -2,15 +2,15 @@
 
 **Web UI สตูดิโอ 2 ภาษา (`ภาษาไทย` / `English` 100%) แบบพกพาครบวงจร** สำหรับสร้างวิดีโอพร้อมเสียงพูด (`Ref2VA` · `FL2VA,T2V` · `ControlNet` · `Storyboard` · `ปั่นคลิป Batch` · `Viggle Remake & Edit` · `Extend & Dub` · `Inpaint & FaceFix` · `Native C++ 2K Upscaler`) และภาพนิ่งความละเอียดสูง (`MiniMax H3-Image 16.8 MP` & `Ideogram 4.6 dev`) บน **Windows และ Linux (Ubuntu / RunPod / Vast.ai) + NVIDIA RTX** — ทำงานแบบ **Stand-alone 100%** พร้อมศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว แม้ไม่เคยลง ComfyUI มาก่อน
 
-**Modified by: Khumsub Reel (`@khumsubreel`)** · Core Engine: **Tela `v0.5.26`**
+**Modified by: Khumsub Reel (`@khumsubreel`)** · Core Engine: **Tela `v0.6.1`**
 - 📘 **Facebook:** [https://www.facebook.com/KhumsubReel](https://www.facebook.com/KhumsubReel)
 - ▶️ **YouTube:** [https://www.youtube.com/@khumsubreel](https://www.youtube.com/@khumsubreel)
-- 🎬 **คลิปสอนใช้งานทีละขั้นตอน (Tutorial Playlist):** [https://www.youtube.com/watch?v=oe8kB1FmEo0&list=PLOtXxqWwc7Tk&index=22](https://www.youtube.com/watch?v=oe8kB1FmEo0&list=PLOtXxqWwc7Tk&index=22)
+- 🎬 **คลิปสอนใช้งานทีละขั้นตอน (Tutorial Playlist):** [https://youtube.com/playlist?list=PLOtXxqWwc7Tk&si=LstnubrocQrHhU01](https://youtube.com/playlist?list=PLOtXxqWwc7Tk&si=LstnubrocQrHhU01)
 - 📦 **ดาวน์โหลดเวอร์ชันล่าสุด (Releases):** [https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
 
 ---
 
-## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.7 (Tela Engine v0.5.26)
+## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.7 (Tela Engine v0.6.1)
 
 - 📚 **โหมด `ปั่นคลิป` & กำหนดรอบ `Batch` อิสระ เรนเดอร์ต่อเนื่องครบ 3 รูปแบบ:** พิมพ์กำหนดจำนวนรอบข้างปุ่ม `🚀 เรนเดอร์` ได้อิสระ พร้อมเลือกโหมดปั่นคลิปได้ในคลิกเดียว ทั้ง **`1. พร้อมต์เดียวกันสุ่ม Seed`** ไว้คัด Best Shot, **`2.1 ใส่หลายพร้อมต์เอง`**, และ **`2.2 AI ปั่นจากคอนเซ็ปต์หลัก`** (สูงสุด 500 คลิปไม่ซ้ำฉาก/บทพูด) โดยกิน VRAM เท่าการเรนเดอร์รอบเดียว 100%
 - 🪶 **รองรับ `Plato Key` (ค่าเริ่มต้นแนะนำ ★) ประหยัดพื้นที่มหาศาล + โหมด `ControlNet` คุมท่าทาง/มุมกล้อง:** ใช้ `Qwen3-VL 2B + Ridge Key` ขนาดรวมเพียง **4.30 GB** แทนไฟล์ Text Encoder 32B เดิม (14.7–27.1 GB) โดยยังได้คุณภาพเทียบเท่า พร้อมเพิ่มกล่อง **`🕹️ ControlNet`** บังคับโครงร่างตามคลิปหรือภาพไกด์ (`Pose` · `Depth` · `Canny`)
@@ -31,7 +31,7 @@
 - ⏩ **ต่อความยาวคลิป (`--extend`), พากย์เสียงทับ (`--dub`) & สลับตัวละคร (`Viggle Remake`):** ต่อฉากวิดีโอเดิมให้ยาวขึ้นแบบไร้รอยต่อ พากย์เสียงพูด/ซาวด์ใหม่ทับคลิปเดิมโดยภาพไม่เสียคุณภาพ และสลับคนในคลิปต้นแบบเสร็จไวใน 6 สเต็ป
 - 👁️ **พรีวิวสด `TAEH3 Live Preview` & ปุ่มซูมผลงานเข้าใจง่าย:** เห็นโครงสร้างภาพสดแบบสเต็ปต่อสเต็ประหว่างรอเรนเดอร์ พร้อมปุ่ม **`ขยาย` (`Zoom` 50%)** และโหมด **`เปิดเต็มจอ` (`Fullscreen`)**
 - 🎞️ **กำหนดความยาวคลิปลองเทคเองได้สูงสุด `120 วินาที` (`✎ กำหนดเอง`):** เลือกความยาวมาตรฐาน `3s – 15s` หรือลองเทค `20s / 30s / 45s / 60s` และระบุตัวเลขเองได้สูงสุดถึง **120 วินาที** (กิน VRAM เท่าคลิปสั้น)
-- ✨ **ปุ่มสลับ `แปลงไทย → H3 Prompt` ↔ `↩ คืนพร้อมต์ไทย` & ปรับแต่ง UI เป็นมิตรกับผู้ใช้ใหม่:** ปุ่มคำแนะนำ `ⓘ` ทุกพารามิเตอร์ (ตั้งค่าซ่อนได้เมื่อใช้งานคล่อง), แถบเลื่อนปรับขนาดฟอนต์อิสระ (`75% – 150%`), ปุ่มแปลงโมเดล 4-Bit อัตโนมัติตามการ์ดจอ และอัปเดตเอ็นจิน `Tela Core v0.5.26` ล่าสุด
+- ✨ **ปุ่มสลับ `แปลงไทย → H3 Prompt` ↔ `↩ คืนพร้อมต์ไทย`, โหมด `🔥 Warm: อัตโนมัติ` & รองรับ `Ideogram 4.6 LoRA`:** จัดการแรมการ์ดจอตอนปั่นคลิปและคืน VRAM ให้อัตโนมัติตามสเปกเครื่อง, แจ้งเตือนป้าย `NEW` บนปุ่ม `▶ วิธีใช้งาน` เมื่อมีคลิปสอนตอนใหม่บน YouTube, รองรับไฟล์ LoRA ของ `Ideogram 4.6` และมาพร้อมเอ็นจิน `Tela Core v0.6.1` ล่าสุด
 
 ### จุดเด่นหลักที่รวมอยู่ในชุดครบถ้วน
 - 🔄 **อัปเดตเอ็นจิน (`bin\`) และหน้าเว็บ UI (`studio\`) ในคลิกเดียว:** กด `⚙ → 🔄 เช็คเวอร์ชั่น` เพื่ออัปเดตความสามารถใหม่ได้ทันทีโดยไม่ต้องโหลดไฟล์ `.zip` ใหญ่ซ้ำ

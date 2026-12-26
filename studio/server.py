@@ -3364,6 +3364,18 @@ def list_convertible_checkpoints() -> list[dict]:
 
 _LORA_HEADER_CACHE: dict[str, tuple[int, int, dict]] = {}
 _H3_LORA_SIG_DIMS = {5376, 21504, 28672, 96768}
+_IDEOGRAM46_KEY_TOKENS = (
+    "layers.",
+    "layers_",
+    "transformer_blocks.",
+    "transformer_blocks_",
+    "input_proj",
+    "ref_latent_proj",
+    "llm_cond_proj",
+    "t_embedding",
+    "adaln_proj",
+    "final_layer",
+)
 
 
 def inspect_lora_safetensors_arch(file_path: Path) -> dict:
@@ -3419,22 +3431,36 @@ def inspect_lora_safetensors_arch(file_path: Path) -> dict:
                                             if isinstance(d, int) and d >= 256:
                                                 dims.add(d)
                         if keys:
+                            k_join = " ".join(keys[:64]).lower()
                             if not has_lora_key and has_weight_scale:
                                 res = {"arch": "dwd_adapter", "arch_label": "pi-H3 DWD", "has_audio_layers": has_audio_key}
                             elif (dims & _H3_LORA_SIG_DIMS) or has_audio_key:
                                 res = {"arch": "h3", "arch_label": "MiniMax-H3", "has_audio_layers": has_audio_key}
+                            elif (4608 in dims or {13824, 18432} <= dims or {12288, 24576} <= dims) and any(
+                                tok in k_join for tok in _IDEOGRAM46_KEY_TOKENS
+                            ):
+                                res = {"arch": "ideogram", "arch_label": "Ideogram 4.6", "has_audio_layers": False}
                             else:
-                                k_join = " ".join(keys[:40]).lower()
                                 if "double_blocks" in k_join or "single_blocks" in k_join or (3072 in dims and 12288 in dims):
                                     res = {"arch": "other_arch", "arch_label": "Flux", "has_audio_layers": False}
                                 elif (5120 in dims and 13824 in dims) or (1536 in dims and 8960 in dims):
                                     res = {"arch": "other_arch", "arch_label": "Wan", "has_audio_layers": False}
-                                elif "lora_te1_" in k_join or "lora_te2_" in k_join:
+                                elif (
+                                    "lora_te1_" in k_join
+                                    or "lora_te2_" in k_join
+                                    or "conditioner_embedders" in k_join
+                                    or ({2048, 1280} <= dims)
+                                    or (1280 in dims and ("input_blocks" in k_join or "down_blocks" in k_join or "output_blocks" in k_join))
+                                ):
                                     res = {"arch": "other_arch", "arch_label": "SDXL", "has_audio_layers": False}
-                                elif "lora_te_" in k_join or (768 in dims and 320 in dims):
+                                elif "lora_te_" in k_join or (768 in dims and 320 in dims) or (
+                                    320 in dims and 2048 not in dims and ("input_blocks" in k_join or "down_blocks" in k_join)
+                                ):
                                     res = {"arch": "other_arch", "arch_label": "SD1.5", "has_audio_layers": False}
+                                elif 3840 in dims and ("layers." in k_join or "layers_" in k_join):
+                                    res = {"arch": "other_arch", "arch_label": "Lumina / Z-Image", "has_audio_layers": False}
                                 elif dims:
-                                    res = {"arch": "other_arch", "arch_label": "Non-H3", "has_audio_layers": False}
+                                    res = {"arch": "other_arch", "arch_label": "คนละสถาปัตยกรรม", "has_audio_layers": False}
         except Exception:
             pass
 
@@ -4828,12 +4854,20 @@ class RenderManager:
                                 "ok": False,
                                 "error": f"ไฟล์ '{resolved_lp.name}' เป็นตัวเสริมของระบบอัพสเกล TaoMate-RefVSR 2K — กรุณาลบออกจากรายการ LoRA (ระบบจะเรียกใช้อัตโนมัติเมื่อเลือกอัพสเกล TaoMate 2K ครับ)",
                             }
-                        if l_arch["arch"] == "other_arch":
-                            fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
-                            return {
-                                "ok": False,
-                                "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นโมเดลตระกูล {fam_lbl} (ไม่ใช่ LoRA ของ MiniMax-H3) ไม่สามารถใช้เรนเดอร์ร่วมกับโมเดลนี้ได้ครับ กรุณาลบออกจากรายการ LoRA ก่อนเรนเดอร์",
-                            }
+                        if is_ideogram_ckpt:
+                            if l_arch["arch"] in {"h3", "other_arch"}:
+                                fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
+                                return {
+                                    "ok": False,
+                                    "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นของตระกูล {fam_lbl} (ไม่ใช่ LoRA ที่เทรนสำหรับ Ideogram 4.6) ไม่สามารถใช้ร่วมกับโมเดล Ideogram 4.6 ได้ครับ กรุณาถอดออกจากรายการ LoRA ก่อนเรนเดอร์",
+                                }
+                        else:
+                            if l_arch["arch"] in {"ideogram", "other_arch"}:
+                                fam_lbl = l_arch["arch_label"] or "คนละสถาปัตยกรรม"
+                                return {
+                                    "ok": False,
+                                    "error": f"ไฟล์ LoRA '{resolved_lp.name}' เป็นโมเดลตระกูล {fam_lbl} (ไม่ใช่ LoRA ของ MiniMax-H3) ไม่สามารถใช้เรนเดอร์ร่วมกับโมเดลนี้ได้ครับ กรุณาลบออกจากรายการ LoRA ก่อนเรนเดอร์",
+                                }
             cmd += ["--lora", "none"]
             serve_options.append("lora=none")
             for l in valid_loras:
@@ -4843,7 +4877,9 @@ class RenderManager:
                 except Exception:
                     l_str = 1.0
                 l_mode = (l.get("mode") or "auto").strip().lower()
-                if l_mode.startswith("auto"):
+                if is_ideogram_ckpt:
+                    eff_mode = "fold"
+                elif l_mode.startswith("auto"):
                     eff_mode = "branch" if is_prequant_4bit else "fold"
                 elif l_mode in {"fold", "branch", "ref"}:
                     eff_mode = "branch" if (l_mode == "fold" and is_prequant_4bit) else l_mode

@@ -1376,10 +1376,10 @@
     if (lorasChanged || syncNotes.length > 0 || hadPresetKnots) {
       const activeSpeed = afterLoras.map((r) => analyzeLoraProfile(r.file)).find((lp) => lp.role === "speed");
       let summary = "";
-      if (ckptProf.kind === "no_lora_supported") {
+      if (ckptProf.kind === "ideogram_native") {
         summary = isEn
-          ? `🔄 Switched to Ideogram 4.6 (12 Steps · H3 LoRAs cleared automatically)`
-          : `🔄 ซิงก์โมเดล Ideogram 4.6 แล้ว (ตั้งค่า 12 Steps · ถอด LoRA ของ H3 ออกให้อัตโนมัติ)`;
+          ? `🔄 Switched to Ideogram 4.6 (12 Steps${lorasChanged ? " · non-Ideogram LoRAs cleared" : ""})`
+          : `🔄 ซิงก์โมเดล Ideogram 4.6 แล้ว (12 Steps${lorasChanged ? " · ถอด LoRA ต่างค่ายออกให้อัตโนมัติ" : ""})`;
       } else if (ckptProf.kind === "baked_distilled") {
         summary = isEn
           ? `🔄 Built-in speed model (${ckptProf.recSteps} Steps · ${ckptProf.recSampler}${lorasChanged ? " · redundant LoRA removed" : ""})`
@@ -1397,10 +1397,13 @@
         summary += ` · ${syncNotes.join(" · ")}`;
       }
       const hasHardIncompatibleInPrev = prevLoras.some((r) => {
-        const role = analyzeLoraProfile(r.file).role;
-        return ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(role);
+        const lpPrev = analyzeLoraProfile(r.file);
+        return (
+          ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(lpPrev.role) ||
+          !isLoraModalityCompatible(lpPrev, ckptProf)
+        );
       });
-      const canOfferUndo = lorasChanged && prevLoras.length > 0 && ckptProf.kind !== "no_lora_supported" && !hasHardIncompatibleInPrev;
+      const canOfferUndo = lorasChanged && prevLoras.length > 0 && !hasHardIncompatibleInPrev;
       showCheckpointSyncBanner(
         "is-ok",
         summary,
@@ -1437,7 +1440,7 @@
     if (obj?.family === "ideogram" || low.includes("ideogram")) {
       return {
         name: ckptName,
-        kind: "no_lora_supported",
+        kind: "ideogram_native",
         modality: "ideogram",
         recSteps: 12,
         recSampler: "euler",
@@ -1547,13 +1550,23 @@
         archLabel: headerArchLabel || "TaoMate 2K",
       };
     }
-    if (headerArch === "other_arch" || (/krea2|sdxl|flux|wan2|hunyuan|ltxv|sd15/.test(low) && !/h3|minimax/.test(low))) {
+    if (headerArch === "ideogram") {
+      return {
+        value: item?.value || rawVal,
+        name: baseName,
+        shortTitle: baseName.replace(/\.safetensors$/i, ""),
+        role: "style",
+        modality: "ideogram",
+        archLabel: "Ideogram 4.6",
+      };
+    }
+    if (headerArch === "other_arch" || (/krea2|sdxl|flux|wan2|hunyuan|ltxv|sd15/.test(low) && !/h3|minimax|ideogram/.test(low))) {
       return {
         value: item?.value || rawVal,
         name: baseName,
         role: "other_arch",
         modality: "other",
-        archLabel: headerArchLabel || "Non-H3",
+        archLabel: headerArchLabel || "คนละสถาปัตยกรรม",
       };
     }
 
@@ -1635,7 +1648,9 @@
   function isLoraModalityCompatible(loraProf, ckptProf) {
     if (!loraProf || !ckptProf) return true;
     if (["dwd_adapter", "upscaler_adapter", "other_arch"].includes(loraProf.role)) return false;
-    if (ckptProf.kind === "no_lora_supported" || ckptProf.modality === "viggle") return false;
+    if (ckptProf.modality === "ideogram") return loraProf.modality === "ideogram";
+    if (loraProf.modality === "ideogram") return false;
+    if (ckptProf.modality === "viggle") return false;
     if (ckptProf.modality === "image") return loraProf.modality === "image";
     if (loraProf.modality === "image") return false;
     if (ckptProf.modality === "hybrid" || loraProf.modality === "universal_video") return true;
@@ -1664,7 +1679,8 @@
       };
     }
     if (lp.role === "other_arch") {
-      const fam = lp.archLabel && lp.archLabel !== "Non-H3" ? ` (${lp.archLabel})` : "";
+      const hasSpecificFam = lp.archLabel && !["Non-H3", "คนละสถาปัตยกรรม", "Other"].includes(lp.archLabel);
+      const fam = hasSpecificFam ? ` (${lp.archLabel})` : "";
       return {
         tier: 4,
         profile: lp,
@@ -1672,12 +1688,28 @@
         badgeText: isEn ? `⛔ Incompatible${fam}` : `⛔ คนละค่าย${fam}`,
       };
     }
-    if (ckptProf.kind === "no_lora_supported") {
+    if (ckptProf.modality === "ideogram") {
+      if (lp.modality === "ideogram") {
+        return {
+          tier: 0,
+          profile: lp,
+          badgeClass: "is-rec",
+          badgeText: isEn ? "★ Ideogram 4.6 LoRA" : "★ รองรับ Ideogram 4.6",
+        };
+      }
       return {
         tier: 4,
         profile: lp,
         badgeClass: "is-incompatible",
-        badgeText: isEn ? "⛔ Ideogram uses no LoRA" : "⛔ Ideogram ไม่ใช้ LoRA",
+        badgeText: isEn ? "⛔ MiniMax-H3 LoRA" : "⛔ ของ MiniMax-H3",
+      };
+    }
+    if (lp.modality === "ideogram") {
+      return {
+        tier: 4,
+        profile: lp,
+        badgeClass: "is-incompatible",
+        badgeText: isEn ? "⛔ For Ideogram 4.6" : "⛔ ของ Ideogram 4.6",
       };
     }
     if (ckptProf.modality === "viggle") {
@@ -1815,10 +1847,8 @@
     const styleRows = activeRows.filter((r) => analyzeLoraProfile(r.file).role === "style" && isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
     const speedRows = activeRows.filter((r) => analyzeLoraProfile(r.file).role === "speed");
 
-    if (ckptProf.kind === "no_lora_supported") {
-      if (state.loraRows.length > 0) {
-        state.loraRows = [];
-      }
+    if (ckptProf.kind === "ideogram_native") {
+      state.loraRows = styleRows;
       if ($("#steps-input")) $("#steps-input").value = String(ckptProf.recSteps);
       if ($("#sampler-select")) $("#sampler-select").value = ckptProf.recSampler;
       if ($("#shift-input")) $("#shift-input").value = ckptProf.recShift;
@@ -1926,31 +1956,52 @@
       ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(analyzeLoraProfile(r.file).role)
     );
 
-    if (ckptProf.kind === "no_lora_supported") {
-      if (activeRows.length > 0) {
+    if (ckptProf.kind === "ideogram_native") {
+      const ideoCompatRows = activeRows.filter((r) => isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+      const ideoBadRows = activeRows.filter((r) => !isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+      if (ideoBadRows.length > 0) {
+        const badLp = analyzeLoraProfile(ideoBadRows[0].file);
+        const famLbl =
+          badLp.role === "other_arch"
+            ? badLp.archLabel && badLp.archLabel !== "คนละสถาปัตยกรรม"
+              ? badLp.archLabel
+              : isEn
+                ? "another architecture"
+                : "สถาปัตยกรรมอื่น (เช่น SDXL / Flux)"
+            : badLp.role === "dwd_adapter"
+              ? "pi-H3 DWD"
+              : badLp.role === "upscaler_adapter"
+                ? "TaoMate 2K"
+                : "MiniMax-H3";
         addMsgAndActions(
           "is-warn",
           isEn
-            ? "⛔ Ideogram 4.6 does not use H3 LoRAs — remove attached LoRAs before rendering."
-            : "⛔ โมเดล Ideogram 4.6 ไม่ใช้ไฟล์ LoRA ของ H3 — กดถอดออกเพื่อป้องกันข้อผิดพลาด",
+            ? `⛔ "${badLp.name}" is for ${famLbl} (not trained on Ideogram 4.6) — remove it before rendering.`
+            : `⛔ ไฟล์ "${badLp.name}" เป็น LoRA ตระกูล ${famLbl} (ไม่ใช่ LoRA ของ Ideogram 4.6) — กดถอดออกก่อนเรนเดอร์`,
           [
             {
-              label: isEn ? "🧹 Clear LoRAs" : "🧹 ถอด LoRA ออกอัตโนมัติ",
+              label: isEn ? "🧹 Remove Incompatible LoRA" : "🧹 ถอดไฟล์ที่ไม่เข้ากันออก",
               isFix: true,
               onClick: () => {
-                state.loraRows = [];
-                renderLoraRows();
+                applySmartLoraPairingForCheckpoint({ silent: false });
                 scheduleSaveWorkspacePreferences();
               },
             },
           ]
         );
+      } else if (ideoCompatRows.length > 0) {
+        addMsgAndActions(
+          "is-ok",
+          isEn
+            ? `✅ Ideogram 4.6 LoRA paired (${ideoCompatRows.length} active · 12 Steps · euler)`
+            : `✅ จับคู่ LoRA ของ Ideogram 4.6 เรียบร้อย (${ideoCompatRows.length} รายการ · 12 Steps · euler)`
+        );
       } else {
         addMsgAndActions(
           "is-info",
           isEn
-            ? "ℹ️ Ideogram 4.6 works standalone at 12 Steps (does not use H3 LoRAs)."
-            : "ℹ️ โมเดล Ideogram 4.6 ทำงานสมบูรณ์ในตัว (12 Steps · ไม่ต้องใส่ไฟล์ LoRA)"
+            ? "ℹ️ Ideogram 4.6 ready (12 Steps · supports Ideogram 4.6 LoRAs via '+ Add LoRA')."
+            : "ℹ️ โมเดล Ideogram 4.6 พร้อมใช้งาน (12 Steps · รองรับการใส่ LoRA ของ Ideogram 4.6 เพิ่มได้)"
         );
       }
       return;
@@ -1958,18 +2009,24 @@
 
     if (hardBadRows.length > 0) {
       const badLp = analyzeLoraProfile(hardBadRows[0].file);
+      const famTag =
+        badLp.archLabel && !["Non-H3", "คนละสถาปัตยกรรม"].includes(badLp.archLabel)
+          ? badLp.archLabel
+          : isEn
+            ? "different architecture"
+            : "คนละค่าย เช่น SDXL/Flux";
       const reasonTh =
         badLp.role === "dwd_adapter"
           ? `ไฟล์ "${badLp.name}" เป็นตัวเร่งพรีวิว DWD (ต้องเลือกในช่อง pi-H3 DWD ด้านบน ไม่ใช่ช่อง LoRA)`
           : badLp.role === "upscaler_adapter"
             ? `ไฟล์ "${badLp.name}" เป็นตัวเสริมอัพสเกล TaoMate 2K (ไม่สามารถใส่ในช่อง LoRA ปกติได้)`
-            : `ไฟล์ "${badLp.name}" เป็น LoRA คนละสถาปัตยกรรม (${badLp.archLabel || "ไม่ใช่ MiniMax-H3"}) ใช้เรนเดอร์ร่วมกันไม่ได้`;
+            : `ไฟล์ "${badLp.name}" เป็น LoRA ตระกูล ${famTag} ใช้ร่วมกับโมเดล MiniMax-H3 ไม่ได้`;
       const reasonEn =
         badLp.role === "dwd_adapter"
           ? `"${badLp.name}" is a pi-H3 DWD Adapter (select it in the DWD field above, not in LoRA stack).`
           : badLp.role === "upscaler_adapter"
             ? `"${badLp.name}" is a TaoMate 2K upscaler adapter (not a regular LoRA).`
-            : `"${badLp.name}" is a non-H3 LoRA (${badLp.archLabel || "incompatible architecture"}) and will fail if rendered.`;
+            : `"${badLp.name}" is a ${famTag} LoRA and cannot run on MiniMax-H3.`;
       addMsgAndActions("is-warn", `⛔ ${isEn ? reasonEn : reasonTh}`, [
         {
           label: isEn ? "🧹 Remove Incompatible LoRA" : "🧹 ถอดไฟล์ที่ไม่เข้ากันออก",
@@ -2696,8 +2753,8 @@
       const empty = document.createElement("div");
       empty.className = "empty-hint";
       empty.textContent =
-        ckptProf.kind === "baked_distilled" || ckptProf.kind === "no_lora_supported"
-          ? "ไม่ได้ใส่ LoRA เพิ่มเติม (โมเดลนี้ทำงานสมบูรณ์ในตัวแล้ว)"
+        ckptProf.kind === "baked_distilled" || ckptProf.kind === "ideogram_native"
+          ? "ไม่ได้ใส่ LoRA เพิ่มเติม (โมเดลนี้ทำงานสมบูรณ์ในตัวแล้ว — หรือกด + เพิ่ม LoRA เพื่อเสริมสไตล์ได้)"
           : "ไม่มี LoRA (รันโมเดล Base ล้วน — กด + เพิ่ม LoRA เพื่อใช้งาน)";
       container.appendChild(empty);
       updateLoraSmartBanner();
@@ -9840,24 +9897,78 @@
     // 1. If DWD fast preview is active, server bypasses LoRAs automatically
     if (dwdVal) return null;
 
-    // 2. Hard-incompatible files (Flux/Wan/SDXL/Non-H3, DWD adapter in LoRA slot, TaoMate upscaler adapter) on ANY tab!
-    const hardBadRows = activeRows.filter((r) =>
-      ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(analyzeLoraProfile(r.file).role)
-    );
+    // 2. Ideogram 4.6 checkpoint: allow genuine Ideogram 4.6 LoRAs, block H3 / SDXL / Flux / adapters with clear architecture name
+    if (ckptProf.kind === "ideogram_native") {
+      const ideoBadRows = activeRows.filter((r) => !isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+      if (ideoBadRows.length > 0) {
+        const badLp = analyzeLoraProfile(ideoBadRows[0].file);
+        const famTh =
+          badLp.role === "other_arch"
+            ? badLp.archLabel && badLp.archLabel !== "คนละสถาปัตยกรรม"
+              ? badLp.archLabel
+              : "สถาปัตยกรรมอื่น (เช่น SDXL / Flux)"
+            : badLp.role === "dwd_adapter"
+              ? "pi-H3 DWD Adapter"
+              : badLp.role === "upscaler_adapter"
+                ? "TaoMate 2K Adapter"
+                : "MiniMax-H3";
+        const famEn =
+          badLp.role === "other_arch"
+            ? badLp.archLabel && badLp.archLabel !== "คนละสถาปัตยกรรม"
+              ? badLp.archLabel
+              : "another architecture (e.g. SDXL / Flux)"
+            : badLp.role === "dwd_adapter"
+              ? "pi-H3 DWD Adapter"
+              : badLp.role === "upscaler_adapter"
+                ? "TaoMate 2K Adapter"
+                : "MiniMax-H3";
+        return {
+          ckpt: ckptProf.name,
+          blockIgnore: true,
+          desc: isEn
+            ? `⛔ "${badLp.name}" is a ${famEn} file (not trained on Ideogram 4.6 architecture) and cannot load on "${ckptProf.name}".`
+            : `⛔ ไฟล์ "${badLp.name}" เป็น LoRA ตระกูล ${famTh} (ไม่ใช่ LoRA ที่เทรนบนสถาปัตยกรรม Ideogram 4.6) จึงไม่สามารถใช้ร่วมกับโมเดล "${ckptProf.name}" ได้ครับ`,
+          fixSummary: isEn
+            ? "Remove non-Ideogram file(s) & render with Ideogram 4.6"
+            : "ถอดไฟล์ที่ไม่ใช่ LoRA ของ Ideogram 4.6 ออก และเรนเดอร์ต่อทันที",
+          btnLabel: isEn ? "✨ Remove & Render Now" : "✨ ถอดไฟล์ที่ไม่เข้ากัน + เรนเดอร์เลย",
+          applyFix: () => {
+            applySmartLoraPairingForCheckpoint({ silent: false });
+            scheduleSaveWorkspacePreferences();
+            return true;
+          },
+        };
+      }
+      return null;
+    }
+
+    // 3. Hard-incompatible files (Ideogram LoRA on H3, Flux/Wan/SDXL, DWD adapter in LoRA slot, TaoMate upscaler adapter)
+    const hardBadRows = activeRows.filter((r) => {
+      const lp = analyzeLoraProfile(r.file);
+      return ["other_arch", "dwd_adapter", "upscaler_adapter"].includes(lp.role) || lp.modality === "ideogram";
+    });
     if (hardBadRows.length > 0) {
       const badLp = analyzeLoraProfile(hardBadRows[0].file);
+      const famLbl =
+        badLp.modality === "ideogram"
+          ? "Ideogram 4.6"
+          : badLp.archLabel && !["Non-H3", "คนละสถาปัตยกรรม"].includes(badLp.archLabel)
+            ? badLp.archLabel
+            : isEn
+              ? "another architecture (e.g. SDXL / Flux)"
+              : "สถาปัตยกรรมอื่น (เช่น SDXL / Flux)";
       const descTh =
         badLp.role === "dwd_adapter"
           ? `⛔ ไฟล์ "${badLp.name}" เป็นตัวเร่งพรีวิว pi-H3 DWD (ไม่ใช่ LoRA ปกติ) หากส่งเข้าช่อง LoRA จะเกิดข้อผิดพลาดทันทีครับ`
           : badLp.role === "upscaler_adapter"
             ? `⛔ ไฟล์ "${badLp.name}" เป็นตัวเสริมอัพสเกล TaoMate 2K (ระบบจะเรียกใช้อัตโนมัติเมื่อเปิดอัพสเกล 2K ไม่ต้องใส่ในช่อง LoRA ครับ)`
-            : `⛔ ไฟล์ "${badLp.name}" เป็น LoRA คนละสถาปัตยกรรม (${badLp.archLabel || "ไม่ใช่ MiniMax-H3"}) ไม่สามารถใช้ร่วมกับโมเดล "${ckptProf.name}" ได้และจะทำให้เรนเดอร์ล้มเหลวครับ`;
+            : `⛔ ไฟล์ "${badLp.name}" เป็น LoRA ตระกูล ${famLbl} ไม่สามารถใช้ข้ามค่ายร่วมกับโมเดล MiniMax-H3 ("${ckptProf.name}") ได้ครับ`;
       const descEn =
         badLp.role === "dwd_adapter"
           ? `⛔ "${badLp.name}" is a pi-H3 DWD Adapter (use the DWD selector above, not the LoRA stack).`
           : badLp.role === "upscaler_adapter"
             ? `⛔ "${badLp.name}" is a TaoMate 2K upscaler adapter and cannot be loaded as a standard LoRA.`
-            : `⛔ "${badLp.name}" belongs to a different model architecture (${badLp.archLabel || "Non-H3"}) and cannot run with "${ckptProf.name}".`;
+            : `⛔ "${badLp.name}" is a ${famLbl} LoRA and cannot run on MiniMax-H3 ("${ckptProf.name}").`;
       return {
         ckpt: ckptProf.name,
         blockIgnore: true,
@@ -9868,25 +9979,6 @@
         btnLabel: isEn ? "✨ Remove & Render Now" : "✨ ถอดไฟล์ที่ไม่เข้ากัน + เรนเดอร์เลย",
         applyFix: () => {
           applySmartLoraPairingForCheckpoint({ silent: false });
-          scheduleSaveWorkspacePreferences();
-          return true;
-        },
-      };
-    }
-
-    // 3. Ideogram 4.6 with any H3 LoRA attached
-    if (ckptProf.kind === "no_lora_supported" && activeRows.length > 0) {
-      return {
-        ckpt: ckptProf.name,
-        blockIgnore: true,
-        desc: isEn
-          ? `⛔ Ideogram 4.6 is a standalone image architecture and cannot load MiniMax-H3 LoRAs.`
-          : `⛔ โมเดล "${ckptProf.name}" เป็นสถาปัตยกรรม Ideogram 4.6 ซึ่งทำงานสมบูรณ์ในตัวและไม่สามารถโหลดไฟล์ LoRA ของ MiniMax-H3 ได้ครับ`,
-        fixSummary: isEn ? "Clear H3 LoRAs & render with Ideogram 4.6 (12 Steps)" : "ถอดรายการ LoRA ของ H3 ออก และเรนเดอร์ด้วย Ideogram 4.6 ทันที",
-        btnLabel: isEn ? "✨ Clear LoRA & Render Now" : "✨ ถอด LoRA ออก + เรนเดอร์เลย",
-        applyFix: () => {
-          state.loraRows = [];
-          renderLoraRows();
           scheduleSaveWorkspacePreferences();
           return true;
         },

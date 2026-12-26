@@ -1156,6 +1156,9 @@
     "ไปใส่ไกด์ ⤵": "Go to Guide ⤵",
     "ไปใส่คลิป ⤵": "Go to Clip ⤵",
     "ไปใส่รูป ⤵": "Go to Photo ⤵",
+    "★ รองรับ Ideogram 4.6": "★ Ideogram 4.6 LoRA",
+    "⛔ ของ MiniMax-H3": "⛔ MiniMax-H3 LoRA",
+    "⛔ ของ Ideogram 4.6": "⛔ For Ideogram 4.6",
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)":
       "Talking Character Video · Max-Detail 20-Step Base (16:9)",
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูง 12-Step (16:9)":

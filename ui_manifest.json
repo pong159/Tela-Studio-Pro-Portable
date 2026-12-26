@@ -1,6 +1,6 @@
 {
   "version": "1.3.7",
-  "published_at": "2026-12-26 11:56:21",
+  "published_at": "2026-12-26 12:11:53",
   "notes_th": [
     "📚 โหมด 'ปั่นคลิป' & กำหนดรอบ Batch อิสระ: ปั่นซ้ำสุ่ม Seed, ใส่หลายพร้อมต์เอง และ AI แตกคอนเซ็ปต์ไม่ซ้ำ",
     "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet คุมท่าทาง/มุมกล้อง",
@@ -21,8 +21,8 @@
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "c709e55370189d5a1485e1e893990b308b915287a3ec56dbf3a85dafc03d6a87",
-      "size": 430318
+      "sha256": "3fbbdbb8b27f5bb3d7a72cdbd10993e516e0cef33eb9ca9c6847223fee67c7f0",
+      "size": 437569
     },
     {
       "path": "studio/h3_compiler.py",
@@ -63,26 +63,26 @@
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "405b5230511a527f480e4e48083a61b5c5ceb692451073cf7c1fc23d548e9f89",
-      "size": 187784
+      "sha256": "5eb5d1cdc2fbc66e2ee9b31855f3c6b30f58306b50325cd97c9712766255ffb9",
+      "size": 188787
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "8e377c4a5729dd407839cd290d402cbc5d62ed82991d0895ae0fb2c466681c4c",
-      "size": 785362
+      "sha256": "1b9773890220927a7d39a99ef58272c8d9b47ae0511d0b7e8e32b23ac8a9c354",
+      "size": 787660
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "870cbae94c4cfa2f3d7e8d250a065253500c15d8bdf8c13e58b23f8a6e31dd6a",
-      "size": 168458
+      "sha256": "4f73e709677c5aaefe998d5ca577315159ea83610239629028b975bca0a21d18",
+      "size": 168504
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "971593694583d203cbd6bd57b1a8cce5d2271df45048c7bb913a712e6e09ed29",
-      "size": 174340
+      "sha256": "8093ce1c2a4337e71250784ca049a70c3a64fd3ea8b748914efa10ddc4ea70c3",
+      "size": 176897
     }
   ]
 }

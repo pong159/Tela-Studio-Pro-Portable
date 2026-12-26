@@ -1977,6 +1977,16 @@ def is_pro_unlocked(cfg: dict | None = None) -> bool:
     return False
 
 
+VALID_WARM_MODES = {"auto", "off", "on"}
+
+
+def normalize_warm_engine_mode(val: object, legacy_default: object = False) -> str:
+    s = str(val or "").strip().lower()
+    if s in VALID_WARM_MODES:
+        return s
+    return "on" if bool(legacy_default) else "auto"
+
+
 def get_default_system_settings() -> dict:
     return {
         "comfy_models_dir": str(DEFAULT_COMFY_MODELS),
@@ -1985,6 +1995,7 @@ def get_default_system_settings() -> dict:
         "skills_dir": str(DEFAULT_SKILLS_DIR),
         "comfy_api_url": DEFAULT_COMFY_API_URL,
         "auto_free_comfy_vram": True,
+        "warm_engine_mode": "auto",
         "warm_engine_default": False,
         "vram_limit": "auto",
         "lora_dirs": [str(DEFAULT_COMFY_MODELS / "loras"), str(DEFAULT_TELA_MODELS / "loras")],
@@ -2271,6 +2282,10 @@ def _sync_user_profile(data: dict, *, explicit_clear_key: bool = False, explicit
             "aspect_buttons": eff_aspects,
             "deleted_presets": eff_del_presets,
             "auto_free_comfy_vram": bool(data.get("auto_free_comfy_vram", prev.get("auto_free_comfy_vram", True))),
+            "warm_engine_mode": normalize_warm_engine_mode(
+                data.get("warm_engine_mode", prev.get("warm_engine_mode")),
+                data.get("warm_engine_default", prev.get("warm_engine_default", False)),
+            ),
             "warm_engine_default": bool(data.get("warm_engine_default", prev.get("warm_engine_default", False))),
             "comfy_api_url": str(data.get("comfy_api_url") or prev.get("comfy_api_url") or DEFAULT_COMFY_API_URL).strip(),
             "comfy_models_dir": str(data.get("comfy_models_dir") or prev.get("comfy_models_dir") or ""),
@@ -2335,6 +2350,13 @@ def load_settings() -> dict:
                     if is_foreign and "warm_engine_default" in prof
                     else raw.get("warm_engine_default", False)
                 )
+                raw_warm_mode = (
+                    prof.get("warm_engine_mode")
+                    if is_foreign and prof.get("warm_engine_mode")
+                    else raw.get("warm_engine_mode")
+                )
+                warm_mode = normalize_warm_engine_mode(raw_warm_mode, warm_def)
+                warm_def = warm_mode == "on"
 
                 raw_vram = raw.get("vram_limit")
                 prof_vram = normalize_vram_budget_spec(prof.get("vram_limit"))
@@ -2468,6 +2490,7 @@ def load_settings() -> dict:
                     "skills_dir": str(sk_p),
                     "comfy_api_url": api_url,
                     "auto_free_comfy_vram": auto_free,
+                    "warm_engine_mode": warm_mode,
                     "warm_engine_default": warm_def,
                     "vram_limit": vram_lim,
                     "lora_dirs": dirs,
@@ -2527,8 +2550,11 @@ def load_settings() -> dict:
             defaults["aspect_buttons"] = normalize_aspect_buttons_list(prof.get("aspect_buttons"))
         if "auto_free_comfy_vram" in prof:
             defaults["auto_free_comfy_vram"] = bool(prof.get("auto_free_comfy_vram"))
-        if "warm_engine_default" in prof:
-            defaults["warm_engine_default"] = bool(prof.get("warm_engine_default"))
+        if "warm_engine_mode" in prof or "warm_engine_default" in prof:
+            defaults["warm_engine_mode"] = normalize_warm_engine_mode(
+                prof.get("warm_engine_mode"), prof.get("warm_engine_default", False)
+            )
+            defaults["warm_engine_default"] = defaults["warm_engine_mode"] == "on"
         if prof.get("comfy_api_url"):
             defaults["comfy_api_url"] = str(prof["comfy_api_url"]).strip() or DEFAULT_COMFY_API_URL
         prof_cm = str(prof.get("comfy_models_dir") or "").strip()
@@ -3726,13 +3752,44 @@ class WarmEngineManager:
         self.lock = threading.Lock()
         self.port = port
         self.base_url = f"http://127.0.0.1:{port}"
-        self.enabled = bool(load_settings().get("warm_engine_default", False))
+        boot_cfg = load_settings()
+        self.mode = normalize_warm_engine_mode(
+            boot_cfg.get("warm_engine_mode"), boot_cfg.get("warm_engine_default", False)
+        )
+        self.enabled = self.mode == "on"
         self.proc: subprocess.Popen | None = None
         self.checkpoint = ""
         self.vram_budget = "auto"
         self.parked = False
         self.last_error = ""
         self.forward_line_cb = None
+
+    def can_auto_warm_job(
+        self, checkpoint: str = "", duration_s: float = 6.0, is_image: bool = False
+    ) -> tuple[bool, str]:
+        vram_mb = detect_gpu_total_vram_mb()
+        try:
+            ram_gb = float(HW_MON.snapshot().get("ram_total_gb") or 0.0)
+        except Exception:
+            ram_gb = 0.0
+        vram_gb_disp = round(vram_mb / 1024.0, 1) if vram_mb > 0 else 0.0
+        ckpt_low = (checkpoint or "").lower()
+        is_4bit = any(k in ckpt_low for k in ("int4", "nvfp4", "fp4"))
+
+        if vram_mb >= 22000:
+            if is_image or duration_s <= 20.5:
+                return True, f"การ์ดจอ VRAM {vram_gb_disp:g} GB"
+            return False, f"คลิปยาว {duration_s:g} วิ (เลือกโหมดเคลียร์แรมรายคลิปเพื่อความเสถียร)"
+
+        if vram_mb >= 15000 and (ram_gb <= 0.0 or ram_gb >= 23.0):
+            if not is_4bit:
+                return False, f"โมเดล INT8 บนการ์ดจอ {vram_gb_disp:g} GB"
+            if is_image or duration_s <= 12.5:
+                return True, f"การ์ดจอ VRAM {vram_gb_disp:g} GB + โมเดล 4-Bit"
+            return False, f"คลิปยาว {duration_s:g} วิ บนการ์ดจอ {vram_gb_disp:g} GB"
+
+        gpu_lbl = f"VRAM {vram_gb_disp:g} GB" if vram_gb_disp > 0 else "สเปกประหยัดแรม"
+        return False, gpu_lbl
 
     def _is_alive_unlocked(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -3748,6 +3805,7 @@ class WarmEngineManager:
     def snapshot(self) -> dict:
         with self.lock:
             alive = self._is_alive_unlocked()
+            mode = self.mode
             enabled = self.enabled
             parked = self.parked
             ckpt = self.checkpoint
@@ -3756,10 +3814,14 @@ class WarmEngineManager:
         health = self.query_health(0.6) if alive else None
         ready = bool(health and health.get("ready"))
         renders = int(health.get("renders", 0)) if health else 0
+        vram_mb = detect_gpu_total_vram_mb()
 
-        if not enabled and not alive:
+        if mode == "auto" and not alive:
+            state_code = "auto"
+            status_text = "อัตโนมัติตามสเปกเครื่อง"
+        elif not enabled and not alive:
             state_code = "off"
-            status_text = "ปิด (โหลดปกติ)"
+            status_text = "ปิด (เคลียร์แรมทุกรอบ)"
         elif alive and not ready:
             state_code = "loading"
             status_text = "กำลังอุ่นโมเดล..."
@@ -3767,14 +3829,21 @@ class WarmEngineManager:
             state_code = "parked"
             status_text = "พัก VRAM แล้ว (พร้อมคืนไว)"
         elif alive and ready:
-            state_code = "ready"
-            status_text = f"พร้อมเรนเดอร์ไว (Warm · {renders})"
+            state_code = "auto_ready" if mode == "auto" else "ready"
+            status_text = (
+                f"อัตโนมัติ · กำลังปั่น ({renders})"
+                if mode == "auto"
+                else f"พร้อมเรนเดอร์ไว (Warm · {renders})"
+            )
         else:
             state_code = "standby"
             status_text = "เปิดไว้ (จะเริ่มอุ่นเมื่อเรนเดอร์)"
 
         return {
+            "mode": mode,
             "enabled": enabled,
+            "auto_hw_capable": vram_mb >= 15000,
+            "vram_total_gb": round(vram_mb / 1024.0, 1) if vram_mb > 0 else 0.0,
             "alive": alive,
             "ready": ready,
             "parked": parked,
@@ -3889,15 +3958,19 @@ class WarmEngineManager:
             _terminate_process_tree(p)
         return {"ok": True}
 
-    def toggle(self, enabled: bool, checkpoint: str = "") -> dict:
+    def toggle(self, enabled: bool = False, checkpoint: str = "", mode: str | None = None) -> dict:
+        next_mode = normalize_warm_engine_mode(mode, enabled) if mode is not None else ("on" if enabled else "off")
         with self.lock:
-            self.enabled = bool(enabled)
+            self.mode = next_mode
+            self.enabled = next_mode == "on"
         cfg = load_settings()
-        cfg["warm_engine_default"] = bool(enabled)
+        cfg["warm_engine_mode"] = next_mode
+        cfg["warm_engine_default"] = next_mode == "on"
         save_settings(cfg)
 
-        if not enabled:
-            self.stop()
+        if next_mode != "on":
+            if not RENDER_MGR.running:
+                self.stop()
             return {"ok": True, "warm_status": self.snapshot()}
 
         if checkpoint:
@@ -5563,9 +5636,16 @@ class RenderManager:
                     cmd += ["--frames", str(frames)]
                 cmd += ["--prompt", f"@{prompt_file}", "-o", str(target_out)]
 
-            use_warm = (
-                bool(payload.get("warm_engine", WARM_MGR.enabled))
-                and render_stages == 1
+            tot_planned_rounds = len(batch_prompts) if batch_prompts else max(1, int(batch_count or 1))
+            if "warm_engine_mode" in payload:
+                req_warm_mode = normalize_warm_engine_mode(payload.get("warm_engine_mode"), payload.get("warm_engine", False))
+            elif "warm_engine" in payload and WARM_MGR.mode != "auto":
+                req_warm_mode = "on" if bool(payload.get("warm_engine")) else "off"
+            else:
+                req_warm_mode = WARM_MGR.mode
+
+            feature_supports_warm = (
+                render_stages == 1
                 and not storyboard_enabled
                 and not native_upscaler_spec
                 and not dub_enabled
@@ -5573,6 +5653,34 @@ class RenderManager:
                 and not controlnet_enabled
                 and not active_plato_pair
             )
+            auto_ephemeral_warm = False
+            if req_warm_mode == "on":
+                use_warm = feature_supports_warm
+            elif req_warm_mode == "off":
+                use_warm = False
+            else:
+                if tot_planned_rounds >= 2 and feature_supports_warm:
+                    est_dur_s = 0.0 if out_kind == "image" else max(1.0, (frames - 1) / 24.0)
+                    hw_ok, hw_note = WARM_MGR.can_auto_warm_job(
+                        checkpoint=checkpoint,
+                        duration_s=est_dur_s,
+                        is_image=(out_kind == "image"),
+                    )
+                    if hw_ok:
+                        use_warm = True
+                        auto_ephemeral_warm = True
+                        extra_notes.append(
+                            f"✨ [Warm อัตโนมัติ] ปั่นต่อเนื่อง {tot_planned_rounds} รอบ ({hw_note}) — เปิดค้างโมเดลเร่งความเร็วให้อัตโนมัติ และจะคืน VRAM ทันทีเมื่อปั่นจบครับ"
+                        )
+                    else:
+                        use_warm = False
+                        extra_notes.append(
+                            f"🛡️ [Warm อัตโนมัติ] ปั่นต่อเนื่อง {tot_planned_rounds} รอบ ({hw_note}) — เคลียร์คืน VRAM ให้สะอาดทุกรอบอัตโนมัติเพื่อป้องกันแรมเต็มครับ"
+                        )
+                else:
+                    use_warm = False
+                    if WARM_MGR.mode == "auto" and WARM_MGR._is_alive_unlocked():
+                        WARM_MGR.stop()
             if live_preview_on:
                 if use_warm:
                     extra_notes.append(
@@ -5846,6 +5954,7 @@ class RenderManager:
                     batch_prompts if batch_prompts else None,
                     compile_ctx_template,
                     prompt_file,
+                    auto_ephemeral_warm,
                 ),
                 daemon=True,
             )
@@ -6039,6 +6148,7 @@ class RenderManager:
         batch_prompts: list[str] | None = None,
         compile_ctx_template: dict | None = None,
         prompt_file_path: Path | None = None,
+        auto_ephemeral_warm: bool = False,
     ) -> None:
         tot = len(batch_prompts) if batch_prompts else max(1, int(batch_count or 1))
         eff_prompt_file = prompt_file_path or (RUNTIME_DIR / "_last_prompt.txt")
@@ -6193,6 +6303,14 @@ class RenderManager:
                     return
         finally:
             self._cleanup_scratch_files()
+            if auto_ephemeral_warm and WARM_MGR.mode == "auto":
+                try:
+                    WARM_MGR.stop()
+                    self._append_log(
+                        "🧹 [Warm อัตโนมัติ] ปั่นครบแล้ว — ปิด Warm Engine และคืนพื้นที่แรมการ์ดจอ (VRAM) ให้อัตโนมัติเรียบร้อยครับ"
+                    )
+                except Exception:
+                    pass
 
     def _run_warm_worker(
         self,
@@ -8374,7 +8492,12 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if path == "/api/warm/toggle":
             payload = self._read_json()
-            res = WARM_MGR.toggle(bool(payload.get("enabled")), str(payload.get("checkpoint") or "").strip())
+            raw_mode = payload.get("mode") if isinstance(payload, dict) else None
+            res = WARM_MGR.toggle(
+                bool(payload.get("enabled")),
+                str(payload.get("checkpoint") or "").strip(),
+                mode=str(raw_mode) if raw_mode is not None else None,
+            )
             self._send_json(res)
             return
 
@@ -8762,8 +8885,18 @@ class StudioHandler(BaseHTTPRequestHandler):
             if "auto_free_comfy_vram" in payload:
                 cur["auto_free_comfy_vram"] = bool(payload.get("auto_free_comfy_vram"))
 
-            if "warm_engine_default" in payload:
-                cur["warm_engine_default"] = bool(payload.get("warm_engine_default"))
+            if "warm_engine_mode" in payload or "warm_engine_default" in payload:
+                next_wm = normalize_warm_engine_mode(
+                    payload.get("warm_engine_mode"),
+                    payload.get("warm_engine_default", cur.get("warm_engine_default", False)),
+                )
+                cur["warm_engine_mode"] = next_wm
+                cur["warm_engine_default"] = next_wm == "on"
+                with WARM_MGR.lock:
+                    WARM_MGR.mode = next_wm
+                    WARM_MGR.enabled = next_wm == "on"
+                if next_wm != "on" and not RENDER_MGR.running:
+                    WARM_MGR.stop()
 
             prev_vram_eff = resolve_effective_vram_budget("auto", cur)
             if "vram_limit" in payload:

@@ -113,6 +113,7 @@
     stage2Mp: 1.5,
     durationS: 6,
     spark: true,
+    warmMode: "auto",
     warmEngine: false,
     warmStatus: null,
     storyboardEnabled: false,
@@ -156,6 +157,7 @@
       skills_dir: "D:\\Tela_studio_pro_portable\\skills",
       comfy_api_url: "http://127.0.0.1:8188",
       auto_free_comfy_vram: true,
+      warm_engine_mode: "auto",
       warm_engine_default: false,
       vram_limit: "auto",
       resolved_vram_budget: "auto",
@@ -180,6 +182,7 @@
       skills_dir: "D:\\Tela_studio_pro_portable\\skills",
       comfy_api_url: "http://127.0.0.1:8188",
       auto_free_comfy_vram: true,
+      warm_engine_mode: "auto",
       warm_engine_default: false,
       vram_limit: "auto",
       ui_language: "th",
@@ -3255,7 +3258,7 @@
     if (fSkills) fSkills.value = cfg.skills_dir || "";
     if (fUrl) fUrl.value = cfg.comfy_api_url || "http://127.0.0.1:8188";
     if (fAutoFree) fAutoFree.checked = cfg.auto_free_comfy_vram !== false;
-    if (fWarmDef) fWarmDef.checked = Boolean(cfg.warm_engine_default);
+    if (fWarmDef) fWarmDef.checked = cfg.warm_engine_mode === "on" || Boolean(cfg.warm_engine_default);
     if (fVramLimit) {
       const targetVram = String(cfg.vram_limit || "auto").trim().toLowerCase() || "auto";
       if (![...fVramLimit.options].some((o) => o.value === targetVram)) {
@@ -4134,6 +4137,11 @@
         skills_dir: $("#sys-skills-dir").value.trim(),
         comfy_api_url: urlVal,
         auto_free_comfy_vram: Boolean($("#sys-auto-free-vram")?.checked),
+        warm_engine_mode: $("#sys-warm-default")?.checked
+          ? "on"
+          : state.warmMode === "off"
+          ? "off"
+          : "auto",
         warm_engine_default: Boolean($("#sys-warm-default")?.checked),
         vram_limit: $("#sys-vram-limit")?.value || "auto",
         gemini_model: gemModel,
@@ -10268,6 +10276,7 @@
       batch_count: batchCountVal,
       batch_prompt_mode: !state.storyboardEnabled ? state.batchPromptMode : "same",
       ...(activeBatchPrompts && activeBatchPrompts.length > 0 ? { batch_prompts: activeBatchPrompts } : {}),
+      warm_engine_mode: state.warmMode || "auto",
       warm_engine: state.warmEngine,
       thai_draft: state.savedThaiDraft || "",
       frames: state.tab === "image" ? 1 : secondsToH3Frames(state.durationS),
@@ -11340,40 +11349,60 @@
   function applyWarmStatus(st) {
     if (!st) return;
     state.warmStatus = st;
-    state.warmEngine = Boolean(st.enabled);
+    const mode = ["auto", "off", "on"].includes(st.mode) ? st.mode : st.enabled ? "on" : "auto";
+    state.warmMode = mode;
+    state.warmEngine = mode === "on";
+    const isEn = window.TelaI18n?.getLang() === "en";
     const btn = $("#btn-warm-toggle");
     const led = $("#warm-led");
     const lbl = $("#warm-btn-label");
     const freeBtn = $("#btn-warm-free");
+    const optAuto = $("#btn-warm-opt-auto");
     const optOff = $("#btn-warm-opt-off");
     const optOn = $("#btn-warm-opt-on");
 
-    if (btn) btn.dataset.warmActive = state.warmEngine ? "true" : "false";
+    if (btn) btn.dataset.warmActive = mode === "on" || Boolean(st.alive) ? "true" : "false";
+    if (optAuto) {
+      optAuto.classList.toggle("is-selected", mode === "auto");
+      optAuto.setAttribute("aria-pressed", mode === "auto" ? "true" : "false");
+    }
     if (optOff) {
-      optOff.classList.toggle("is-selected", !state.warmEngine);
-      optOff.setAttribute("aria-pressed", !state.warmEngine ? "true" : "false");
+      optOff.classList.toggle("is-selected", mode === "off");
+      optOff.setAttribute("aria-pressed", mode === "off" ? "true" : "false");
     }
     if (optOn) {
-      optOn.classList.toggle("is-selected", state.warmEngine);
-      optOn.setAttribute("aria-pressed", state.warmEngine ? "true" : "false");
+      optOn.classList.toggle("is-selected", mode === "on");
+      optOn.setAttribute("aria-pressed", mode === "on" ? "true" : "false");
     }
     if (led) {
       led.className =
         "warm-led" +
-        (st.state === "ready"
+        (st.state === "ready" || st.state === "auto_ready"
           ? " is-ready"
           : st.state === "loading"
           ? " is-loading"
           : st.state === "parked"
           ? " is-parked"
+          : mode === "auto"
+          ? " is-auto"
           : "");
     }
     if (lbl) {
-      if (!st.enabled && !st.alive) lbl.textContent = "🔥 Warm: ปิด";
-      else if (st.state === "loading") lbl.textContent = "🔥 Warm: อุ่นเครื่อง...";
-      else if (st.state === "ready") lbl.textContent = `🔥 Warm: พร้อม (${st.renders || 0})`;
-      else if (st.state === "parked") lbl.textContent = "🔥 Warm: พัก VRAM";
-      else lbl.textContent = "🔥 Warm: เปิดไว้";
+      if (mode === "auto" && !st.alive) {
+        lbl.textContent = isEn ? "🔥 Warm: Auto" : "🔥 Warm: อัตโนมัติ";
+      } else if (mode === "off" && !st.alive) {
+        lbl.textContent = isEn ? "🔥 Warm: Off" : "🔥 Warm: ปิด";
+      } else if (st.state === "loading") {
+        lbl.textContent = isEn ? "🔥 Warm: Loading..." : "🔥 Warm: อุ่นเครื่อง...";
+      } else if (st.state === "auto_ready") {
+        lbl.textContent = isEn ? `🔥 Warm: Auto (${st.renders || 0})` : `🔥 Warm: อัตโนมัติ (${st.renders || 0})`;
+      } else if (st.state === "ready") {
+        lbl.textContent = isEn ? `🔥 Warm: Ready (${st.renders || 0})` : `🔥 Warm: พร้อม (${st.renders || 0})`;
+      } else if (st.state === "parked") {
+        lbl.textContent = isEn ? "🔥 Warm: VRAM Parked" : "🔥 Warm: พัก VRAM";
+      } else {
+        lbl.textContent = isEn ? "🔥 Warm: Active" : "🔥 Warm: เปิดไว้";
+      }
     }
     if (freeBtn) {
       freeBtn.hidden = !(st.alive && st.ready && !st.parked);
@@ -11400,23 +11429,26 @@
     if (isOpen) positionWarmMenuFallback();
   });
 
-  async function setWarmEngineEnabled(next) {
+  async function setWarmEngineMode(nextMode) {
     warmMenuPopover?.hidePopover?.();
-    if (Boolean(next) === Boolean(state.warmEngine)) return;
+    const targetMode = ["auto", "off", "on"].includes(nextMode) ? nextMode : "auto";
+    if (targetMode === state.warmMode) return;
     const ckpt = $("#checkpoint-select")?.value || "";
     try {
       const res = await fetch("/api/warm/toggle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: Boolean(next), checkpoint: ckpt }),
+        body: JSON.stringify({ mode: targetMode, enabled: targetMode === "on", checkpoint: ckpt }),
       });
       const data = await res.json();
       if (data.ok && data.warm_status) {
         applyWarmStatus(data.warm_status);
         appendLogLine(
-          next
-            ? `🔥 เปิดโหมด Warm Engine (tela serve) — ระบบจะค้างโมเดล "${ckpt}" ไว้ในหน่วยความจำและแคชภาพเรฟอัตโนมัติ`
-            : "🧊 ปิดโหมด Warm Engine และคืนหน่วยความจำทั้งหมดแล้ว"
+          targetMode === "auto"
+            ? "✨ ตั้งค่า Warm Engine เป็น 'อัตโนมัติตามสเปกเครื่อง' — ระบบจะเปิดเร่งความเร็วให้เองเมื่อปั่นหลายคลิปบนการ์ดจอที่รองรับ และคืน VRAM ทันทีเมื่อปั่นจบ"
+            : targetMode === "on"
+            ? `🔥 เปิดค้างโหมด Warm Engine (tela serve) — ระบบจะค้างโมเดล "${ckpt}" ไว้ในหน่วยความจำอัตโนมัติ`
+            : "🧊 ปิดโหมด Warm Engine ตลอดเวลา — ระบบจะเคลียร์คืนหน่วยความจำทุกครั้งหลังเรนเดอร์"
         );
       }
     } catch (err) {
@@ -11424,8 +11456,9 @@
     }
   }
 
-  $("#btn-warm-opt-off")?.addEventListener("click", () => setWarmEngineEnabled(false));
-  $("#btn-warm-opt-on")?.addEventListener("click", () => setWarmEngineEnabled(true));
+  $("#btn-warm-opt-auto")?.addEventListener("click", () => setWarmEngineMode("auto"));
+  $("#btn-warm-opt-off")?.addEventListener("click", () => setWarmEngineMode("off"));
+  $("#btn-warm-opt-on")?.addEventListener("click", () => setWarmEngineMode("on"));
 
   $("#btn-warm-free")?.addEventListener("click", async () => {
     const btn = $("#btn-warm-free");
@@ -14096,6 +14129,7 @@
       syncProLockUI();
       populateNativeUpscalerSelect();
       syncYouTubeTutorialButtonTexts();
+      if (state.warmStatus) applyWarmStatus(state.warmStatus);
       if (proUnlockDialog?.open) syncProDialogTexts();
     });
     isBootstrappingWorkspace = false;
@@ -14751,12 +14785,12 @@
       rec_en: `★ Recommended: Create character sheets here first, then animate them in Ref2VA or FL2VA.`,
     },
     top_warm: {
-      title_th: `โหมด Warm (ค้างโมเดลในแรม)`,
-      desc_th: `เก็บโมเดลที่เพิ่งใช้ไว้ในแรมการ์ดจอชั่วคราว เพื่อเจนคลิปรอบถัดไปไวขึ้นโดยไม่ต้องรอโหลดโมเดลซ้ำ`,
-      rec_th: `★ แนะนำ: ปิดไว้สำหรับงานทั่วไป (ประหยัดแรม) · คลิกเปิดเมื่อจะเจนต่อเนื่องหลายคลิปติดกัน`,
-      title_en: `Warm Engine Mode`,
-      desc_en: `Keeps the active model resident in GPU memory so consecutive renders start immediately without reloading.`,
-      rec_en: `★ Recommended: Off for general use (frees VRAM); click to enable during multi-clip batch sessions.`,
+      title_th: `โหมด Warm อัตโนมัติ (จัดการตามสเปกเครื่อง)`,
+      desc_th: `ค่าเริ่มต้นทำงานอัตโนมัติ: เวลาปั่นหลายคลิปบนการ์ดจอ 16GB+ จะเปิดเร่งความเร็วให้เองแล้วคืน VRAM ทันทีเมื่อปั่นจบ ส่วนการ์ดจอ 8–12GB จะเคลียร์แรมทุกรอบเพื่อกันแครช`,
+      rec_th: `★ แนะนำ: ปล่อยไว้ที่ 'อัตโนมัติ' ได้เลยโดยไม่ต้องกดสลับเองครับ`,
+      title_en: `Smart Auto Warm Mode (Hardware-Aware)`,
+      desc_en: `Automatically accelerates multi-clip batches on 16GB+ GPUs and releases VRAM as soon as the batch finishes, while flushing VRAM per clip on 8–12GB GPUs for stability.`,
+      rec_en: `★ Recommended: Leave on 'Auto' — no manual toggling needed.`,
     },
     top_yt_tutorial: {
       title_th: `คลิปสอนวิธีใช้งาน (YouTube Playlist)`,

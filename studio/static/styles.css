@@ -3644,6 +3644,10 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 
+.warm-led.is-auto {
+  background: #14b8a6;
+}
+
 .warm-led.is-loading {
   background: #38bdf8;
   box-shadow: 0 0 8px #38bdf8;

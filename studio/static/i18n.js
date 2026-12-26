@@ -100,6 +100,20 @@
     "คืนพื้นที่แรมการ์ดจอ (VRAM) ชั่วคราวโดยไม่ต้องปิดโหมด Warm":
       "Temporarily free GPU VRAM without turning off Warm Mode",
     "🔥 โหมด Warm คืออะไร?": "🔥 What is Warm Mode?",
+    "🔥 โหมด Warm (จัดการตามสเปกอัตโนมัติ)": "🔥 Warm Mode (Smart Auto by GPU Spec)",
+    "ระบบเลือกวิธีจัดการแรมการ์ดจอให้เหมาะกับเครื่องและงานปั่นคลิปโดยไม่ต้องคอยกดเอง":
+      "Automatically manages GPU memory for your hardware and multi-clip batches with zero manual toggling.",
+    "✨ อัตโนมัติตามสเปกเครื่อง (แนะนำ)": "✨ Auto by GPU Spec (Recommended)",
+    "เปิดเร่งความเร็วให้เองเมื่อปั่นหลายคลิปบนการ์ดจอ 16GB+ และคืน VRAM ทันทีเมื่อปั่นจบ (การ์ดจอ 8–12GB เคลียร์แรมทุกรอบกันแครช)":
+      "Auto-accelerates multi-clip batches on 16GB+ GPUs and frees VRAM right after finishing (8–12GB GPUs flush VRAM every clip for stability).",
+    "🧊 ปิดตลอด (เคลียร์แรมทุกรอบ)": "🧊 Always Off (Free VRAM Every Clip)",
+    "คืนแรมการ์ดจอทุกครั้งหลังเจนเสร็จ และดูภาพพรีวิวสดได้ทุกคลิป":
+      "Frees GPU memory after every render and keeps live step-by-step preview enabled.",
+    "🔥 เปิดค้างไว้ตลอด (เจนต่อเนื่องไว)": "🔥 Always On (Keep Model Loaded)",
+    "ค้างโมเดลไว้ในแรมตลอดแม้เจนทีละคลิป ประหยัดเวลาโหลด 15–40 วิ/รอบ (เหมาะกับการ์ดจอ 16 GB+)":
+      "Keeps model loaded even between single renders, saving 15–40s reload time (for 16 GB+ GPUs).",
+    "🔥 บังคับเปิดค้างโมเดลในแรมตลอดเวลาเมื่อเปิดโปรแกรม (หากไม่ติ๊ก จะใช้โหมด Warm: อัตโนมัติตามสเปกเครื่อง)":
+      "🔥 Force permanent Warm Engine on startup (leave unchecked to use Smart Auto Warm by GPU spec)",
     "ค้างโมเดลไว้ในแรมการ์ดจอ เพื่อเจนคลิปรอบถัดไปไวขึ้นโดยไม่ต้องรอโหลดโมเดลซ้ำ":
       "Keeps the model loaded in GPU memory so your next render starts faster without reloading weights.",
     "🧊 ปิดไว้ (แนะนำทั่วไป)": "🧊 Keep Off (Recommended)",
@@ -110,6 +124,7 @@
       "Saves 15–40s reload time per render (best when generating many clips in a row on 16 GB+ GPUs).",
     "เปิดโหมดค้างโมเดลในหน่วยความจำ (tela serve) — ไม่ต้องเสียเวลาโหลดโมเดลใหม่ทุกรอบ และแคชการอ่านภาพเรฟซ้ำอัตโนมัติ (ประหยัดเวลา 15–40 วินาที/รอบ)":
       "Keep model resident in memory (tela serve) — skips reloading weights and caches reference encodings (saves 15–40s per render)",
+    "🔥 Warm: อัตโนมัติ": "🔥 Warm: Auto",
     "🔥 Warm: ปิด": "🔥 Warm: Off",
     "🔥 Warm: อุ่นเครื่อง...": "🔥 Warm: Loading...",
     "🔥 Warm: พัก VRAM": "🔥 Warm: VRAM Parked",
@@ -1312,6 +1327,7 @@
 
     // Warm Engine states
     [/^🔥 Warm:\s*พร้อม\s*\((\d+)\)$/, "🔥 Warm: Ready ($1)"],
+    [/^🔥 Warm:\s*อัตโนมัติ\s*\((\d+)\)$/, "🔥 Warm: Auto ($1)"],
 
     // Duration & Long-Take tooltips / tags
     [

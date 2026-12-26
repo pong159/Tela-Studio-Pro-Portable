@@ -94,8 +94,8 @@
           aria-expanded="false"
           data-warm-active="false"
         >
-          <span class="warm-led" id="warm-led" aria-hidden="true"></span>
-          <span id="warm-btn-label">🔥 Warm: ปิด</span>
+          <span class="warm-led is-auto" id="warm-led" aria-hidden="true"></span>
+          <span id="warm-btn-label">🔥 Warm: อัตโนมัติ</span>
           <span class="warm-caret" aria-hidden="true">▾</span>
         </button>
         <button
@@ -109,23 +109,30 @@
         </button>
         <div id="warm-menu-popover" popover="auto" class="sys-menu-popover warm-menu-popover">
           <div class="warm-pop-head">
-            <div class="warm-pop-title">🔥 โหมด Warm คืออะไร?</div>
-            <p class="warm-pop-desc">ค้างโมเดลไว้ในแรมการ์ดจอ เพื่อเจนคลิปรอบถัดไปไวขึ้นโดยไม่ต้องรอโหลดโมเดลซ้ำ</p>
+            <div class="warm-pop-title">🔥 โหมด Warm (จัดการตามสเปกอัตโนมัติ)</div>
+            <p class="warm-pop-desc">ระบบเลือกวิธีจัดการแรมการ์ดจอให้เหมาะกับเครื่องและงานปั่นคลิปโดยไม่ต้องคอยกดเอง</p>
           </div>
           <div class="warm-pop-options">
-            <button type="button" class="warm-opt-card is-selected" id="btn-warm-opt-off" aria-pressed="true">
+            <button type="button" class="warm-opt-card is-selected" id="btn-warm-opt-auto" aria-pressed="true">
               <div class="warm-opt-top">
-                <strong>🧊 ปิดไว้ (แนะนำทั่วไป)</strong>
+                <strong>✨ อัตโนมัติตามสเปกเครื่อง (แนะนำ)</strong>
                 <span class="warm-opt-check" aria-hidden="true">✓</span>
               </div>
-              <span class="warm-opt-sub">คืนแรมการ์ดจอทุกครั้งหลังเจนเสร็จ เครื่องไม่หน่วง (เหมาะกับการ์ดจอ 8–12 GB)</span>
+              <span class="warm-opt-sub">เปิดเร่งความเร็วให้เองเมื่อปั่นหลายคลิปบนการ์ดจอ 16GB+ และคืน VRAM ทันทีเมื่อปั่นจบ (การ์ดจอ 8–12GB เคลียร์แรมทุกรอบกันแครช)</span>
+            </button>
+            <button type="button" class="warm-opt-card" id="btn-warm-opt-off" aria-pressed="false">
+              <div class="warm-opt-top">
+                <strong>🧊 ปิดตลอด (เคลียร์แรมทุกรอบ)</strong>
+                <span class="warm-opt-check" aria-hidden="true">✓</span>
+              </div>
+              <span class="warm-opt-sub">คืนแรมการ์ดจอทุกครั้งหลังเจนเสร็จ และดูภาพพรีวิวสดได้ทุกคลิป</span>
             </button>
             <button type="button" class="warm-opt-card" id="btn-warm-opt-on" aria-pressed="false">
               <div class="warm-opt-top">
-                <strong>🔥 เปิดใช้งาน (เจนต่อเนื่องไว)</strong>
+                <strong>🔥 เปิดค้างไว้ตลอด (เจนต่อเนื่องไว)</strong>
                 <span class="warm-opt-check" aria-hidden="true">✓</span>
               </div>
-              <span class="warm-opt-sub">ประหยัดเวลาโหลด 15–40 วิ/รอบ (เหมาะตอนเจนหลายคลิปติดกัน · แรมการ์ดจอ 16 GB+)</span>
+              <span class="warm-opt-sub">ค้างโมเดลไว้ในแรมตลอดแม้เจนทีละคลิป ประหยัดเวลาโหลด 15–40 วิ/รอบ (เหมาะกับการ์ดจอ 16 GB+)</span>
             </button>
           </div>
         </div>
@@ -1711,7 +1718,7 @@
           </div>
           <div class="sys-check-row">
             <input type="checkbox" id="sys-warm-default" name="warm_engine_default">
-            <label for="sys-warm-default">🔥 เปิดโหมดค้างโมเดลในแรม (Warm Engine) เป็นค่าเริ่มต้นเมื่อเปิดโปรแกรม</label>
+            <label for="sys-warm-default">🔥 บังคับเปิดค้างโมเดลในแรมตลอดเวลาเมื่อเปิดโปรแกรม (หากไม่ติ๊ก จะใช้โหมด Warm: อัตโนมัติตามสเปกเครื่อง)</label>
           </div>
         </div>
 

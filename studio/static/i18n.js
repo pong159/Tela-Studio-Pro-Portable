@@ -40,6 +40,7 @@
     "ลงตัวทั้งโหมดวิดีโอ (": "resolutions for Video (",
     "วางรหัส": "Paste your",
     "วิธีใช้งาน": "Tutorial",
+    "วิธีใช้งาน — เปิดคลิปสอนบน YouTube": "Tutorial — Open YouTube video tutorial playlist",
     "เปิดคลิปสอนวิธีใช้งานบน YouTube": "Open YouTube video tutorial playlist",
     "วิ/สเต็ป": "s/step",
     "สำหรับปุ่ม": "for button",

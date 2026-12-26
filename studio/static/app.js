@@ -14095,6 +14095,7 @@
       updateLoraSmartBanner();
       syncProLockUI();
       populateNativeUpscalerSelect();
+      syncYouTubeTutorialButtonTexts();
       if (proUnlockDialog?.open) syncProDialogTexts();
     });
     isBootstrappingWorkspace = false;
@@ -14122,7 +14123,168 @@
     setTimeout(() => {
       runUiVersionCheck({ silent: true });
     }, 2500);
+    setTimeout(() => {
+      checkYouTubeTutorialsUpdate();
+    }, 3200);
+    setInterval(() => {
+      checkYouTubeTutorialsUpdate();
+    }, 30 * 60 * 1000);
   }
+
+  // -------------------------------------------------------------------------
+  // YouTube Playlist New Tutorial Auto-Detector (No API Key Needed)
+  // -------------------------------------------------------------------------
+  const YT_TUTORIAL_STARTER_URL = "https://youtube.com/playlist?list=PLOtXxqWwc7Tk&si=LstnubrocQrHhU01";
+  const YT_SEEN_STORAGE_KEY = "tela_seen_yt_tutorial_ids_v1";
+  const YT_BASELINE_IDS = [
+    "aFeDRvqkFdI",
+    "xCh7n4cGbe0",
+    "Ge-m_W9346Q",
+    "1wPV4j_beX8",
+    "33xw6D6Q6dk",
+    "ag38vPhRStI",
+    "14KzBUHpY3U",
+    "ZCDgBkgW0iI",
+    "JdVDJqZFyGs",
+    "CJtZiQTO9L4",
+    "YaLLgAQXEXM",
+    "x7VhTplXx3Q",
+    "RnyPTUgVgZ8",
+    "Ss-GQdrw04g",
+    "bCwxtdVFinA",
+    "S0OBW2kCH3o",
+    "Zslwck72jGc",
+    "1JACRZJnVNs",
+    "IBo6WGLsft4",
+    "Bi86XGGJ6PA",
+    "6euZEceRSXo",
+    "fEYQEcdrJH0",
+    "HbejJy9ORLs",
+    "oe8kB1FmEo0",
+  ];
+  let ytTutorialState = {
+    totalCount: YT_BASELINE_IDS.length,
+    videos: [],
+    unseenVideos: [],
+    starterUrl: YT_TUTORIAL_STARTER_URL,
+  };
+
+  function getLocalSeenYoutubeIds() {
+    const seen = new Set(YT_BASELINE_IDS);
+    try {
+      const raw = localStorage.getItem(YT_SEEN_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          for (const id of arr) {
+            if (typeof id === "string" && id.trim()) seen.add(id.trim());
+          }
+        }
+      }
+    } catch {}
+    return seen;
+  }
+
+  function saveLocalSeenYoutubeIds(idsIter) {
+    const seen = getLocalSeenYoutubeIds();
+    for (const id of idsIter || []) {
+      if (typeof id === "string" && id.trim()) seen.add(id.trim());
+    }
+    try {
+      localStorage.setItem(YT_SEEN_STORAGE_KEY, JSON.stringify([...seen]));
+    } catch {}
+  }
+
+  function syncYouTubeTutorialButtonTexts() {
+    const btn = $("#btn-yt-tutorial");
+    const badge = $("#yt-tutorial-new-badge");
+    if (!btn) return;
+    const isEn = window.TelaI18n?.getLang() === "en";
+    const unseen = ytTutorialState.unseenVideos || [];
+    const total = ytTutorialState.totalCount || YT_BASELINE_IDS.length;
+
+    if (unseen.length > 0) {
+      const newest = unseen[0];
+      const badgeLabel = unseen.length > 1 ? `NEW +${unseen.length}` : "NEW";
+      if (badge) {
+        badge.textContent = badgeLabel;
+        badge.hidden = false;
+      }
+      btn.classList.add("has-new-tutorial");
+      btn.href = YT_TUTORIAL_STARTER_URL;
+      btn.setAttribute(
+        "aria-label",
+        isEn
+          ? `Tutorial (${unseen.length} new: ${newest.title || "New video"})`
+          : `วิธีใช้งาน (มีคลิปสอนใหม่ ${unseen.length} คลิป: ${newest.title || "คลิปใหม่"})`
+      );
+      if (typeof PARAM_HELP_CATALOG === "object" && PARAM_HELP_CATALOG?.top_yt_tutorial) {
+        const previewTitles = unseen
+          .slice(0, 2)
+          .map((v) => `• ${v.title || v.video_id}`)
+          .join("  ");
+        PARAM_HELP_CATALOG.top_yt_tutorial.title_th = `🎬 มีคลิปสอนใหม่บน YouTube! (+${unseen.length} คลิป)`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.desc_th = `✨ มาใหม่: ${previewTitles} — คลิกปุ่มนี้เพื่อเปิดหน้ารวม Playlist ดูคลิปสอนทั้งหมดได้ทันที (${total} คลิป)`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.rec_th = `★ เมื่อคลิกเข้าชมแล้ว ป้ายแจ้งเตือน NEW จะเคลียร์ให้อัตโนมัติครับ`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.title_en = `🎬 New Tutorial on YouTube! (+${unseen.length} new)`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.desc_en = `✨ Latest: ${previewTitles} — Click to open the full tutorial playlist (${total} tutorials total).`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.rec_en = `★ Clicking opens the YouTube playlist and clears the NEW badge automatically.`;
+      }
+    } else {
+      if (badge) badge.hidden = true;
+      btn.classList.remove("has-new-tutorial");
+      btn.href = ytTutorialState.starterUrl || YT_TUTORIAL_STARTER_URL;
+      btn.setAttribute(
+        "aria-label",
+        isEn ? "Tutorial — Open YouTube video tutorial playlist" : "วิธีใช้งาน — เปิดคลิปสอนบน YouTube"
+      );
+      if (typeof PARAM_HELP_CATALOG === "object" && PARAM_HELP_CATALOG?.top_yt_tutorial) {
+        PARAM_HELP_CATALOG.top_yt_tutorial.title_th = `คลิปสอนวิธีใช้งาน (YouTube Playlist · ${total} คลิป)`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.desc_th = `คลิกเพื่อเปิดรับชมวิดีโอสอนการใช้งาน Tela Studio Pro ทีละขั้นตอนบนช่อง YouTube (เปิดในแท็บใหม่)`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.rec_th = `★ แนะนำสำหรับมือใหม่: ดูควบคู่ไปพร้อมกับการทดลองกดใช้งานจริง จะเข้าใจไวที่สุดครับ`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.title_en = `Video Tutorial Playlist (YouTube · ${total} videos)`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.desc_en = `Opens the step-by-step Tela Studio Pro video tutorial playlist on YouTube in a new browser tab.`;
+        PARAM_HELP_CATALOG.top_yt_tutorial.rec_en = `★ Recommended for beginners: Watch alongside the app to master every workflow quickly.`;
+      }
+    }
+  }
+
+  async function checkYouTubeTutorialsUpdate() {
+    try {
+      const res = await fetch("/api/yt-tutorials", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.ok || !Array.isArray(data.videos) || !data.videos.length) return;
+      const localSeen = getLocalSeenYoutubeIds();
+      const serverUnseenSet = new Set((data.unseen_videos || []).map((v) => v.video_id));
+      const unseen = data.videos.filter(
+        (v) => v?.video_id && serverUnseenSet.has(v.video_id) && !localSeen.has(v.video_id)
+      );
+      ytTutorialState = {
+        totalCount: Number(data.total_count) || data.videos.length,
+        videos: data.videos,
+        unseenVideos: unseen,
+        starterUrl: data.starter_url || YT_TUTORIAL_STARTER_URL,
+      };
+      syncYouTubeTutorialButtonTexts();
+    } catch {}
+  }
+
+  $("#btn-yt-tutorial")?.addEventListener("click", () => {
+    const allIds = (ytTutorialState.videos || []).map((v) => v.video_id).filter(Boolean);
+    if (!ytTutorialState.unseenVideos?.length && !allIds.length) return;
+    // Delay slightly so the browser opens the current href (newest unseen video) first
+    setTimeout(() => {
+      saveLocalSeenYoutubeIds(allIds);
+      ytTutorialState.unseenVideos = [];
+      syncYouTubeTutorialButtonTexts();
+      fetch("/api/yt-tutorials/seen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ video_ids: allIds }),
+      }).catch(() => null);
+    }, 180);
+  });
 
   // -------------------------------------------------------------------------
   // Gemini API Key Reveal Toggle & Live Verification in System Settings

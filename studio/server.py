@@ -7711,6 +7711,206 @@ UI_UPDATE_MGR = UIUpdateManager()
 
 
 # ---------------------------------------------------------------------------
+# YouTube Tutorial Playlist Monitor (Auto-Detects New Tutorials Without API Key)
+# ---------------------------------------------------------------------------
+YT_TUTORIAL_PLAYLIST_ID = "PLOtXxqWwc7Tk"
+YT_TUTORIAL_STARTER_VID = "oe8kB1FmEo0"
+YT_TUTORIAL_PLAYLIST_URL = "https://youtube.com/playlist?list=PLOtXxqWwc7Tk&si=LstnubrocQrHhU01"
+YT_BASELINE_VIDEO_IDS: tuple[str, ...] = (
+    "aFeDRvqkFdI",
+    "xCh7n4cGbe0",
+    "Ge-m_W9346Q",
+    "1wPV4j_beX8",
+    "33xw6D6Q6dk",
+    "ag38vPhRStI",
+    "14KzBUHpY3U",
+    "ZCDgBkgW0iI",
+    "JdVDJqZFyGs",
+    "CJtZiQTO9L4",
+    "YaLLgAQXEXM",
+    "x7VhTplXx3Q",
+    "RnyPTUgVgZ8",
+    "Ss-GQdrw04g",
+    "bCwxtdVFinA",
+    "S0OBW2kCH3o",
+    "Zslwck72jGc",
+    "1JACRZJnVNs",
+    "IBo6WGLsft4",
+    "Bi86XGGJ6PA",
+    "6euZEceRSXo",
+    "fEYQEcdrJH0",
+    "HbejJy9ORLs",
+    "oe8kB1FmEo0",
+)
+
+
+class YouTubeTutorialMonitor:
+    CACHE_TTL_S = 900.0
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self._cached_videos: list[dict] = []
+        self._last_fetch_ts: float = 0.0
+
+    def _seen_file(self) -> Path:
+        RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+        return RUNTIME_DIR / "yt_tutorials_seen.json"
+
+    def _load_seen_ids(self) -> set[str]:
+        seen = set(YT_BASELINE_VIDEO_IDS)
+        p = self._seen_file()
+        if p.is_file():
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and isinstance(raw.get("seen_ids"), list):
+                    for v in raw["seen_ids"]:
+                        if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", v):
+                            seen.add(v)
+            except Exception:
+                pass
+        return seen
+
+    def _save_seen_ids(self, seen: set[str]) -> None:
+        p = self._seen_file()
+        payload = {"playlist_id": YT_TUTORIAL_PLAYLIST_ID, "seen_ids": sorted(seen)}
+        try:
+            p.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    @staticmethod
+    def _extract_yt_initial_videos(html_text: str) -> list[dict]:
+        m = re.search(r"var\s+ytInitialData\s*=\s*(\{.*?\});</script>", html_text, re.S)
+        if not m:
+            return []
+        try:
+            data = json.loads(m.group(1))
+        except Exception:
+            return []
+
+        found: list[dict] = []
+        seen_vids: set[str] = set()
+
+        def _add_vid(vid: str, title: str) -> None:
+            vid = (vid or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) or vid in seen_vids:
+                return
+            seen_vids.add(vid)
+            found.append(
+                {
+                    "video_id": vid,
+                    "title": (title or "").strip(),
+                    "url": f"https://www.youtube.com/watch?v={vid}&list={YT_TUTORIAL_PLAYLIST_ID}",
+                }
+            )
+
+        def _walk(node) -> None:
+            if isinstance(node, dict):
+                lvm = node.get("lockupViewModel")
+                if isinstance(lvm, dict):
+                    cid = lvm.get("contentId", "")
+                    meta = (lvm.get("metadata") or {}).get("lockupMetadataViewModel") or {}
+                    title = ((meta.get("title") or {}).get("content")) or ""
+                    _add_vid(cid, title)
+                for r_key in ("playlistVideoRenderer", "playlistPanelVideoRenderer"):
+                    ren = node.get(r_key)
+                    if isinstance(ren, dict):
+                        vid = ren.get("videoId", "")
+                        t_obj = ren.get("title") or {}
+                        title = t_obj.get("simpleText") or "".join(
+                            (r.get("text") or "") for r in (t_obj.get("runs") or []) if isinstance(r, dict)
+                        )
+                        _add_vid(vid, title)
+                for val in node.values():
+                    _walk(val)
+            elif isinstance(node, list):
+                for item in node:
+                    _walk(item)
+
+        _walk(data)
+        return found
+
+    def _fetch_playlist_videos(self) -> list[dict]:
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "th,en-US;q=0.9,en;q=0.8",
+        }
+        urls = (
+            f"https://www.youtube.com/playlist?list={YT_TUTORIAL_PLAYLIST_ID}",
+            f"https://www.youtube.com/watch?v={YT_TUTORIAL_STARTER_VID}&list={YT_TUTORIAL_PLAYLIST_ID}",
+        )
+        for url in urls:
+            try:
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=6.0) as resp:
+                    html_text = resp.read().decode("utf-8", "ignore")
+                videos = self._extract_yt_initial_videos(html_text)
+                if videos:
+                    return videos
+            except Exception:
+                continue
+        return []
+
+    def check(self, force: bool = False) -> dict:
+        now = time.time()
+        with self.lock:
+            use_cache = (
+                not force
+                and bool(self._cached_videos)
+                and (now - self._last_fetch_ts) < self.CACHE_TTL_S
+            )
+            videos = list(self._cached_videos) if use_cache else []
+
+        if not use_cache:
+            fetched = self._fetch_playlist_videos()
+            with self.lock:
+                if fetched:
+                    self._cached_videos = fetched
+                    self._last_fetch_ts = now
+                videos = list(self._cached_videos)
+
+        with self.lock:
+            seen_ids = self._load_seen_ids()
+
+        unseen = [v for v in videos if v["video_id"] not in seen_ids]
+        starter_url = YT_TUTORIAL_PLAYLIST_URL
+        return {
+            "ok": bool(videos),
+            "playlist_id": YT_TUTORIAL_PLAYLIST_ID,
+            "starter_url": starter_url,
+            "total_count": len(videos),
+            "videos": videos,
+            "unseen_count": len(unseen),
+            "unseen_videos": unseen,
+        }
+
+    def mark_seen(self, extra_ids: list[str] | None = None) -> dict:
+        with self.lock:
+            seen_ids = self._load_seen_ids()
+            for v in self._cached_videos:
+                seen_ids.add(v["video_id"])
+            if isinstance(extra_ids, list):
+                for vid in extra_ids:
+                    if isinstance(vid, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", vid.strip()):
+                        seen_ids.add(vid.strip())
+            self._save_seen_ids(seen_ids)
+            total = len(self._cached_videos)
+        return {
+            "ok": True,
+            "playlist_id": YT_TUTORIAL_PLAYLIST_ID,
+            "total_count": total,
+            "unseen_count": 0,
+            "unseen_videos": [],
+        }
+
+
+YT_TUTORIAL_MON = YouTubeTutorialMonitor()
+
+
+# ---------------------------------------------------------------------------
 # HTTP Request Handler (Static UI + REST API + Byte-Range Video Streaming)
 # ---------------------------------------------------------------------------
 class StudioHandler(BaseHTTPRequestHandler):
@@ -7920,6 +8120,10 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/ui-update/status":
             self._send_json(UI_UPDATE_MGR.snapshot())
+            return
+        if path == "/api/yt-tutorials":
+            force_q = parse_qs(parsed.query).get("force", ["0"])[0] == "1"
+            self._send_json(YT_TUTORIAL_MON.check(force=force_q))
             return
         if path == "/api/donation-info":
             channels: list[dict] = []
@@ -8796,6 +9000,11 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/ui-update/apply":
             res = UI_UPDATE_MGR.start_update()
             self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/yt-tutorials/seen":
+            extra_ids = payload.get("video_ids") if isinstance(payload, dict) else None
+            self._send_json(YT_TUTORIAL_MON.mark_seen(extra_ids))
             return
 
         if path == "/api/server/shutdown":

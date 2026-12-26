@@ -5080,7 +5080,6 @@
   const proUnlockDialog = $("#pro-unlock-dialog");
   attachDialogClosedByFallback(proUnlockDialog);
   let pendingProUnlockCallback = null;
-  let proFbCountdownTimer = null;
   let proFbStepDone = false;
   try {
     proFbStepDone = localStorage.getItem("tela_pro_fb_visited") === "1";
@@ -5144,13 +5143,11 @@
       }
     }
     if (codeInp) {
-      codeInp.disabled = !proFbStepDone;
-      codeInp.placeholder = proFbStepDone
-        ? (isEn ? "Paste unlock code here..." : "วางรหัสจากแชทเพจที่นี่...")
-        : (isEn ? "Click Follow Page above first..." : "กดปุ่มติดตามเพจด้านบนก่อนกรอกรหัส...");
+      codeInp.disabled = false;
+      codeInp.placeholder = isEn ? "Paste unlock code here..." : "วางรหัสจากแชทเพจที่นี่...";
     }
     if (subBtn && !subBtn.dataset.busy) {
-      subBtn.disabled = !proFbStepDone;
+      subBtn.disabled = false;
     }
   }
 
@@ -5209,11 +5206,11 @@
       fbEl.hidden = true;
       fbEl.textContent = "";
     }
+    const inpEl = $("#pro-unlock-code-input");
+    inpEl?.removeAttribute("aria-invalid");
     if (proUnlockDialog && !proUnlockDialog.open) {
       proUnlockDialog.showModal();
-      if (proFbStepDone) {
-        requestAnimationFrame(() => $("#pro-unlock-code-input")?.focus());
-      }
+      requestAnimationFrame(() => inpEl?.focus());
     }
   }
 
@@ -5228,45 +5225,36 @@
   });
 
   function triggerProPageVisitUnlock() {
-    if (proFbStepDone) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
-    const badge1 = $("#pro-step1-badge");
-    if (proFbCountdownTimer) clearInterval(proFbCountdownTimer);
-    let remain = 3;
-    if (badge1) {
-      badge1.hidden = false;
-      badge1.textContent = isEn ? `${remain}s...` : `รอ ${remain} วิ...`;
-    }
-    proFbCountdownTimer = setInterval(() => {
-      remain -= 1;
-      if (remain > 0) {
-        if (badge1) {
-          badge1.textContent = isEn ? `${remain}s...` : `รอ ${remain} วิ...`;
-        }
-      } else {
-        clearInterval(proFbCountdownTimer);
-        proFbCountdownTimer = null;
-        proFbStepDone = true;
-        try {
-          localStorage.setItem("tela_pro_fb_visited", "1");
-        } catch {}
-        syncProStep1GateUI();
-        $("#pro-unlock-code-input")?.focus();
-      }
-    }, 1000);
+    proFbStepDone = true;
+    try {
+      localStorage.setItem("tela_pro_fb_visited", "1");
+    } catch {}
+    syncProStep1GateUI();
+    $("#pro-unlock-code-input")?.focus();
   }
 
   $("#btn-pro-step1-fb")?.addEventListener("click", triggerProPageVisitUnlock);
+  $("#btn-pro-step2-chat")?.addEventListener("click", triggerProPageVisitUnlock);
+
+  $("#pro-unlock-code-input")?.addEventListener("input", () => {
+    const inp = $("#pro-unlock-code-input");
+    const fbEl = $("#pro-unlock-feedback");
+    inp?.removeAttribute("aria-invalid");
+    if (fbEl && fbEl.classList.contains("is-err")) {
+      fbEl.hidden = true;
+      fbEl.textContent = "";
+    }
+  });
 
   $("#pro-unlock-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!proFbStepDone) return;
     const isEn = window.TelaI18n?.getLang() === "en";
     const inp = $("#pro-unlock-code-input");
     const subBtn = $("#btn-pro-submit");
     const fbEl = $("#pro-unlock-feedback");
     const codeVal = (inp?.value || "").trim();
     if (!codeVal) {
+      inp?.setAttribute("aria-invalid", "true");
       if (fbEl) {
         fbEl.className = "pro-unlock-feedback is-err";
         fbEl.textContent = isEn
@@ -5290,6 +5278,7 @@
       });
       const d = await res.json();
       if (!res.ok || !d.ok) {
+        inp?.setAttribute("aria-invalid", "true");
         if (fbEl) {
           fbEl.className = "pro-unlock-feedback is-err";
           fbEl.textContent = isEn
@@ -5300,6 +5289,7 @@
         inp?.select();
         return;
       }
+      inp?.removeAttribute("aria-invalid");
       state.proUnlocked = true;
       state.systemSettings.pro_unlocked = true;
       syncProLockUI();
@@ -5327,7 +5317,7 @@
     } finally {
       if (subBtn) {
         delete subBtn.dataset.busy;
-        subBtn.disabled = !proFbStepDone;
+        subBtn.disabled = false;
         subBtn.textContent = isEn ? "✨ Unlock" : "✨ ปลดล็อก";
       }
     }

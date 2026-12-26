@@ -2152,13 +2152,18 @@
           <input
             type="text"
             id="pro-unlock-code-input"
+            name="code"
             class="mono pro-code-input"
             autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
             spellcheck="false"
-            placeholder="กดปุ่มติดตามเพจด้านบนก่อนกรอกรหัส..."
-            disabled
+            enterkeyhint="done"
+            aria-describedby="pro-unlock-feedback"
+            placeholder="วางรหัสจากแชทเพจที่นี่..."
+            autofocus
           >
-          <button type="submit" class="btn-emerald pro-submit-btn" id="btn-pro-submit" disabled>✨ ปลดล็อก</button>
+          <button type="submit" class="btn-emerald pro-submit-btn" id="btn-pro-submit">✨ ปลดล็อก</button>
         </div>
         <div id="pro-unlock-feedback" class="pro-unlock-feedback" role="status" aria-live="polite" hidden></div>
       </form>

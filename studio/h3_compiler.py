@@ -715,6 +715,8 @@ def compile_thai_to_h3(payload: dict) -> dict:
     ckpt_low = str(payload.get("checkpoint") or "").strip().lower()
     snapback_on = bool(payload.get("snapback", True))
     is_ideogram = tab == "image" and (image_engine == "ideogram" or "ideogram" in ckpt_low)
+    remake_mode = (bool(payload.get("remake_mode")) or ("viggle" in ckpt_low)) and tab != "image"
+    is_viggle_edit = remake_mode and ("edit" in ckpt_low)
     num_pics = int(payload.get("num_pics") or 0)
     num_vids = int(payload.get("num_vids") or 0)
     num_refmods = int(payload.get("num_refmods") or 0)
@@ -1113,6 +1115,60 @@ def compile_thai_to_h3(payload: dict) -> dict:
         )
         return {"ok": True, "prompt": final_t2va, "skill_dir": skill_dir_str}
 
+    if remake_mode:
+        pic_count = max(1, eff_pics)
+        pic_refs_str = " and ".join(f"<Picture {i}>" for i in range(1, pic_count + 1))
+        trans_bits = [act_s.strip() for _, act_s in compiled_pairs if act_s and act_s.strip()]
+        user_detail = re.sub(r"\s+", " ", " ".join(trans_bits)).strip()
+        if not user_detail:
+            user_detail = (
+                "matches the visual change shown in " + pic_refs_str
+                if is_viggle_edit
+                else "the character shown in " + pic_refs_str
+            )
+        if is_viggle_edit:
+            final_viggle = (
+                "subject_definitions:\n"
+                "<Video 1> is the source video for the target video edit.\n"
+                f"{pic_refs_str} is a frame of the target video, showing the intended visual edit.\n"
+                f"<Subject 1> is the edited target element shown in {pic_refs_str}: {user_detail}\n\n"
+                "summary:\n"
+                f"[video editing] The target video is an edited version of <Video 1>. The camera movement, framing, timing, and untouched elements remain identical to <Video 1>, while <Subject 1> appears exactly as shown in {pic_refs_str}.\n\n"
+                "retention_analysis:\n"
+                "<Video 1> (source video editing): fully_preserved - the camera movement, framing, motion, timing, and untouched background elements are copied frame for frame.\n"
+                f"<Picture 1> (appears in [Shot 1]): reference - the target edit appearance, lighting integration, and details are taken from <Picture 1>.\n"
+                f"<Subject 1> (appears in [Shot 1]): changed - matches {pic_refs_str} consistently in every frame.\n\n"
+                "detailed_description:\n"
+                f"The target video is a photorealistic edited version of <Video 1> with matching lighting and natural motion.\n"
+                f"[Shot 1] From 00:00.000 to the end, the shot follows the exact camera movement and timing of <Video 1>, while <Subject 1> ({user_detail}) integrates seamlessly throughout every frame.\n\n"
+                "overall_soundscape:\n"
+                f"{soundscape}\n\n"
+                "non_diegetic_music:\n"
+                "N/A"
+            )
+        else:
+            pronoun = "She" if first_gender == "F" else ("He" if first_gender == "M" else "They")
+            final_viggle = (
+                "subject_definitions:\n"
+                "<Video 1> is the source video for the editing task.\n"
+                f"{pic_refs_str} is the target character reference image.\n"
+                f"<Subject 1> is the character shown in {pic_refs_str}: {user_detail}. {pronoun} replaces the performer in <Video 1>.\n\n"
+                "summary:\n"
+                f"[video editing + character replacement] The target video is an edited version of <Video 1> in which the performer becomes <Subject 1>, looking exactly as in {pic_refs_str}. The camera framing, motion, lighting, timing, and background of <Video 1> are kept.\n\n"
+                "retention_analysis:\n"
+                "<Video 1> (source video editing): fully_preserved - the camera framing and movement, the background setting and lighting, and the body motion and timing of the performance are copied frame for frame.\n"
+                f"<Picture 1> (appears in [Shot 1]): reference - the face, hair, clothing, and overall appearance of <Subject 1> are taken from <Picture 1>.\n"
+                f"<Subject 1> (appears in [Shot 1]): fully_preserved - the character's identity, face, hair, and outfit from {pic_refs_str} stay identical in every frame.\n\n"
+                "detailed_description:\n"
+                "The target video is a photorealistic live-action scene matching the natural lighting and atmosphere of <Video 1>.\n"
+                f"[Shot 1] From 00:00.000 to the end, <Subject 1> performs the exact same body movements, poses, gestures, and timing as the performer in <Video 1>, with matching scene lighting, shadows, and natural facial expressions throughout the clip.\n\n"
+                "overall_soundscape:\n"
+                f"{soundscape}\n\n"
+                "non_diegetic_music:\n"
+                "N/A"
+            )
+        return {"ok": True, "prompt": final_viggle, "skill_dir": skill_dir_str}
+
     # -----------------------------------------------------------------------
     # 5. REF2VA FULL-REFERENCE 6-SECTION MODE (§4.4, §4.5, §5.5 — multi-subject, voice & motion locks)
     # -----------------------------------------------------------------------
@@ -1435,6 +1491,61 @@ def ensure_audio_ref_bindings(raw_prompt: str, num_auds: int) -> tuple[str, bool
 # Gemini API Director Engine (Reads D:\Tela_studio_pro_portable\skills\h3-prompt-writing\SKILL.md)
 # ---------------------------------------------------------------------------
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+AI_PROVIDER_PRESETS: dict[str, dict] = {
+    "gemini": {
+        "id": "gemini",
+        "label": "Google Gemini",
+        "base_url": "",
+        "default_model": DEFAULT_GEMINI_MODEL,
+        "requires_key": True,
+        "key_url": "https://aistudio.google.com/apikey",
+        "suggested_models": [DEFAULT_GEMINI_MODEL, "gemini-3.8-flash", "gemini-3.5-flash-lite"],
+    },
+    "nvidia": {
+        "id": "nvidia",
+        "label": "NVIDIA Build API (ฟรี)",
+        "base_url": "https://integrate.api.nvidia.com/v1",
+        "default_model": "qwen/qwen2.5-vl-72b-instruct",
+        "requires_key": True,
+        "key_url": "https://build.nvidia.com",
+        "suggested_models": [
+            "qwen/qwen2.5-vl-72b-instruct",
+            "meta/llama-3.2-90b-vision-instruct",
+            "nvidia/llama-3.3-nemotron-super-49b-v1",
+            "deepseek-ai/deepseek-r1",
+            "moonshotai/kimi-k2-instruct",
+            "meta/llama-3.3-70b-instruct",
+        ],
+    },
+    "openrouter": {
+        "id": "openrouter",
+        "label": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "qwen/qwen2.5-vl-72b-instruct:free",
+        "requires_key": True,
+        "key_url": "https://openrouter.ai/keys",
+        "suggested_models": [
+            "qwen/qwen2.5-vl-72b-instruct:free",
+            "google/gemini-2.5-flash",
+            "deepseek/deepseek-chat-v3-0324:free",
+            "meta-llama/llama-3.3-70b-instruct:free",
+        ],
+    },
+    "ollama": {
+        "id": "ollama",
+        "label": "Ollama (Local ฟรี)",
+        "base_url": "http://127.0.0.1:11434/v1",
+        "default_model": "qwen2.5vl:7b",
+        "requires_key": False,
+        "key_url": "https://ollama.com",
+        "suggested_models": [
+            "qwen2.5vl:7b",
+            "qwen3:8b",
+            "llama3.2-vision:11b",
+            "gemma3:12b",
+        ],
+    },
+}
 ALLOWED_GEMINI_MODELS = (
     "gemini-3.5-flash",
     "gemini-3.8-flash",
@@ -1760,7 +1871,222 @@ def _run_offline_h3_fallback(payload: dict, reason_code: str, note_msg: str) -> 
     return off
 
 
-def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEFAULT_GEMINI_MODEL) -> dict:
+def _normalize_openai_chat_url(base_url: str) -> str:
+    b = (base_url or "").strip().rstrip("/")
+    if not b:
+        return ""
+    if b.endswith("/chat/completions"):
+        return b
+    return f"{b}/chat/completions"
+
+
+def _call_openai_compat_chat(
+    base_url: str,
+    api_key: str,
+    model: str,
+    sys_instruction: str,
+    user_text: str,
+    image_parts: list[dict] | None = None,
+    temperature: float = 0.65,
+    max_tokens: int = 4096,
+    timeout: float = 35.0,
+) -> tuple[bool, str, str]:
+    chat_url = _normalize_openai_chat_url(base_url)
+    if not chat_url:
+        return False, "", "ไม่ได้ระบุ Base URL ของผู้ให้บริการ AI"
+    use_model = (model or "").strip()
+    if not use_model:
+        return False, "", "ไม่ได้ระบุชื่อโมเดล AI"
+
+    headers = {"Content-Type": "application/json; charset=utf-8"}
+    clean_k = sanitize_api_key(api_key)
+    if clean_k:
+        headers["Authorization"] = f"Bearer {clean_k}"
+    if "openrouter.ai" in chat_url.lower():
+        headers["HTTP-Referer"] = "http://127.0.0.1:7865"
+        headers["X-Title"] = "Tela Studio Pro"
+
+    def _build_body(with_images: bool) -> bytes:
+        if with_images and image_parts:
+            user_content: object = []
+            for ip in image_parts:
+                inl = ip.get("inline_data") if isinstance(ip, dict) else None
+                if inl and inl.get("data"):
+                    mime = inl.get("mime_type") or "image/jpeg"
+                    user_content.append(
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{mime};base64,{inl['data']}"},
+                        }
+                    )
+            user_content.append({"type": "text", "text": user_text})
+        else:
+            user_content = user_text
+
+        messages: list[dict] = []
+        if sys_instruction and sys_instruction.strip():
+            messages.append({"role": "system", "content": sys_instruction})
+        messages.append({"role": "user", "content": user_content})
+
+        body = {
+            "model": use_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        return json.dumps(body).encode("utf-8")
+
+    has_imgs = bool(image_parts)
+    for attempt_imgs in ([True, False] if has_imgs else [False]):
+        req = urllib.request.Request(
+            chat_url,
+            data=_build_body(attempt_imgs),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                data = json.loads(raw)
+        except urllib.error.HTTPError as e:
+            if attempt_imgs and e.code in (400, 422):
+                continue
+            try:
+                err_body = e.read().decode("utf-8", errors="replace")
+                j_err = json.loads(err_body)
+                detail = (
+                    j_err.get("error", {}).get("message")
+                    if isinstance(j_err.get("error"), dict)
+                    else (j_err.get("error") or j_err.get("detail") or err_body[:240])
+                )
+            except Exception:
+                detail = f"HTTP {e.code}"
+            return False, "", f"HTTP {e.code}: {detail}"
+        except TimeoutError:
+            return False, "", "หมดเวลารอการตอบกลับจากเซิร์ฟเวอร์ AI (Timeout)"
+        except urllib.error.URLError as e:
+            return False, "", f"เชื่อมต่อเซิร์ฟเวอร์ AI ไม่สำเร็จ: {e.reason}"
+        except Exception as e:
+            return False, "", f"เกิดข้อผิดพลาดในการเรียก AI API: {e}"
+
+        choices = data.get("choices") or []
+        if not choices:
+            return False, "", "AI API ตอบกลับโดยไม่มีข้อความ (empty choices)"
+        msg_content = (choices[0].get("message") or {}).get("content")
+        if isinstance(msg_content, list):
+            out_txt = "".join(
+                str(part.get("text") or "")
+                for part in msg_content
+                if isinstance(part, dict)
+            ).strip()
+        else:
+            out_txt = str(msg_content or "").strip()
+        if not out_txt:
+            return False, "", "AI API ตอบกลับเป็นข้อความว่าง"
+        return True, out_txt, ""
+
+    return False, "", "เรียกใช้ AI API ไม่สำเร็จ"
+
+
+def test_openai_compat_connection(
+    provider: str,
+    base_url: str,
+    api_key: str,
+    model: str,
+) -> dict:
+    prov = (provider or "nvidia").strip().lower()
+    preset = AI_PROVIDER_PRESETS.get(prov) or AI_PROVIDER_PRESETS["nvidia"]
+    eff_base = (base_url or preset["base_url"]).strip().rstrip("/")
+    eff_model = (model or preset["default_model"]).strip()
+    clean_k = sanitize_api_key(api_key)
+    if preset.get("requires_key") and not clean_k:
+        return {"ok": False, "error": f"กรุณาวาง API Key สำหรับ {preset['label']} ก่อนกดทดสอบครับ"}
+    if not eff_base:
+        return {"ok": False, "error": "กรุณาระบุ Base URL (เช่น https://integrate.api.nvidia.com/v1)"}
+
+    ok, _txt, err = _call_openai_compat_chat(
+        base_url=eff_base,
+        api_key=clean_k,
+        model=eff_model,
+        sys_instruction="Reply with OK only.",
+        user_text="Reply OK",
+        image_parts=None,
+        temperature=0.0,
+        max_tokens=16,
+        timeout=20.0,
+    )
+    if not ok:
+        return {"ok": False, "error": err}
+    return {
+        "ok": True,
+        "provider": prov,
+        "base_url": eff_base,
+        "model": eff_model,
+        "masked": mask_api_key(clean_k) if clean_k else "",
+        "message": f"✓ ทดสอบเชื่อมต่อ {preset['label']} สำเร็จ! พร้อมใช้งานโมเดล {eff_model}",
+    }
+
+
+def list_openai_compat_models(
+    provider: str,
+    base_url: str,
+    api_key: str,
+) -> dict:
+    prov = (provider or "nvidia").strip().lower()
+    preset = AI_PROVIDER_PRESETS.get(prov) or AI_PROVIDER_PRESETS["nvidia"]
+    eff_base = (base_url or preset["base_url"]).strip().rstrip("/")
+    if eff_base.endswith("/chat/completions"):
+        eff_base = eff_base[: -len("/chat/completions")]
+    clean_k = sanitize_api_key(api_key)
+    if preset.get("requires_key") and not clean_k:
+        return {"ok": False, "error": f"กรุณาวาง API Key สำหรับ {preset['label']} ก่อนดึงรายชื่อโมเดลครับ"}
+
+    headers = {"Accept": "application/json"}
+    if clean_k:
+        headers["Authorization"] = f"Bearer {clean_k}"
+    if "openrouter.ai" in eff_base.lower():
+        headers["HTTP-Referer"] = "http://127.0.0.1:7865"
+        headers["X-Title"] = "Tela Studio Pro"
+
+    models_out: list[dict] = []
+    try:
+        req = urllib.request.Request(f"{eff_base}/models", headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        for item in data.get("data") or []:
+            mid = str((item or {}).get("id") or "").strip()
+            if mid:
+                models_out.append({"id": mid, "display_name": str(item.get("name") or mid)})
+    except Exception as exc:
+        if prov != "ollama":
+            return {"ok": False, "error": f"ดึงรายชื่อโมเดลจาก {preset['label']} ไม่สำเร็จ: {exc}"}
+
+    if not models_out and prov == "ollama":
+        host_base = eff_base[:-3] if eff_base.endswith("/v1") else eff_base
+        try:
+            req = urllib.request.Request(f"{host_base.rstrip('/')}/api/tags", method="GET")
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            for item in data.get("models") or []:
+                mid = str((item or {}).get("name") or "").strip()
+                if mid:
+                    models_out.append({"id": mid, "display_name": mid})
+        except Exception as exc:
+            return {"ok": False, "error": f"ไม่สามารถเชื่อมต่อ Ollama ที่ {host_base} ได้ (กรุณาเปิดโปรแกรม Ollama ก่อน): {exc}"}
+
+    if not models_out:
+        models_out = [{"id": m, "display_name": m} for m in preset.get("suggested_models") or []]
+    models_out.sort(key=lambda m: m["id"].lower())
+    return {"ok": True, "models": models_out}
+
+
+def compile_thai_to_h3_with_gemini(
+    payload: dict,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
+) -> dict:
     raw_input = (payload.get("prompt") or "").strip()
     if not raw_input:
         return {"ok": False, "error": "กรุณาพิมพ์คำอธิบายฉากภาษาไทยในช่อง Prompt ก่อนกดแปลงครับ"}
@@ -1787,12 +2113,20 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
             "engine": "already_formatted",
         }
 
-    clean_key = sanitize_api_key(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
-    if not clean_key:
+    active_prov = (provider or "gemini").strip().lower()
+    if active_prov not in AI_PROVIDER_PRESETS:
+        active_prov = "gemini"
+    prov_preset = AI_PROVIDER_PRESETS[active_prov]
+    clean_key = (
+        sanitize_api_key(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
+        if active_prov == "gemini"
+        else sanitize_api_key(api_key or "")
+    )
+    if prov_preset.get("requires_key") and not clean_key:
         return _run_offline_h3_fallback(
             payload,
             "no_api_key",
-            "จัดโครงสร้างด้วย Offline H3 Builder ในเครื่อง (ไม่ใช้เน็ต/API Key) — หากต้องการให้ AI แปลฉากซับซ้อนและส่องรูปอ้างอิง เพิ่ม Google API Key ได้ที่ ⚙ ตั้งค่าระบบ",
+            "จัดโครงสร้างด้วย Offline H3 Builder ในเครื่อง (ไม่ใช้เน็ต/API Key) — หากต้องการให้ AI แปลฉากซับซ้อนและส่องรูปอ้างอิง เพิ่ม API Key (Gemini / NVIDIA Build / OpenRouter) หรือเลือก Ollama ได้ที่ ⚙ ตั้งค่าระบบ",
         )
 
     tab = (payload.get("tab") or "ref2va").strip()
@@ -1800,6 +2134,8 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
     ckpt_low = str(payload.get("checkpoint") or "").strip().lower()
     snapback_on = bool(payload.get("snapback", True))
     is_ideogram = tab == "image" and (image_engine == "ideogram" or "ideogram" in ckpt_low)
+    is_viggle_remake = (bool(payload.get("remake_mode")) or ("viggle" in ckpt_low)) and tab != "image"
+    is_viggle_edit = is_viggle_remake and ("edit" in ckpt_low)
     num_pics = int(payload.get("num_pics") or 0)
     num_vids = int(payload.get("num_vids") or 0)
     num_refmods = int(payload.get("num_refmods") or 0)
@@ -1815,6 +2151,8 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
 
     if tab == "image":
         active_mode = "IDEOGRAM_IMAGE" if is_ideogram else "IMAGE_STILL"
+    elif is_viggle_remake:
+        active_mode = "VIGGLE_REMAKE"
     elif tab == "t2v":
         if has_first and has_last:
             active_mode = "FL2VA"
@@ -1858,6 +2196,20 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
             f"- Attached reference pictures: {eff_pics} (`<Picture 1>`.. if > 0).\n"
             "- Output ONE rich single-paragraph English still-photograph prompt inside one ```text code block (NO `integrated_multimodal_description:`, NO `[Shot N]`, NO `<d>` speech tags).\n"
             "- If the user asks for visible text or a sign (e.g. neon sign), place the exact text inside straight double quotes `\"...\"` cleanly as visible signage (NOT spoken `<d>` dialogue)."
+        )
+    elif active_mode == "VIGGLE_REMAKE":
+        summary_tag = "[video editing]" if is_viggle_edit else "[video editing + character replacement]"
+        mode_directive = (
+            f"ACTIVE STUDIO MODE: VIGGLE_REMAKE ({'Video Edit' if is_viggle_edit else 'Character Swap'} — OVERRIDES standard Ref2VA wording!).\n"
+            f"- Attached assets: 1 source guide video (`<Video 1>`), {eff_pics} reference image(s) (`<Picture 1..{max(1, eff_pics)}>`).\n"
+            "- CRITICAL: Viggle Remake runs Qwen3-VL in `remake_text_only` mode WITHOUT vision embeddings! Therefore, you MUST inspect the attached `<Picture 1..N>` image(s) carefully and describe `<Subject 1>`'s concrete visual appearance (face, hair, hairstyle, clothing, garment colors, fabrics, accessories, silhouette, etc.) in rich explicit English inside `subject_definitions:`.\n"
+            "- Output the EXACT 6-section Viggle Remake format inside ONE ```text code block (with one blank line between sections):\n"
+            "  1. `subject_definitions:` (`<Video 1> is the source video for the editing task.`; `<Picture 1>` reference line; `<Subject 1>` concrete visual description + `He/She replaces the performer in <Video 1>.` or edited target description)\n"
+            f"  2. `summary:` (start with `{summary_tag}`, describe the target video as an edited version of `<Video 1>` where the performer becomes `<Subject 1>`, looking exactly as in `<Picture 1>`, while keeping motion, camera, lighting, timing, and background)\n"
+            "  3. `retention_analysis:` (`<Video 1> (source video editing): fully_preserved - ...`; `<Picture 1> (appears in [Shot 1]): reference - ...`; `<Subject 1> (appears in [Shot 1]): fully_preserved - ...` or `changed - ...`)\n"
+            "  4. `detailed_description:` (style opening sentence first, then `[Shot 1] From 00:00.000 to the end, ...` written as a description of the TARGET video, NOT as an imperative instruction like 'replace the man'!)\n"
+            "  5. `overall_soundscape:` (continuous natural ambience floor matching the scene)\n"
+            "  6. `non_diegetic_music:` `N/A`"
         )
     elif active_mode == "REF2VA":
         mode_directive = (
@@ -1923,7 +2275,7 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
         if p1:
             user_parts.append({"text": "[Attached <Picture 1>]:"})
             user_parts.append(p1)
-    elif active_mode in ("REF2VA", "IMAGE_STILL", "IDEOGRAM_IMAGE"):
+    elif active_mode in ("REF2VA", "VIGGLE_REMAKE", "IMAGE_STILL", "IDEOGRAM_IMAGE"):
         pic_paths = payload.get("pic_paths") or []
         if isinstance(pic_paths, list):
             for idx, p_str in enumerate(pic_paths[:4], start=1):
@@ -1947,7 +2299,40 @@ def compile_thai_to_h3_with_gemini(payload: dict, api_key: str, model: str = DEF
         }
     )
 
-    requested_model = (model or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    requested_model = (model or prov_preset["default_model"]).strip() or prov_preset["default_model"]
+    if active_prov != "gemini":
+        eff_base = (base_url or prov_preset["base_url"]).strip().rstrip("/")
+        img_parts = [p for p in user_parts if isinstance(p, dict) and "inline_data" in p]
+        txt_parts = [str(p.get("text") or "") for p in user_parts if isinstance(p, dict) and "text" in p]
+        joined_user_text = "\n".join(t for t in txt_parts if t.strip())
+        ok_oa, raw_text_out, err_oa = _call_openai_compat_chat(
+            base_url=eff_base,
+            api_key=clean_key,
+            model=requested_model,
+            sys_instruction=sys_instruction,
+            user_text=joined_user_text,
+            image_parts=img_parts,
+            temperature=0.65,
+            max_tokens=4096,
+            timeout=45.0,
+        )
+        if not ok_oa:
+            return _run_offline_h3_fallback(
+                payload,
+                "api_error",
+                f"เรียกใช้ {prov_preset['label']} ไม่สำเร็จ ({err_oa}) — สลับมาใช้ Offline H3 Builder ในเครื่องชั่วคราว",
+            )
+        compiled_prompt, director_note = _extract_code_block_and_note(raw_text_out)
+        if active_mode == "REF2VA" and num_auds > 0:
+            compiled_prompt, _ = ensure_audio_ref_bindings(compiled_prompt, num_auds)
+        return {
+            "ok": True,
+            "prompt": compiled_prompt,
+            "director_note": director_note,
+            "skill_dir": skill_dir_str,
+            "engine": f"{prov_preset['label']} ({requested_model})",
+        }
+
     models_to_try = [requested_model] + [m for m in FALLBACK_GEMINI_MODELS if m != requested_model]
     req_body = {
         "system_instruction": {"parts": [{"text": sys_instruction}]},
@@ -2220,6 +2605,8 @@ def expand_concept_to_batch_prompts(
     payload: dict,
     api_key: str,
     model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
 ) -> dict:
     """
     Expands a single user concept into `count` (1..30 per chunk) distinct, non-repeating
@@ -2250,15 +2637,23 @@ def expand_concept_to_batch_prompts(
     avoid_raw = payload.get("avoid_summaries") or []
     avoid_list = [str(x).strip()[:90] for x in avoid_raw if str(x).strip()][-80:]
 
-    clean_key = sanitize_api_key(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
-    if not clean_key:
+    active_prov = (provider or "gemini").strip().lower()
+    if active_prov not in AI_PROVIDER_PRESETS:
+        active_prov = "gemini"
+    prov_preset = AI_PROVIDER_PRESETS[active_prov]
+    clean_key = (
+        sanitize_api_key(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
+        if active_prov == "gemini"
+        else sanitize_api_key(api_key or "")
+    )
+    if prov_preset.get("requires_key") and not clean_key:
         fb_items = _expand_concept_offline_fallback(concept, count, tab, num_pics, audio_mode, start_index=start_index)
         return {
             "ok": True,
             "prompts": fb_items,
             "engine": "Offline Concept Variator",
             "offline_fallback": True,
-            "note": "สร้างชุดไอเดียด้วยระบบ Offline ในเครื่อง — หากต้องการให้ Gemini AI แต่งฉากและบทพูดไม่ซ้ำแบบสร้างสรรค์เต็มรูปแบบ เพิ่ม Google API Key ฟรีได้ที่ ⚙ ตั้งค่าระบบ",
+            "note": "สร้างชุดไอเดียด้วยระบบ Offline ในเครื่อง — หากต้องการให้ AI แต่งฉากและบทพูดไม่ซ้ำแบบสร้างสรรค์เต็มรูปแบบ เพิ่ม API Key (Gemini / NVIDIA Build / OpenRouter) หรือเลือก Ollama ได้ที่ ⚙ ตั้งค่าระบบ",
         }
 
     if tab == "image":
@@ -2314,7 +2709,47 @@ def expand_concept_to_batch_prompts(
         f"กรุณาสร้าง JSON Array ที่มีสมาชิกครบ {count} พร้อมต์ที่ไม่ซ้ำกันเลย:"
     )
 
-    requested_model = (model or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    requested_model = (model or prov_preset["default_model"]).strip() or prov_preset["default_model"]
+    if active_prov != "gemini":
+        eff_base = (base_url or prov_preset["base_url"]).strip().rstrip("/")
+        ok_oa, raw_out_oa, err_oa = _call_openai_compat_chat(
+            base_url=eff_base,
+            api_key=clean_key,
+            model=requested_model,
+            sys_instruction=sys_prompt,
+            user_text=user_msg,
+            image_parts=None,
+            temperature=0.85,
+            max_tokens=4096,
+            timeout=45.0,
+        )
+        if not ok_oa:
+            fb_items = _expand_concept_offline_fallback(concept, count, tab, num_pics, audio_mode, start_index=start_index)
+            return {
+                "ok": True,
+                "prompts": fb_items,
+                "engine": "Offline Concept Variator",
+                "offline_fallback": True,
+                "note": f"{prov_preset['label']} ไม่ว่างชั่วคราว ({err_oa}) — สลับใช้ระบบสร้างไอเดีย Offline ในเครื่องให้อัตโนมัติ",
+            }
+        items = _parse_gemini_prompt_list(raw_out_oa, count)
+        if len(items) < count:
+            items.extend(
+                _expand_concept_offline_fallback(
+                    concept,
+                    count - len(items),
+                    tab,
+                    num_pics,
+                    audio_mode,
+                    start_index=start_index + len(items),
+                )
+            )
+        return {
+            "ok": True,
+            "prompts": items[:count],
+            "engine": f"{prov_preset['label']} ({requested_model})",
+        }
+
     models_to_try = [requested_model] + [m for m in FALLBACK_GEMINI_MODELS if m != requested_model]
     req_body = {
         "system_instruction": {"parts": [{"text": sys_prompt}]},

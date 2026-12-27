@@ -1,4 +1,4 @@
-# Tela Studio Pro | Minimax H3 & Ideogram 4.6 (Portable Edition v1.3.7)
+# Tela Studio Pro | Minimax H3 & Ideogram 4.6 (Portable Edition v1.3.8)
 
 **Web UI สตูดิโอ 2 ภาษา (`ภาษาไทย` / `English` 100%) แบบพกพาครบวงจร** สำหรับสร้างวิดีโอพร้อมเสียงพูด (`Ref2VA` · `FL2VA,T2V` · `ControlNet` · `Storyboard` · `ปั่นคลิป Batch` · `Viggle Remake & Edit` · `Extend & Dub` · `Inpaint & FaceFix` · `Native C++ 2K Upscaler`) และภาพนิ่งความละเอียดสูง (`MiniMax H3-Image 16.8 MP` & `Ideogram 4.6 dev`) บน **Windows และ Linux (Ubuntu / RunPod / Vast.ai) + NVIDIA RTX** — ทำงานแบบ **Stand-alone 100%** พร้อมศูนย์ดาวน์โหลดโมเดลอัตโนมัติในตัว แม้ไม่เคยลง ComfyUI มาก่อน
 
@@ -9,6 +9,15 @@
 - 📦 **ดาวน์โหลดเวอร์ชันล่าสุด (Releases):** [https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
 
 ---
+
+## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.8 (Tela Engine v0.6.1)
+
+- 🔌 **รองรับ AI คิดและแปลงพร้อมต์หลายค่าย (Multi-Provider AI):** เลือกสลับได้ระหว่าง **Google Gemini ★**, **NVIDIA Build API (ฟรี)**, **OpenRouter** และ **Ollama (Local ฟรี 100% ไม่ง้อเน็ต)** รองรับการส่งภาพอ้างอิงแบบ Vision เพื่อเขียนพร้อมต์แม่นยำ พร้อมดึงรายชื่อโมเดลและทดสอบเชื่อมต่อได้ทันที
+- ⚖️ **โหมดเปรียบเทียบผลงานแบบแบ่งครึ่งจอ (`⚖️ เทียบ A/B`):** เทียบ Clip A กับ Clip B เคียงกันได้ทั้งวิดีโอและภาพนิ่ง เล่น/หยุด/รีสตาร์ตพร้อมกันและซิงก์เวลา A↔B อัตโนมัติ พร้อมป้ายลอยแสดงค่า `Steps | Sampler | Spark | Seed` จาก Metadata
+- 🎭 **ป้องกันบั๊กโหมดสลับตัวละคร (`Viggle Remake`):** บล็อกการเผลอรันด้วยโมเดล H3 ปกติหรือ `viggle-remake-edit` ที่ไม่ตรงโหมด, ตรวจบังคับไฟล์คลิปท่าทาง + ภาพตัวละคร, ใช้ความละเอียด `0.38mp` มาตรฐาน, ไม่ส่ง `--shift` ทับ `--knots` และอัปเกรดปุ่มสร้าง Prompt เป็นโครงสร้าง 6 หัวข้อ `[video editing + character replacement]` (พร้อม Vision ส่องรูปตัวละคร)
+- 🔄 **แก้บั๊กสลับชุดโมเดล (`NVFP4` ↔ `INT8` ↔ `INT4` / `INT4 + Plato`):** เช็คไฟล์แยกตามฟอร์แมตที่เลือกจริง ไม่เหมารวม `✓ มีแล้ว` ข้ามฟอร์แมต ซิงก์ช่องโมเดลหลักและความแม่นยำให้อัตโนมัติ และไม่ขึ้นป้าย `ขาดไฟล์` กวนใจเมื่อมีโมเดลพร้อมใช้แล้วอย่างน้อย 1 ชุด
+- 🎙️ **ปรับปรุงความชัดเสียงพูดภาษาไทย:** ส่งตาราง `--knots` ของ Pika อัตโนมัติให้โมเดลที่มี `PikaFlex` ฝังในตัว (เช่น `10Eros_..._PikaFlex_0.85`) และล็อกค่า `💎 Qwen3-VL 32B เต็มพิกัด` ไม่ให้เด้งกลับเป็น Plato Key เมื่อเปลี่ยน Preset มาตรฐาน
+- 🛡️ **ระบบ Retry อัตโนมัติ + 3 ลิงก์สำรองเวลาอัปเดต UI:** สลับดาวน์โหลดข้าม `raw.githubusercontent.com` → `github.com` → `cdn.jsdelivr.net` อัตโนมัติเมื่อ GitHub เกิด `HTTP 503` ชั่วคราว
 
 ## 🚀 มีอะไรใหม่ในเวอร์ชัน v1.3.7 (Tela Engine v0.6.1)
 

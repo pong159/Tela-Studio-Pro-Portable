@@ -177,7 +177,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.7"
+UI_VERSION = "1.3.8"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -2034,6 +2034,28 @@ def resolve_effective_hf_token(cfg: dict | None = None) -> str:
     return str(os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or "").strip()
 
 
+def resolve_active_ai_config(cfg: dict | None = None) -> dict:
+    s = cfg if isinstance(cfg, dict) else load_settings()
+    prov = str(s.get("ai_provider") or "gemini").strip().lower()
+    if prov not in h3_compiler.AI_PROVIDER_PRESETS:
+        prov = "gemini"
+    preset = h3_compiler.AI_PROVIDER_PRESETS[prov]
+    if prov == "gemini":
+        key = resolve_effective_gemini_key(s)
+        model = str(s.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL).strip() or h3_compiler.DEFAULT_GEMINI_MODEL
+        return {"provider": "gemini", "api_key": key, "model": model, "base_url": "", "ready": bool(key)}
+    key = str(s.get("openai_api_key") or "").strip()
+    base_url = str(s.get("openai_base_url") or preset["base_url"]).strip().rstrip("/") or preset["base_url"]
+    model = str(s.get("openai_model") or preset["default_model"]).strip() or preset["default_model"]
+    return {
+        "provider": prov,
+        "api_key": key,
+        "model": model,
+        "base_url": base_url,
+        "ready": bool(key) or not preset.get("requires_key", True),
+    }
+
+
 def public_system_settings(cfg: dict | None = None) -> dict:
     s = dict(cfg if isinstance(cfg, dict) else load_settings())
     pro_ok = is_pro_unlocked(s)
@@ -2043,9 +2065,19 @@ def public_system_settings(cfg: dict | None = None) -> dict:
     s["pro_unlocked"] = pro_ok
     eff_key = resolve_effective_gemini_key(s)
     eff_hf = resolve_effective_hf_token(s)
+    raw_oa_key = str(s.get("openai_api_key") or "").strip()
+    active_ai = resolve_active_ai_config(s)
     s["gemini_api_key"] = ""
     s["has_gemini_api_key"] = bool(eff_key)
     s["gemini_key_masked"] = h3_compiler.mask_api_key(eff_key)
+    s["ai_provider"] = active_ai["provider"]
+    s["openai_api_key"] = ""
+    s["has_openai_api_key"] = bool(raw_oa_key)
+    s["openai_key_masked"] = h3_compiler.mask_api_key(raw_oa_key)
+    s["openai_base_url"] = str(s.get("openai_base_url") or "").strip()
+    s["openai_model"] = str(s.get("openai_model") or "").strip()
+    s["has_active_ai_key"] = bool(active_ai["ready"])
+    s["ai_provider_presets"] = h3_compiler.AI_PROVIDER_PRESETS
     s["hf_token"] = ""
     s["has_hf_token"] = bool(eff_hf)
     s["hf_token_masked"] = h3_compiler.mask_api_key(eff_hf)
@@ -4748,6 +4780,24 @@ class RenderManager:
                 extra_notes.append(dwd_note)
 
             remake_mode = (bool(payload.get("remake_mode", False)) or ("viggle" in checkpoint.lower())) and tab != "image" and not controlnet_enabled
+            if remake_mode and "viggle" not in checkpoint.lower():
+                swap_ckpt = next(
+                    (k for k in ckpt_formats.keys() if "viggle" in k.lower() and "edit" not in k.lower()),
+                    "",
+                )
+                if swap_ckpt:
+                    checkpoint = swap_ckpt
+                    ckpt_fmt = ckpt_formats.get(checkpoint, "").upper()
+                    if not ckpt_fmt:
+                        low_c = checkpoint.lower()
+                        ckpt_fmt = "NVFP4" if "nvfp4" in low_c else ("INT4" if "int4" in low_c else "INT8")
+                    is_prequant_4bit = ckpt_fmt in {"NVFP4", "INT4", "W4A4"}
+                    extra_notes.append(f"🎭 สลับโมเดลหลักเป็น '{checkpoint}' สำหรับโหมด Viggle Remake ให้อัตโนมัติ")
+                else:
+                    return {
+                        "ok": False,
+                        "error": "โหมดสลับตัวละคร (Viggle Remake) ต้องใช้ไฟล์โมเดล 'viggle-remake-swap' เท่านั้น (โมเดล H3 ปกติจะมองไม่เห็นรูปตัวละครและคายคลิปเดิมออกมา) — กดดาวน์โหลดฟรีได้ที่เมนู ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล → 🎭 Viggle สลับตัวละคร ครับ",
+                    }
             pins_csv = (payload.get("pins") or "").strip() if tab != "image" else ""
             try:
                 keyframe_until = float(payload.get("keyframe_until") or (0.9 if remake_mode else 0.0))
@@ -4775,9 +4825,35 @@ class RenderManager:
             # Resolve optional Plato Key + Compact Qwen3-VL (2B / 4B / 8B) Encoder (Recommended Default: 'auto_plato')
             plato_mode = (payload.get("plato_mode") or "auto_plato").strip().lower()
             active_plato_pair: dict | None = None
-            if not is_ideogram_ckpt and plato_mode != "full_32b":
+            explicit_32b_te_path = ""
+            if not is_ideogram_ckpt:
                 installed_plato, has_32b_on_disk = discover_plato_pairs()
-                if installed_plato:
+                if plato_mode == "full_32b":
+                    if not has_32b_on_disk:
+                        if installed_plato:
+                            return {
+                                "ok": False,
+                                "error": "คุณเลือก '💎 Qwen3-VL 32B เต็มพิกัด' แต่ในเครื่องยังไม่มีไฟล์ Text Encoder 32B (มีเฉพาะชุด Plato Key) — สามารถกดดาวน์โหลดข้อ '3. Qwen3-VL 32B' ได้ที่เมนู ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล หรือสลับกลับเป็น '🪶 Plato Key' ก่อนเรนเดอร์ครับ",
+                            }
+                    else:
+                        # Explicitly resolve 32B encoder path when non-standard filename or multi-root setup exists
+                        standard_32b_names = {
+                            "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+                            "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+                            "qwen3vl_32b_minimax_h3_nvfp4.safetensors",
+                            "qwen3vl_32b_minimax_h3_int4.safetensors",
+                            "qwen3vl_32b_minimax_h3_bf16.safetensors",
+                        }
+                        found_32b_files: list[Path] = []
+                        for r_te in (TELA_MODELS, COMFY_MODELS):
+                            if r_te and (r_te / "text_encoders").is_dir():
+                                for f_te in sorted((r_te / "text_encoders").glob("*.safetensors")):
+                                    low_te = f_te.name.lower()
+                                    if "qwen" in low_te and "32b" in low_te and f_te.stat().st_size > 500 * 1024 * 1024:
+                                        found_32b_files.append(f_te)
+                        if found_32b_files and not any(f.name.lower() in standard_32b_names for f in found_32b_files):
+                            explicit_32b_te_path = ensure_ascii_path_for_tela(str(found_32b_files[0]))
+                elif installed_plato:
                     if plato_mode in {"plato_2b", "2b"}:
                         active_plato_pair = next((p for p in installed_plato if p["tier"] == "2b"), installed_plato[0])
                     elif plato_mode in {"plato_8b", "8b"}:
@@ -4863,6 +4939,9 @@ class RenderManager:
                 extra_notes.append(
                     f"🪶 ใช้สมองแปลภาษา Plato Key + Qwen3-VL {active_plato_pair['tier'].upper()} ({active_plato_pair['total_gb']} GB) — ประหยัดแรมและอ่าน Prompt ความเร็วสูง"
                 )
+            elif explicit_32b_te_path:
+                cmd += ["--text-encoder", explicit_32b_te_path]
+                serve_options.append(f"text-encoder={explicit_32b_te_path}")
 
             if controlnet_enabled and controlnet_spec and control_guide_resolved:
                 cmd += ["--controlnet", controlnet_spec, "--control", control_guide_resolved]
@@ -5037,10 +5116,20 @@ class RenderManager:
                         serve_refs.append(a)
             else:
                 if remake_mode:
+                    if not cli_vids:
+                        return {
+                            "ok": False,
+                            "error": "โหมดสลับตัวละคร (Viggle Remake) ต้องใส่คลิปท่าทางต้นแบบในช่อง '🎬 1. คลิปท่าทางต้นแบบ' ก่อนเริ่มเรนเดอร์ครับ",
+                        }
+                    if not cli_pics and not (payload.get("refmods") or []):
+                        return {
+                            "ok": False,
+                            "error": "โหมดสลับตัวละคร (Viggle Remake) ต้องใส่ภาพตัวละครที่จะใส่แทนในช่อง '🧑 2. ภาพตัวละครที่จะใส่แทน' ก่อนเริ่มเรนเดอร์ครับ",
+                        }
                     # Viggle Remake expects [guide_video, character_sheets...] order
                     for idx_v, v in enumerate(cli_vids):
                         sc = vid_scopes[idx_v] if idx_v < len(vid_scopes) and WIN_SCOPE_RE.match(vid_scopes[idx_v]) else ""
-                        v_spec = f"{v}:0.28mp" + (f":{sc}" if sc else "")
+                        v_spec = v + (f":{sc}" if sc else "")
                         cmd += ["--ref", v_spec]
                         serve_refs.append(v_spec)
                     for idx_p, p in enumerate(cli_pics):
@@ -5436,15 +5525,23 @@ class RenderManager:
                     and not dwd_resolved
                     and sampler == "lcm"
                     and steps == 6
-                    and valid_loras
-                    and any("pika" in l["file"].lower() for l in valid_loras)
+                    and (
+                        ("pika" in checkpoint.lower() and "4step" not in checkpoint.lower())
+                        or (
+                            valid_loras
+                            and any(
+                                "pika" in l["file"].lower() and "4step" not in l["file"].lower()
+                                for l in valid_loras
+                            )
+                        )
+                    )
                 ):
                     cmd += ["--knots", PIKA_6STEP_KNOTS]
                     serve_options.append(f"knots={PIKA_6STEP_KNOTS}")
                 else:
                     cmd += ["--steps", str(steps)]
                     serve_options.append(f"steps={steps}")
-                if shift:
+                if shift and not (remake_mode and "--knots" in cmd):
                     cmd += ["--shift", shift]
                     serve_options.append(f"shift={shift}")
                 if cfg != 1.0:
@@ -5781,6 +5878,7 @@ class RenderManager:
                 "slg": slg_spec,
                 "vae_video_dec": vae_video_dec,
                 "text_quant": text_quant,
+                "plato_mode": plato_mode,
                 "video_codec": video_codec,
                 "video_tool_mode": video_tool_mode,
                 "extend_video_path": extend_video_path,
@@ -6189,9 +6287,10 @@ class RenderManager:
                             self.batch_index = round_idx
                             self.phase_text = f"✨ กำลังแปลงพร้อมต์คลิปที่ {round_idx}/{tot} เป็น H3 Prompt..."
                         cur_cfg = load_settings()
-                        eff_key = resolve_effective_gemini_key(cur_cfg)
-                        eff_model = cur_cfg.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL
-                        if eff_key and last_gemini_compile_ts > 0:
+                        ai_cfg = resolve_active_ai_config(cur_cfg)
+                        eff_key = ai_cfg["api_key"]
+                        eff_model = ai_cfg["model"]
+                        if ai_cfg["provider"] == "gemini" and eff_key and last_gemini_compile_ts > 0:
                             gap_s = time.monotonic() - last_gemini_compile_ts
                             if gap_s < 3.1:
                                 time.sleep(3.1 - gap_s)
@@ -6201,8 +6300,14 @@ class RenderManager:
                         for b_seg in beat_segs:
                             c_req = dict(compile_ctx_template)
                             c_req["prompt"] = b_seg
-                            c_res = h3_compiler.compile_thai_to_h3_with_gemini(c_req, api_key=eff_key, model=eff_model)
-                            if eff_key:
+                            c_res = h3_compiler.compile_thai_to_h3_with_gemini(
+                                c_req,
+                                api_key=eff_key,
+                                model=eff_model,
+                                provider=ai_cfg["provider"],
+                                base_url=ai_cfg["base_url"],
+                            )
+                            if ai_cfg["provider"] == "gemini" and eff_key:
                                 last_gemini_compile_ts = time.monotonic()
                             if c_res.get("ok") and c_res.get("prompt"):
                                 compiled_beats.append(str(c_res["prompt"]))
@@ -7368,6 +7473,11 @@ MODEL_DL_MGR = model_downloader.ModelDownloadManager()
 UI_GITHUB_REPO = "pong159/Tela-Studio-Pro-Portable"
 UI_GITHUB_BRANCH = "main"
 UI_RAW_BASE_URL = f"https://raw.githubusercontent.com/{UI_GITHUB_REPO}/{UI_GITHUB_BRANCH}"
+UI_MIRROR_BASE_URLS: tuple[str, ...] = (
+    UI_RAW_BASE_URL,
+    f"https://github.com/{UI_GITHUB_REPO}/raw/refs/heads/{UI_GITHUB_BRANCH}",
+    f"https://cdn.jsdelivr.net/gh/{UI_GITHUB_REPO}@{UI_GITHUB_BRANCH}",
+)
 UI_MANIFEST_URL = f"{UI_RAW_BASE_URL}/ui_manifest.json"
 
 UI_PATCH_ALLOWED_EXTS = {
@@ -7514,6 +7624,73 @@ class UIUpdateManager:
         self.updated_files: list[str] = []
         self.error = ""
         self.last_checked_info: dict = {}
+        self.last_checked_ts: float = 0.0
+
+    @staticmethod
+    def _fetch_remote_with_retry(
+        rel_paths: list[str],
+        expected_sha256: str = "",
+        timeout_s: float = 16.0,
+    ) -> tuple[bytes | None, int, Exception | None]:
+        """
+        Fetches a UI file across primary GitHub Raw + backup mirrors (`github.com/raw` & `jsDelivr`),
+        automatically retrying transient HTTP 429/500/502/503/504 and network timeouts.
+        Returns `(data_bytes, last_http_code, last_exception)`.
+        """
+        transient_codes = {429, 500, 502, 503, 504}
+        last_code = 0
+        last_err: Exception | None = None
+        saw_only_404 = True
+
+        for round_idx in range(2):
+            if round_idx > 0:
+                time.sleep(0.95 * round_idx)
+            ts = int(time.time()) + round_idx
+            for base_url in UI_MIRROR_BASE_URLS:
+                for rel_p in rel_paths:
+                    clean_rel = rel_p.lstrip("/")
+                    url = f"{base_url}/{clean_rel}?t={ts}"
+                    req = urllib.request.Request(
+                        url,
+                        headers={
+                            "User-Agent": "TelaStudioPro-UIUpdater/1.2",
+                            "Cache-Control": "no-cache, no-store, must-revalidate",
+                            "Pragma": "no-cache",
+                        },
+                    )
+                    try:
+                        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                            data = resp.read()
+                        if not data:
+                            saw_only_404 = False
+                            last_err = RuntimeError("ขนาดไฟล์ที่ตอบกลับมาเป็น 0 ไบต์")
+                            continue
+                        if expected_sha256:
+                            got_sha = hashlib.sha256(data).hexdigest().lower()
+                            if got_sha != expected_sha256.lower():
+                                saw_only_404 = False
+                                last_err = RuntimeError(
+                                    f"รหัสตรวจสอบความถูกต้อง (SHA-256) ของ {clean_rel} ยังไม่อัปเดตบน CDN นี้"
+                                )
+                                continue
+                        return data, 200, None
+                    except urllib.error.HTTPError as he:
+                        last_code = he.code
+                        last_err = he
+                        if he.code == 404:
+                            continue
+                        saw_only_404 = False
+                        if he.code in transient_codes:
+                            continue
+                        return None, he.code, he
+                    except Exception as exc:
+                        saw_only_404 = False
+                        last_err = exc
+                        continue
+
+        if saw_only_404 and last_code == 404:
+            return None, 404, last_err
+        return None, last_code, last_err
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -7532,20 +7709,9 @@ class UIUpdateManager:
 
     def check_latest(self) -> dict:
         cur_ver = get_current_ui_version()
-        ts = int(time.time())
-        req = urllib.request.Request(
-            f"{UI_MANIFEST_URL}?t={ts}",
-            headers={
-                "User-Agent": "TelaStudioPro-UIUpdater/1.1",
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-            },
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=12.0) as resp:
-                manifest = json.loads(resp.read().decode("utf-8-sig"))
-        except urllib.error.HTTPError as he:
-            if he.code == 404:
+        raw_bytes, http_code, fetch_err = self._fetch_remote_with_retry(["ui_manifest.json"], timeout_s=12.0)
+        if raw_bytes is None:
+            if http_code == 404:
                 info = {
                     "ok": True,
                     "current_version": cur_ver,
@@ -7561,10 +7727,16 @@ class UIUpdateManager:
                 }
                 with self.lock:
                     self.last_checked_info = info
+                    self.last_checked_ts = time.monotonic()
                 return info
-            return {"ok": False, "error": f"โหลด ui_manifest.json ไม่สำเร็จ (HTTP {he.code})"}
+            if http_code:
+                return {"ok": False, "error": f"โหลด ui_manifest.json ไม่สำเร็จ (HTTP {http_code})"}
+            return {"ok": False, "error": f"เชื่อมต่อ GitHub ไม่สำเร็จ: {fetch_err}"}
+
+        try:
+            manifest = json.loads(raw_bytes.decode("utf-8-sig"))
         except Exception as exc:
-            return {"ok": False, "error": f"เชื่อมต่อ GitHub ไม่สำเร็จ: {exc}"}
+            return {"ok": False, "error": f"อ่านไฟล์ ui_manifest.json ไม่สำเร็จ: {exc}"}
 
         if not isinstance(manifest, dict):
             return {"ok": False, "error": "รูปแบบไฟล์ ui_manifest.json บน GitHub ไม่ถูกต้อง"}
@@ -7638,6 +7810,7 @@ class UIUpdateManager:
         }
         with self.lock:
             self.last_checked_info = info
+            self.last_checked_ts = time.monotonic()
         return info
 
     def start_update(self) -> dict:
@@ -7652,10 +7825,15 @@ class UIUpdateManager:
         with self.lock:
             if self.running:
                 return {"ok": False, "error": "กำลังดำเนินการอัปเดต UI อยู่ครับ"}
+            cached_info = dict(self.last_checked_info) if self.last_checked_info else {}
+            cached_age_s = (time.monotonic() - self.last_checked_ts) if self.last_checked_ts > 0 else 999999.0
 
         info = self.check_latest()
         if not info.get("ok"):
-            return info
+            if cached_info.get("ok") and cached_info.get("_resolved_entries") and cached_age_s <= 600.0:
+                info = cached_info
+            else:
+                return info
         entries = list(info.get("_resolved_entries") or [])
         target_ver = str(info.get("latest_version") or get_current_ui_version())
         if not entries:
@@ -7682,34 +7860,23 @@ class UIUpdateManager:
         }
 
     def _download_patch_bytes(self, entry: dict) -> bytes:
-        ts = int(time.time())
-        candidates = [f"{UI_RAW_BASE_URL}/{entry['remote']}?t={ts}"]
+        rel_candidates = [entry["remote"]]
         bare_name = Path(entry["path"]).name
-        flat_url = f"{UI_RAW_BASE_URL}/{bare_name}?t={ts}"
-        if flat_url not in candidates:
-            candidates.append(flat_url)
+        if bare_name not in rel_candidates:
+            rel_candidates.append(bare_name)
 
-        last_err: Exception | None = None
-        for url in candidates:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "User-Agent": "TelaStudioPro-UIUpdater/1.1",
-                    "Cache-Control": "no-cache, no-store, must-revalidate",
-                },
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=25.0) as resp:
-                    return resp.read()
-            except urllib.error.HTTPError as he:
-                last_err = he
-                if he.code == 404:
-                    continue
-                raise RuntimeError(f"ดาวน์โหลด {entry['path']} ไม่สำเร็จ (HTTP {he.code})") from he
-            except Exception as exc:
-                last_err = exc
-                raise RuntimeError(f"ดาวน์โหลด {entry['path']} ไม่สำเร็จ: {exc}") from exc
-        raise RuntimeError(f"ไม่พบไฟล์ {entry['remote']} บนหน้าแรก GitHub ({last_err})")
+        data, http_code, last_err = self._fetch_remote_with_retry(
+            rel_candidates,
+            expected_sha256=entry.get("sha256") or "",
+            timeout_s=25.0,
+        )
+        if data is not None:
+            return data
+        if http_code == 404:
+            raise RuntimeError(f"ไม่พบไฟล์ {entry['remote']} บนหน้าแรก GitHub")
+        if http_code:
+            raise RuntimeError(f"ดาวน์โหลด {entry['path']} ไม่สำเร็จ (HTTP {http_code})")
+        raise RuntimeError(f"ดาวน์โหลด {entry['path']} ไม่สำเร็จ: {last_err}")
 
     def _update_worker(self, entries: list[dict], target_ver: str) -> None:
         tmp_dir = Path(tempfile.mkdtemp(prefix="tela_ui_patch_"))
@@ -8621,10 +8788,13 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/expand-concept-batch":
             payload = self._read_json()
             cfg = load_settings()
+            ai_cfg = resolve_active_ai_config(cfg)
             res = h3_compiler.expand_concept_to_batch_prompts(
                 payload,
-                api_key=resolve_effective_gemini_key(cfg),
-                model=cfg.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL,
+                api_key=ai_cfg["api_key"],
+                model=ai_cfg["model"],
+                provider=ai_cfg["provider"],
+                base_url=ai_cfg["base_url"],
             )
             self._send_json(res, status=200 if res.get("ok") else 400)
             return
@@ -8635,12 +8805,15 @@ class StudioHandler(BaseHTTPRequestHandler):
             if raw_p:
                 THAI_DRAFT_FILE.write_text(raw_p, encoding="utf-8")
             cfg = load_settings()
+            ai_cfg = resolve_active_ai_config(cfg)
             res = h3_compiler.compile_thai_to_h3_with_gemini(
                 payload,
-                api_key=resolve_effective_gemini_key(cfg),
-                model=cfg.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL,
+                api_key=ai_cfg["api_key"],
+                model=ai_cfg["model"],
+                provider=ai_cfg["provider"],
+                base_url=ai_cfg["base_url"],
             )
-            if res.get("ok") and res.get("engine"):
+            if ai_cfg["provider"] == "gemini" and res.get("ok") and res.get("engine"):
                 m_used = re.search(r"Gemini \(([^)]+)\)", str(res.get("engine")))
                 if m_used and m_used.group(1) != cfg.get("gemini_model"):
                     cfg["gemini_model"] = m_used.group(1)
@@ -8651,6 +8824,27 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/gemini/test":
             payload = self._read_json()
             cfg = load_settings()
+            req_prov = str(payload.get("provider") or cfg.get("ai_provider") or "gemini").strip().lower()
+            if req_prov in {"nvidia", "openrouter", "ollama"}:
+                raw_oa = h3_compiler.sanitize_api_key(str(payload.get("api_key") or ""))
+                is_fresh_oa = bool(raw_oa and "•" not in raw_oa)
+                cand_oa_key = raw_oa if is_fresh_oa else str(cfg.get("openai_api_key") or "").strip()
+                preset_oa = h3_compiler.AI_PROVIDER_PRESETS[req_prov]
+                cand_base = str(payload.get("base_url") or cfg.get("openai_base_url") or preset_oa["base_url"]).strip().rstrip("/")
+                cand_oa_model = str(payload.get("model") or cfg.get("openai_model") or preset_oa["default_model"]).strip()
+                res = h3_compiler.test_openai_compat_connection(req_prov, cand_base, cand_oa_key, cand_oa_model)
+                if res.get("ok") and payload.get("auto_save", True):
+                    cfg["ai_provider"] = req_prov
+                    cfg["openai_base_url"] = res.get("base_url") or cand_base
+                    cfg["openai_model"] = res.get("model") or cand_oa_model
+                    if is_fresh_oa:
+                        cfg["openai_api_key"] = raw_oa
+                    save_settings(cfg)
+                    res["saved"] = True
+                    res["system_settings"] = public_system_settings(cfg)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+
             raw_cand = h3_compiler.sanitize_api_key(str(payload.get("api_key") or ""))
             is_fresh_key = bool(raw_cand and "•" not in raw_cand)
             cand_key = raw_cand if is_fresh_key else resolve_effective_gemini_key(cfg)
@@ -8659,6 +8853,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             effective_model = str(res.get("model") or cand_model).strip()
             if res.get("ok") and payload.get("auto_save", True):
                 changed = False
+                if cfg.get("ai_provider") != "gemini":
+                    cfg["ai_provider"] = "gemini"
+                    changed = True
                 if is_fresh_key and cfg.get("gemini_api_key") != raw_cand:
                     cfg["gemini_api_key"] = raw_cand
                     changed = True
@@ -8675,6 +8872,17 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/gemini/models":
             payload = self._read_json()
             cfg = load_settings()
+            req_prov = str(payload.get("provider") or cfg.get("ai_provider") or "gemini").strip().lower()
+            if req_prov in {"nvidia", "openrouter", "ollama"}:
+                raw_oa = h3_compiler.sanitize_api_key(str(payload.get("api_key") or ""))
+                is_fresh_oa = bool(raw_oa and "•" not in raw_oa)
+                cand_oa_key = raw_oa if is_fresh_oa else str(cfg.get("openai_api_key") or "").strip()
+                preset_oa = h3_compiler.AI_PROVIDER_PRESETS[req_prov]
+                cand_base = str(payload.get("base_url") or cfg.get("openai_base_url") or preset_oa["base_url"]).strip().rstrip("/")
+                res = h3_compiler.list_openai_compat_models(req_prov, cand_base, cand_oa_key)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+
             raw_cand = h3_compiler.sanitize_api_key(str(payload.get("api_key") or ""))
             is_fresh_key = bool(raw_cand and "•" not in raw_cand)
             cand_key = raw_cand if is_fresh_key else resolve_effective_gemini_key(cfg)
@@ -8723,7 +8931,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     cfg["hide_welcome_splash"] = hw_val
                     changed_cfg = True
             req_prof = str(payload.get("profile") or cfg.get("download_profile") or "").strip().lower()
-            if req_prof in {"int4", "nvfp4", "int8"} and cfg.get("download_profile") != req_prof:
+            if req_prof in {"int4_plato", "int4", "nvfp4", "int8"} and cfg.get("download_profile") != req_prof:
                 cfg["download_profile"] = req_prof
                 changed_cfg = True
             raw_hft = str(payload.get("hf_token") or "").strip()
@@ -8969,6 +9177,21 @@ class StudioHandler(BaseHTTPRequestHandler):
                 raw_gk = h3_compiler.sanitize_api_key(str(payload.get("gemini_api_key") or ""))
                 if raw_gk and "•" not in raw_gk:
                     cur["gemini_api_key"] = raw_gk
+
+            if "ai_provider" in payload:
+                raw_prov = str(payload.get("ai_provider") or "gemini").strip().lower()
+                if raw_prov in h3_compiler.AI_PROVIDER_PRESETS:
+                    cur["ai_provider"] = raw_prov
+            if "openai_base_url" in payload:
+                cur["openai_base_url"] = str(payload.get("openai_base_url") or "").strip().rstrip("/")
+            if "openai_model" in payload:
+                cur["openai_model"] = str(payload.get("openai_model") or "").strip()
+            if bool(payload.get("clear_openai_api_key")):
+                cur["openai_api_key"] = ""
+            elif "openai_api_key" in payload:
+                raw_oak = h3_compiler.sanitize_api_key(str(payload.get("openai_api_key") or ""))
+                if raw_oak and "•" not in raw_oak:
+                    cur["openai_api_key"] = raw_oak
 
             new_comfy_loras = str(Path(cur["comfy_models_dir"]) / "loras")
 

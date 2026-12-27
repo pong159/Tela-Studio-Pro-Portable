@@ -25,12 +25,12 @@
       }
     } catch {}
   </script>
-  <title>Tela Studio Pro v1.3.7 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
+  <title>Tela Studio Pro v1.3.8 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=1.3.7">
+  <link rel="stylesheet" href="/styles.css?v=1.3.8">
 </head>
 <body class="widescreen-fit">
   <!-- ================= TOP HEADER BAR ================= -->
@@ -805,6 +805,12 @@
             <button
               type="button"
               class="mini-btn stage-fs-btn"
+              id="btn-stage-ab-compare"
+              title="เปรียบเทียบผลงาน 2 ชิ้นแบบแบ่งครึ่งจอพร้อมป้ายค่า Settings"
+            >⚖️ เทียบ A/B</button>
+            <button
+              type="button"
+              class="mini-btn stage-fs-btn"
               id="btn-stage-fullframe"
               aria-pressed="false"
             >
@@ -1516,7 +1522,7 @@
     </div>
 
     <div class="hw-right-group">
-      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.7</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
+      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.8</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
     </div>
   </footer>
 
@@ -1582,12 +1588,35 @@
     </div>
 
     <form id="system-settings-form" action="/api/settings" method="POST" aria-labelledby="system-settings-title" class="sys-settings-form">
-      <!-- TAB 1: GEMINI API -->
+      <!-- TAB 1: AI PROVIDERS (GEMINI / NVIDIA BUILD / OPENROUTER / OLLAMA) -->
       <section id="sys-tab-panel-api" role="tabpanel" aria-labelledby="sys-tab-btn-api" class="sys-tab-panel">
         <div class="gemini-req-callout" id="sys-gemini-missing-notice" hidden>
-          <strong>⚠️ ยังไม่ได้ใส่คีย์:</strong> วางรหัส <strong>Google API Key</strong> (<code>AQ....</code> หรือ <code>AIzaSy...</code>) จาก Google AI Studio แล้วกด <strong>💾 บันทึก</strong> เพื่อใช้ปุ่ม <strong>✨ แปลงไทย → H3 Prompt</strong>
+          <strong>⚠️ ยังไม่ได้ใส่คีย์:</strong> วางรหัส API Key ของผู้ให้บริการที่เลือก (หรือเลือก <strong>Ollama</strong> ในเครื่อง) แล้วกด <strong>💾 บันทึก</strong> เพื่อใช้ปุ่ม <strong>✨ แปลงไทย → H3 Prompt</strong>
         </div>
 
+        <fieldset class="sys-field-group ai-provider-fieldset">
+          <legend class="mini-label">ผู้ให้บริการ AI คิดและแปลงพร้อมต์</legend>
+          <div class="ai-provider-grid">
+            <label class="ai-provider-pill" for="sys-ai-prov-gemini">
+              <input type="radio" id="sys-ai-prov-gemini" name="ai_provider" value="gemini" checked>
+              <span>✨ Google Gemini ★</span>
+            </label>
+            <label class="ai-provider-pill" for="sys-ai-prov-nvidia">
+              <input type="radio" id="sys-ai-prov-nvidia" name="ai_provider" value="nvidia">
+              <span>🟢 NVIDIA Build (ฟรี)</span>
+            </label>
+            <label class="ai-provider-pill" for="sys-ai-prov-openrouter">
+              <input type="radio" id="sys-ai-prov-openrouter" name="ai_provider" value="openrouter">
+              <span>🌐 OpenRouter</span>
+            </label>
+            <label class="ai-provider-pill" for="sys-ai-prov-ollama">
+              <input type="radio" id="sys-ai-prov-ollama" name="ai_provider" value="ollama">
+              <span>🦙 Ollama (Local ฟรี)</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div id="sys-gemini-fields-wrap">
         <div class="gemini-why-banner">
           <span>💡</span>
           <span><strong>ควรใช้คีย์ Gemini API:</strong> แปลงภาษาไทยเป็น H3 Prompt ได้สมบูรณ์แม่นยำกว่าโหมดออฟไลน์มาก วิเคราะห์ภาพอ้างอิงได้ และรองรับการทำคลิปหลายช็อต (Multi-Shot) เต็มรูปแบบ · 🔒 คีย์ของคุณเก็บไว้ในเครื่องเท่านั้น ไม่ถูกแชร์ให้ใคร ปลอดภัย 100%</span>
@@ -1646,6 +1675,76 @@
             </optgroup>
           </select>
           <span class="sys-help-text">หากรุ่นที่เลือกถูกจำกัดสิทธิ์สำหรับบัญชีใหม่ ระบบจะสลับไปใช้รุ่น Gemini 3.x Flash ที่พร้อมใช้งานให้อัตโนมัติ</span>
+        </div>
+        </div>
+
+        <div id="sys-openai-fields-wrap" hidden>
+          <div class="gemini-why-banner">
+            <span>🔌</span>
+            <span id="sys-openai-provider-hint">เชื่อมต่อมาตรฐาน OpenAI-Compatible (<code>/v1/chat/completions</code>) ใช้เป็นตัวเลือกหลักหรือสำรองเมื่อ Gemini ติดลิมิต · 🔒 คีย์เก็บไว้ในเครื่องเท่านั้น</span>
+          </div>
+
+          <div class="sys-field-group">
+            <label for="sys-openai-base-url" class="mini-label">API Base URL</label>
+            <input
+              type="url"
+              id="sys-openai-base-url"
+              name="openai_base_url"
+              class="mono"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="https://integrate.api.nvidia.com/v1"
+            >
+          </div>
+
+          <div class="sys-field-group" id="sys-openai-key-group">
+            <div class="sys-label-row">
+              <label for="sys-openai-api-key" class="mini-label" id="sys-openai-key-label">API Key</label>
+              <span class="lora-stat-pill mono" id="sys-stat-openai">ยังไม่ตั้งค่า</span>
+            </div>
+            <div class="sys-path-row gemini-key-row">
+              <input
+                type="password"
+                id="sys-openai-api-key"
+                name="openai_api_key"
+                class="mono"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="next"
+                aria-describedby="sys-openai-key-help"
+                placeholder="วาง API Key (เช่น nvapi-... หรือ sk-or-...)"
+              >
+              <button type="button" class="mini-btn" id="btn-toggle-sys-openai-key" aria-pressed="false" aria-label="แสดงรหัส API Key">👁 แสดง</button>
+              <button type="button" class="btn-add-emerald" id="btn-test-sys-openai-key">🧪 ทดสอบเชื่อมต่อ</button>
+              <button type="button" class="mini-btn" id="btn-clear-sys-openai-key" title="ล้างคีย์ที่บันทึกไว้" hidden>ล้างคีย์</button>
+            </div>
+            <div id="sys-openai-test-result" class="gemini-test-result" role="status" aria-live="polite" hidden></div>
+            <div class="sys-help-text sys-links-inline" id="sys-openai-key-help">
+              <a class="gemini-key-link" id="sys-openai-key-link" href="https://build.nvidia.com" target="_blank" rel="noopener noreferrer">🔑 รับคีย์ฟรีที่ NVIDIA Build ↗</a>
+            </div>
+          </div>
+
+          <div class="sys-field-group">
+            <div class="sys-label-row">
+              <label for="sys-openai-model" class="mini-label">ชื่อโมเดล AI (แนะนำโมเดล VL เพื่อส่องภาพอ้างอิงได้)</label>
+              <button type="button" class="res-help-btn" id="btn-refresh-openai-models" title="ดึงรายชื่อโมเดลที่พร้อมใช้งานจาก API">↻ ดึงรุ่นจาก API</button>
+            </div>
+            <input
+              type="text"
+              id="sys-openai-model"
+              name="openai_model"
+              class="mono"
+              list="sys-openai-models-datalist"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="qwen/qwen2.5-vl-72b-instruct"
+            >
+            <datalist id="sys-openai-models-datalist"></datalist>
+            <span class="sys-help-text">พิมพ์ชื่อโมเดลเองได้ หรือเลือกจากรายการแนะนำ / กด “↻ ดึงรุ่นจาก API”</span>
+          </div>
         </div>
       </section>
 
@@ -2767,6 +2866,52 @@
     </div>
   </dialog>
 
+  <!-- ================= A/B SPLIT-SCREEN COMPARE DIALOG ================= -->
+  <dialog id="ab-compare-dialog" class="studio-dialog ab-compare-dialog" closedby="any" aria-labelledby="ab-compare-title">
+    <div class="dialog-head">
+      <h1 id="ab-compare-title" class="dialog-title">⚖️ เปรียบเทียบผลงาน A / B</h1>
+      <div class="ab-sync-controls">
+        <button type="button" class="btn-add-emerald" id="btn-ab-play-toggle">▶ เล่นพร้อมกัน</button>
+        <button type="button" class="mini-btn" id="btn-ab-restart">↺ เริ่มต้น 0.0s</button>
+        <label class="ab-sync-check" for="chk-ab-sync-time">
+          <input type="checkbox" id="chk-ab-sync-time" checked>
+          <span>ซิงก์เวลา A↔B</span>
+        </label>
+        <form method="dialog">
+          <button type="submit" value="close" class="mini-btn" id="btn-close-ab-compare" aria-label="ปิดหน้าต่างเปรียบเทียบ">✕</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="ab-compare-grid">
+      <section class="ab-pane" aria-label="ผลงาน A">
+        <div class="ab-pane-bar">
+          <label for="ab-select-a" class="ab-pane-label">Clip A</label>
+          <select id="ab-select-a" class="studio-select compact"></select>
+        </div>
+        <div class="ab-media-box">
+          <div class="ab-media-badge mono" id="ab-badge-a">Clip A</div>
+          <video id="ab-video-a" controls loop playsinline preload="metadata" hidden></video>
+          <img id="ab-image-a" alt="ผลงาน A" hidden>
+        </div>
+        <div class="ab-meta-line mono" id="ab-meta-a">—</div>
+      </section>
+
+      <section class="ab-pane" aria-label="ผลงาน B">
+        <div class="ab-pane-bar">
+          <label for="ab-select-b" class="ab-pane-label">Clip B</label>
+          <select id="ab-select-b" class="studio-select compact"></select>
+        </div>
+        <div class="ab-media-box">
+          <div class="ab-media-badge mono" id="ab-badge-b">Clip B</div>
+          <video id="ab-video-b" controls loop playsinline preload="metadata" hidden></video>
+          <img id="ab-image-b" alt="ผลงาน B" hidden>
+        </div>
+        <div class="ab-meta-line mono" id="ab-meta-b">—</div>
+      </section>
+    </div>
+  </dialog>
+
   <!-- ================= SHARED CONCISE PARAMETER HELP POPOVER ================= -->
   <div id="param-help-popover" popover="auto" role="tooltip" class="param-help-popover">
     <div class="param-help-title" id="param-help-title"></div>
@@ -2774,7 +2919,7 @@
     <div class="param-help-rec" id="param-help-rec"></div>
   </div>
 
-  <script src="/i18n.js?v=1.3.7" defer></script>
-  <script src="/app.js?v=1.3.7" defer></script>
+  <script src="/i18n.js?v=1.3.8" defer></script>
+  <script src="/app.js?v=1.3.8" defer></script>
 </body>
 </html>

@@ -1,34 +1,34 @@
 {
-  "version": "1.3.7",
-  "published_at": "2026-12-26 15:01:23",
+  "version": "1.3.8",
+  "published_at": "2026-12-27 12:49:22",
   "notes_th": [
-    "📚 โหมด 'ปั่นคลิป' & กำหนดรอบ Batch อิสระ: ปั่นซ้ำสุ่ม Seed, ใส่หลายพร้อมต์เอง และ AI แตกคอนเซ็ปต์ไม่ซ้ำ",
-    "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet คุมท่าทาง/มุมกล้อง",
-    "⬇ โฉมใหม่หน้าดาวน์โหลดโมเดลกระชับไม่ตาลาย เพิ่มปุ่มโหลด SeedVR2 และ Viggle Remake Edit",
-    "⭐ ครบ 18 Presets พร้อมแถบชี้เป้าขั้นตอนถัดไปสำหรับมือใหม่ & กะพริบช่องใส่ไฟล์อัตโนมัติ",
-    "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์, เมนูตรวจสุขภาพเครื่อง และเช็คเวอร์ชั่นอัตโนมัติ",
-    "🎬 สุ่มไอเดียตามกำลังการ์ดจอ (สูงสุด 120s), แก้บัก TaoMate 2K กัน Error 13 และรองรับรูป .jfif/.bmp"
+    "🔌 รองรับ AI คิดและแปลงพร้อมต์หลายค่าย (Multi-Provider): Google Gemini, NVIDIA Build ฟรี, OpenRouter และ Ollama (Local ฟรีไม่ง้อเน็ต)",
+    "⚖️ เพิ่มหน้าต่างเปรียบเทียบผลงานแบบแบ่งครึ่งจอ (เทียบ A/B) เล่นวิดีโอซิงก์พร้อมกันได้ พร้อมป้ายบอกค่า Steps | Sampler | Spark | Seed",
+    "🎭 ป้องกันบั๊กโหมดสลับตัวละคร (Viggle Remake): บล็อกโมเดลผิดรุ่น/ไฟล์ไม่ครบ, ใช้ความละเอียด 0.38mp, ไม่ทับ --knots และสร้าง Prompt 6 หัวข้ออัตโนมัติ (รองรับ Vision ส่องรูป)",
+    "🔄 แก้บั๊กสลับชุดโมเดล (NVFP4 ↔ INT8 ↔ INT4 / INT4 + Plato) ให้แสดงปุ่มโหลดแยกตามฟอร์แมตจริง และซิงก์ช่อง Checkpoint / Quant ให้อัตโนมัติ",
+    "🎙️ ปรับปรุงความชัดเสียงพูดภาษาไทย: ส่งตาราง --knots ให้โมเดลตระกูล PikaFlex ฝังในตัว และล็อกค่า Qwen3-VL 32B ไม่ให้เด้งกลับเมื่อเลือก Preset มาตรฐาน",
+    "🛡️ เพิ่มระบบ Retry อัตโนมัติ + 3 ลิงก์สำรอง (GitHub / Raw / jsDelivr) ป้องกัน Error HTTP 503 ระหว่างกดอัปเดต UI"
   ],
   "notes_en": [
-    "📚 'ปั่นคลิป' Multi-Clip Batch & free Batch counter: random-Seed retakes, multi-prompt list, or AI concept expansion",
-    "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet pose/camera guide",
-    "⬇ Compact Model Download Center with 1-click SeedVR2 (3B/7B) & Viggle Remake Edit cards",
-    "⭐ 18 Built-in Presets with 1-line beginner Next-Step guide & automatic upload-slot highlight",
-    "🛠️ Smart Error Doctor button beside Render, System Health Check menu, and automatic version check",
-    "🎬 GPU-matched Random Idea duration (up to 120s), TaoMate 2K 4-Bit/VRAM guard, and .jfif/.bmp support"
+    "🔌 Multi-Provider AI prompt & director engine: Google Gemini, free NVIDIA Build API, OpenRouter, and free local Ollama",
+    "⚖️ New A/B Split-Screen Compare dialog with synced video playback and floating metadata badges (Steps | Sampler | Spark | Seed)",
+    "🎭 Hardened Viggle Remake character swap: blocks non-Swap checkpoints, validates guide video & char photo, preserves native 0.38mp & --knots, and generates 6-section Viggle prompts (with Vision)",
+    "🔄 Fixed model profile switching (NVFP4 ↔ INT8 ↔ INT4 / INT4 + Plato) with per-format download checks and automatic Checkpoint/Quant sync",
+    "🎙️ Improved Thai speech clarity: auto-applies PIKA_6STEP_KNOTS to Pika-baked checkpoints and preserves Qwen3-VL 32B across built-in presets",
+    "🛡️ Added automatic HTTP 503 retry + 3-mirror failover (raw.githubusercontent, github raw, jsDelivr) for reliable UI updates"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "6b6a41fd1042f361b244cf5eb0c7b797c87e43aae6a0d25d32e5273068f2fb1e",
-      "size": 437932
+      "sha256": "5678841e0ea68cc2de5183a6243da1c4a62d2ab8295bd7f47c6343c1c49ae571",
+      "size": 451831
     },
     {
       "path": "studio/h3_compiler.py",
       "remote": "studio/h3_compiler.py",
-      "sha256": "0df8f79989a03211b3e2cde4a7761d95546ca99aa22e3f0eb43b464a0dd8a3bb",
-      "size": 135457
+      "sha256": "2959b59ca2da549d631d42554fdc76a9b821fb0d4a4c48db6b600a82fa38401d",
+      "size": 157188
     },
     {
       "path": "studio/metadata_bridge.py",
@@ -39,8 +39,8 @@
     {
       "path": "studio/model_downloader.py",
       "remote": "studio/model_downloader.py",
-      "sha256": "856d81063878ee8b4f79403cd85c52a2ef4e787d195f641b57800ee97966548c",
-      "size": 72236
+      "sha256": "538532dda772aca3d140c64b87f4f15398c7ec3cd59c68c90010ed79be3a17b5",
+      "size": 73577
     },
     {
       "path": "studio/two_stage_runner.py",
@@ -63,26 +63,26 @@
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "f7e9d2f9e20d911c45f5a04c184ba2e43a5e10d88c97528c4823131b819136d4",
-      "size": 183060
+      "sha256": "dac658442afa5790fde17b021b05677d69692e3b310cbbe7a74f01732d9dd2bb",
+      "size": 191268
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "b6f1facad6d03a4846d0befde7265afd8be3a5ee8e93c511765af27b2c2fff49",
-      "size": 788027
+      "sha256": "2a0bb790388c0140c455aa0e5a1a4a48c80987666afc427543235eb42942192d",
+      "size": 817926
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "b6a8f76dab50ccc209e7072f3f84ddf6298e5a4c2fb7ad3944b4e6e6be08cf59",
-      "size": 175561
+      "sha256": "2a5d591cd7b31bdcdfade3aee74b9ceba1b10fd1f02225901820a9742f1ee33e",
+      "size": 179022
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "8093ce1c2a4337e71250784ca049a70c3a64fd3ea8b748914efa10ddc4ea70c3",
-      "size": 176897
+      "sha256": "f8b2b7a6b523449c23b17ab7f969a45f93796d236b6fa97d6f9eeb331acba19b",
+      "size": 177907
     },
     {
       "path": "studio/static/donation/coffee_cup.png",

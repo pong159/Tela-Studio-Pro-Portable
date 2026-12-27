@@ -60,7 +60,24 @@ def _find_existing_file(rel_subpath: str, roots: list[Path], alt_names: tuple[st
     return None
 
 
-def _find_any_matching_checkpoint(roots: list[Path], keywords: tuple[str, ...], exclude: tuple[str, ...] = ()) -> Path | None:
+def _checkpoint_matches_profile_tier(filename: str, prof: str) -> bool:
+    low = (filename or "").lower()
+    p = (prof or "").strip().lower()
+    if p == "nvfp4":
+        return "nvfp4" in low
+    if p in {"int4", "int4_plato"}:
+        return "int4" in low and "nvfp4" not in low
+    if p == "int8":
+        return not any(tok in low for tok in ("nvfp4", "int4", "fp4", "w4a4"))
+    return True
+
+
+def _find_any_matching_checkpoint(
+    roots: list[Path],
+    keywords: tuple[str, ...],
+    exclude: tuple[str, ...] = (),
+    prof_filter: str = "",
+) -> Path | None:
     for root in roots:
         dm = root / "diffusion_models"
         if not dm.is_dir():
@@ -70,6 +87,8 @@ def _find_any_matching_checkpoint(roots: list[Path], keywords: tuple[str, ...], 
             if f.stat().st_size < 1024 * 1024 * 100:
                 continue
             if any(ex in low for ex in exclude):
+                continue
+            if prof_filter and not _checkpoint_matches_profile_tier(low, prof_filter):
                 continue
             if any(kw in low for kw in keywords):
                 return f
@@ -219,6 +238,37 @@ def build_model_catalog(
             "alt_names": (),
         },
     ]
+    te_alt_names_by_prof = {
+        "nvfp4": (),
+        "int8": ("qwen3vl_32b_minimax_h3_bf16.safetensors",),
+        "int4": (),
+        "int4_plato": (),
+    }
+    fl2va_alt_names_by_prof = {
+        "nvfp4": ("minimax_h3_fl2va_nvfp4.safetensors",),
+        "int8": ("minimax_h3_fl2va_pruned_bf16.safetensors",),
+        "int4": ("minimax_h3_fl2va_int4.safetensors",),
+        "int4_plato": ("minimax_h3_fl2va_int4.safetensors",),
+    }
+    img_alt_names_by_prof = {
+        "nvfp4": ("minimax_h3_image_nvfp4.safetensors",),
+        "int8": ("minimax_h3_image_pruned_bf16.safetensors",),
+        "int4": ("minimax_h3_image_int4.safetensors",),
+        "int4_plato": ("minimax_h3_image_int4.safetensors",),
+    }
+    viggle_swap_alt_by_prof = {
+        "nvfp4": ("viggle_remake_swap_nvfp4.safetensors",),
+        "int8": ("viggle_remake_swap_pruned_bf16.safetensors",),
+        "int4": ("viggle_remake_swap_int4.safetensors",),
+        "int4_plato": ("viggle_remake_swap_int4.safetensors",),
+    }
+    viggle_edit_alt_by_prof = {
+        "nvfp4": ("viggle_remake_edit_nvfp4.safetensors",),
+        "int8": ("viggle_remake_edit_pruned_bf16.safetensors",),
+        "int4": ("viggle_remake_edit_int4.safetensors",),
+        "int4_plato": ("viggle_remake_edit_int4.safetensors",),
+    }
+
     req_te_entry = (
         {
             "id": "req_text_encoder",
@@ -231,7 +281,6 @@ def build_model_catalog(
             "desc_th": "ตัวอ่าน Prompt และภาพอ้างอิงขนาดกะทัดรัด (ประหยัดพื้นที่ดิสก์กว่า 10 GB โหลดไวขึ้น 4 เท่า · หากมี Qwen3-VL 32B ในเครื่องอยู่แล้วถือว่าพร้อมใช้ทันที)",
             "desc_en": "Compact 4.3 GB Qwen3-VL 2B + 42 MB Plato Key projection (4× faster cold prompt encode; any installed Qwen3-VL 32B also satisfies this).",
             "gated": False,
-            "accept_any_h3_te": True,
             "files": plato_2b_files,
         }
         if prof == "int4_plato"
@@ -243,21 +292,15 @@ def build_model_catalog(
             "short_en": f"3. Qwen3-VL 32B ({prof_label})",
             "title_th": f"3. {te_file[3]}",
             "title_en": f"3. {te_file[3]}",
-            "desc_th": "สมองหลักสำหรับตีความคำสั่ง Prompt และวิเคราะห์ใบหน้าจากภาพอ้างอิง (มีรุ่นใดรุ่นหนึ่งหรือชุด Plato Key ถือว่าพร้อมใช้ทันที)",
-            "desc_en": "Multimodal text & vision encoder for prompts and reference images (any installed Qwen3-VL 32B or Plato Key pair satisfies this).",
+            "desc_th": "สมองหลัก 32B เต็มพิกัดตรงตามฟอร์แมตชุดโมเดลที่เลือก (หากมีชุด Plato Key อยู่แล้ว สามารถกดโหลดเฉพาะข้อ 4 ได้เลยครับ)",
+            "desc_en": "Full 32B multimodal encoder matching your selected format profile (if Plato Key is installed, you can download item 4 alone).",
             "gated": False,
-            "accept_any_h3_te": True,
             "files": [
                 {
                     "rel_path": te_file[0],
                     "url": te_file[1],
                     "approx_bytes": te_file[2],
-                    "alt_names": (
-                        "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
-                        "qwen3vl_32b_minimax_h3_int4.safetensors",
-                        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-                        "qwen3vl_32b_minimax_h3_bf16.safetensors",
-                    ),
+                    "alt_names": te_alt_names_by_prof.get(prof, ()),
                 }
             ],
         }
@@ -427,10 +470,10 @@ def build_model_catalog(
             "id": "opt_fl2va_bundle",
             "category": "optional",
             "group": "video",
-            "short_th": "🎞️ FL2VA / T2V & ต่อคลิป",
-            "short_en": "🎞️ FL2VA / T2V & Extend",
-            "title_th": "🎞️ ชุดโหมดคีย์เฟรมต้น-จบ & ต่อความยาวคลิป (FL2VA / T2V + LoRA 4/8-Step)",
-            "title_en": "🎞️ First/Last Keyframe & Video Extend Pack (FL2VA / T2V + 4/8-Step LoRAs)",
+            "short_th": f"🎞️ FL2VA / T2V ({prof_label})",
+            "short_en": f"🎞️ FL2VA / T2V ({prof_label})",
+            "title_th": f"🎞️ ชุดโหมดคีย์เฟรมต้น-จบ & ต่อความยาวคลิป (FL2VA / T2V · {prof_label})",
+            "title_en": f"🎞️ First/Last Keyframe & Video Extend Pack (FL2VA / T2V · {prof_label})",
             "desc_th": "สำหรับแท็บ FL2VA,T2V (กำหนดภาพเฟรมแรก-เฟรมจบ, ทำคลิปลูปเนียน และฟีเจอร์ใหม่ --extend ต่อความยาวคลิป)",
             "desc_en": "For FL2VA/T2V tab: first/last frame transitions, seamless loops, and seamless --extend video continuation.",
             "gated": False,
@@ -439,12 +482,7 @@ def build_model_catalog(
                     "rel_path": fl2va_file[0],
                     "url": fl2va_file[1],
                     "approx_bytes": fl2va_file[2],
-                    "alt_names": (
-                        "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-                        "minimax-h3-fl2va-int4.safetensors",
-                        "minimax-h3-fl2va-nvfp4.safetensors",
-                        "minimax_h3_fl2va_nvfp4.safetensors",
-                    ),
+                    "alt_names": fl2va_alt_names_by_prof.get(prof, ()),
                 },
                 {
                     "rel_path": "loras/anyflow2_h3_t2va_33b_4step_bf16.safetensors",
@@ -516,10 +554,10 @@ def build_model_catalog(
             "id": "opt_h3_image_bundle",
             "category": "optional",
             "group": "image",
-            "short_th": "🖼️ H3-Image ภาพนิ่ง 16MP",
-            "short_en": "🖼️ H3-Image 16MP Pack",
-            "title_th": "🖼️ ชุดเจนภาพนิ่งความละเอียดสูง 16.8 MP (MiniMax H3-Image + Ostris 2D VAE)",
-            "title_en": "🖼️ 16.8 MP High-Res Still Image Pack (MiniMax H3-Image + Ostris 2D VAE)",
+            "short_th": f"🖼️ H3-Image 16MP ({prof_label})",
+            "short_en": f"🖼️ H3-Image 16MP ({prof_label})",
+            "title_th": f"🖼️ ชุดเจนภาพนิ่งความละเอียดสูง 16.8 MP (MiniMax H3-Image · {prof_label})",
+            "title_en": f"🖼️ 16.8 MP High-Res Still Image Pack (MiniMax H3-Image · {prof_label})",
             "desc_th": "สำหรับสร้างภาพนิ่งตัวละครคมชัดระดับโปสเตอร์ 16.8 ล้านพิกเซล พร้อม Ostris Image VAE ลดอาการภาพเป็นวุ้น",
             "desc_en": "Native 16.82 MP still image checkpoint paired with Ostris FP16 2D Image VAE.",
             "gated": False,
@@ -528,12 +566,7 @@ def build_model_catalog(
                     "rel_path": img_file[0],
                     "url": img_file[1],
                     "approx_bytes": img_file[2],
-                    "alt_names": (
-                        "minimax_h3_image_pruned_int8_convrot.safetensors",
-                        "minimax-h3-image-int4.safetensors",
-                        "minimax-h3-image-nvfp4.safetensors",
-                        "minimax_h3_image_nvfp4.safetensors",
-                    ),
+                    "alt_names": img_alt_names_by_prof.get(prof, ()),
                 },
                 {
                     "rel_path": "vae/ostris_h3_image_vae_fp16.safetensors",
@@ -662,10 +695,10 @@ def build_model_catalog(
             "id": "opt_viggle_remake",
             "category": "optional",
             "group": "video",
-            "short_th": "🎭 Viggle สลับตัวละคร",
-            "short_en": "🎭 Viggle Character Swap",
-            "title_th": "🎭 โมเดลสลับตัวละครตามคลิปต้นแบบ (Viggle Remake Swap)",
-            "title_en": "🎭 Character Swap Model (Viggle Remake Swap)",
+            "short_th": f"🎭 Viggle สลับตัวละคร ({prof_label})",
+            "short_en": f"🎭 Viggle Swap ({prof_label})",
+            "title_th": f"🎭 โมเดลสลับตัวละครตามคลิปต้นแบบ (Viggle Remake Swap · {prof_label})",
+            "title_en": f"🎭 Character Swap Model (Viggle Remake Swap · {prof_label})",
             "desc_th": "สำหรับฟีเจอร์ Viggle Remake สลับคนในคลิปไกด์เป็นตัวละครจากภาพเรฟใน 6 สเต็ป",
             "desc_en": "Dedicated 6-step Viggle Remake character-sheet video swap checkpoint.",
             "gated": False,
@@ -674,11 +707,7 @@ def build_model_catalog(
                     "rel_path": viggle_file[0],
                     "url": viggle_file[1],
                     "approx_bytes": viggle_file[2],
-                    "alt_names": (
-                        "viggle_remake_swap_pruned_int8_convrot.safetensors",
-                        "viggle-remake-swap-int4.safetensors",
-                        "viggle-remake-swap-nvfp4.safetensors",
-                    ),
+                    "alt_names": viggle_swap_alt_by_prof.get(prof, ()),
                 }
             ],
         },
@@ -686,10 +715,10 @@ def build_model_catalog(
             "id": "opt_viggle_edit",
             "category": "optional",
             "group": "video",
-            "short_th": "✂️ Viggle Edit แก้/ลบในคลิป",
-            "short_en": "✂️ Viggle Remake Edit",
-            "title_th": "✂️ โมเดลสั่งลบ/แก้ไขวัตถุในคลิปวิดีโอ (Viggle Remake Edit)",
-            "title_en": "✂️ Video Object Removal & Editing Model (Viggle Remake Edit)",
+            "short_th": f"✂️ Viggle Edit ({prof_label})",
+            "short_en": f"✂️ Viggle Edit ({prof_label})",
+            "title_th": f"✂️ โมเดลสั่งลบ/แก้ไขวัตถุในคลิปวิดีโอ (Viggle Remake Edit · {prof_label})",
+            "title_en": f"✂️ Video Object Removal & Editing Model (Viggle Remake Edit · {prof_label})",
             "desc_th": "สำหรับสั่งลบวัตถุ เปลี่ยนฉาก หรือแก้ไขรายละเอียดในคลิปวิดีโอพร้อมปักหมุดเฟรม (--pins) ใน 6 สเต็ป",
             "desc_en": "Dedicated 6-step Viggle Remake Edit checkpoint for removing objects or editing video clips with pinned keyframes.",
             "gated": False,
@@ -698,11 +727,7 @@ def build_model_catalog(
                     "rel_path": viggle_edit_file[0],
                     "url": viggle_edit_file[1],
                     "approx_bytes": viggle_edit_file[2],
-                    "alt_names": (
-                        "viggle_remake_edit_pruned_int8_convrot.safetensors",
-                        "viggle-remake-edit-int4.safetensors",
-                        "viggle-remake-edit-nvfp4.safetensors",
-                    ),
+                    "alt_names": viggle_edit_alt_by_prof.get(prof, ()),
                 }
             ],
         },
@@ -779,11 +804,17 @@ def build_model_catalog(
         return []
 
     any_valid_h3_te_locs = _find_any_valid_h3_te()
+    any_valid_ref2va_ckpt = _find_any_matching_checkpoint(
+        roots,
+        ("ref2va", "singularity", "denomix", "omniref", "hybrid_fl2va_ref2va"),
+        exclude=("relayvsr", "seedvr", "ideogram"),
+    )
 
     catalog_out = []
     req_ready_count = 0
     req_total_count = 0
     req_missing_bytes = 0
+    shared_req_ready_map: dict[str, bool] = {}
 
     for item in raw_items:
         files_out = []
@@ -793,7 +824,16 @@ def build_model_catalog(
         found_locations: list[str] = []
 
         any_kw = item.get("any_ckpt_keywords")
-        fallback_ckpt = _find_any_matching_checkpoint(roots, any_kw, exclude=("relayvsr", "seedvr", "ideogram")) if any_kw else None
+        fallback_ckpt = (
+            _find_any_matching_checkpoint(
+                roots,
+                any_kw,
+                exclude=("relayvsr", "seedvr", "ideogram"),
+                prof_filter=prof,
+            )
+            if any_kw
+            else None
+        )
 
         for f_entry in item["files"]:
             approx_b = int(f_entry["approx_bytes"])
@@ -820,12 +860,8 @@ def build_model_catalog(
                 }
             )
 
-        if not all_installed and item.get("accept_any_h3_te") and any_valid_h3_te_locs:
-            all_installed = True
-            item_missing_bytes = 0
-            found_locations = list(any_valid_h3_te_locs)
-
         if item["category"] == "required":
+            shared_req_ready_map[item["id"]] = all_installed
             req_total_count += 1
             if all_installed:
                 req_ready_count += 1
@@ -855,6 +891,15 @@ def build_model_catalog(
             }
         )
 
+    any_workable_ready = (
+        bool(shared_req_ready_map.get("req_video_vae"))
+        and bool(shared_req_ready_map.get("req_audio_vae"))
+        and bool(shared_req_ready_map.get("req_fast_loras"))
+        and bool(shared_req_ready_map.get("req_taeh3_preview"))
+        and bool(any_valid_h3_te_locs)
+        and (any_valid_ref2va_ckpt is not None)
+    )
+
     return {
         "profile": prof,
         "recommended_profile": detect_recommended_profile(gpu_cc=gpu_cc),
@@ -862,6 +907,7 @@ def build_model_catalog(
         "comfy_dir": str(comfy_models_dir) if (use_comfy and comfy_models_dir) else "",
         "use_comfy": use_comfy,
         "required_ready": req_ready_count == req_total_count,
+        "any_workable_ready": any_workable_ready,
         "required_ready_count": req_ready_count,
         "required_total_count": req_total_count,
         "required_missing_gb": round(req_missing_bytes / 1e9, 2),

@@ -165,6 +165,12 @@
       has_gemini_api_key: false,
       gemini_key_masked: "",
       gemini_model: "gemini-3.5-flash",
+      ai_provider: "gemini",
+      openai_base_url: "",
+      openai_model: "",
+      has_openai_api_key: false,
+      openai_key_masked: "",
+      has_active_ai_key: false,
       ui_language: "th",
       ui_theme: "",
       ui_font_scale: 1.0,
@@ -811,45 +817,127 @@
   // -------------------------------------------------------------------------
   // Mode Tabs (Ref2VA Studio / T2V & FL2VA / Image: H3-Image & Ideogram 4.6)
   // -------------------------------------------------------------------------
+  function getPreferredQuantTier(profOverride = "") {
+    const p = String(
+      profOverride || state.systemSettings.download_profile || state.downloadCatalog?.profile || ""
+    )
+      .trim()
+      .toLowerCase();
+    if (p === "int8") return "INT8";
+    if (p === "nvfp4") return "NVFP4";
+    if (p === "int4" || p === "int4_plato") return "INT4";
+    return "";
+  }
+
+  function getCheckpointQuantTier(c) {
+    const fmt = String(c?.format || "").toUpperCase();
+    const low = String(c?.name || "").toLowerCase();
+    if (fmt === "NVFP4" || low.includes("nvfp4")) return "NVFP4";
+    if (fmt === "INT4" || fmt === "W4A4" || low.includes("int4")) return "INT4";
+    return "INT8";
+  }
+
+  function pickPreferredCheckpointFromPool(pool, forceTier = "") {
+    const list = Array.isArray(pool) ? pool.filter(Boolean) : [];
+    if (!list.length) return null;
+    const tier = forceTier || getPreferredQuantTier();
+    if (tier) {
+      const hit = list.find((c) => getCheckpointQuantTier(c) === tier);
+      if (hit) return hit;
+    }
+    return list[0];
+  }
+
   function findIdeogramCheckpoint() {
     return state.checkpoints.find((c) => isIdeogramCheckpointObj(c)) || null;
   }
 
-  function findViggleCheckpoint(wantEdit = false) {
+  function findViggleCheckpoint(wantEdit = false, forceTier = "") {
+    const allVig = state.checkpoints.filter((c) => /viggle/i.test(c.name || ""));
+    if (!allVig.length) return null;
     if (wantEdit) {
-      return (
-        state.checkpoints.find((c) => /viggle.*edit.*nvfp4/i.test(c.name || "")) ||
-        state.checkpoints.find((c) => /viggle.*edit.*int4/i.test(c.name || "")) ||
-        state.checkpoints.find((c) => /viggle.*edit/i.test(c.name || "")) ||
-        state.checkpoints.find((c) => /viggle.*nvfp4/i.test(c.name || "")) ||
-        state.checkpoints.find((c) => /viggle.*int4/i.test(c.name || "")) ||
-        state.checkpoints.find((c) => /viggle/i.test(c.name || "")) ||
-        null
-      );
+      const editPool = allVig.filter((c) => /edit/i.test(c.name || ""));
+      return pickPreferredCheckpointFromPool(editPool, forceTier);
     }
-    return (
-      state.checkpoints.find((c) => /viggle(?!.*edit).*nvfp4/i.test(c.name || "")) ||
-      state.checkpoints.find((c) => /viggle(?!.*edit).*int4/i.test(c.name || "")) ||
-      state.checkpoints.find((c) => /viggle(?!.*edit)/i.test(c.name || "")) ||
-      state.checkpoints.find((c) => /viggle/i.test(c.name || "")) ||
-      null
-    );
+    const swapPool = allVig.filter((c) => !/edit/i.test(c.name || ""));
+    return pickPreferredCheckpointFromPool(swapPool, forceTier);
   }
 
   function syncViggleMissingBox() {
     const missBox = $("#viggle-missing-box");
     if (!missBox) return;
     const remOn = Boolean($("#chk-remake-mode")?.checked);
-    const hasViggle = Boolean(findViggleCheckpoint());
+    const curCkptLow = ($("#checkpoint-select")?.value || "").toLowerCase();
+    const isEditSelected = curCkptLow.includes("viggle") && curCkptLow.includes("edit");
+    const hasViggle = isEditSelected || Boolean(findViggleCheckpoint(false));
     missBox.hidden = !(remOn && !hasViggle);
   }
 
-  function findH3ImageCheckpoint() {
-    return (
-      state.checkpoints.find((c) => c.capabilities && !c.capabilities.video && !isIdeogramCheckpointObj(c)) ||
-      state.checkpoints.find((c) => /h3[_-]?image/i.test(c.name || "") && !isIdeogramCheckpointObj(c)) ||
-      null
+  function findH3ImageCheckpoint(forceTier = "") {
+    const imgPool = state.checkpoints.filter(
+      (c) =>
+        !isIdeogramCheckpointObj(c) &&
+        ((c.capabilities && !c.capabilities.video) || /h3[_-]?image/i.test(c.name || ""))
     );
+    return pickPreferredCheckpointFromPool(imgPool, forceTier);
+  }
+
+  function findBestH3VideoCheckpoint(wantTab = "ref2va", forceTier = "") {
+    const vidPool = state.checkpoints.filter(
+      (c) =>
+        !isIdeogramCheckpointObj(c) &&
+        !/viggle/i.test(c.name || "") &&
+        !/h3[_-]?image/i.test(c.name || "") &&
+        (!c.capabilities || c.capabilities.video !== false)
+    );
+    if (!vidPool.length) return null;
+    if (wantTab === "t2v") {
+      const flPool = vidPool.filter((c) => /fl2va|hybrid/i.test(c.name || ""));
+      if (flPool.length) return pickPreferredCheckpointFromPool(flPool, forceTier);
+    } else {
+      const refPool = vidPool.filter((c) => /singularity_ref2va|denomix_ref2va|ref2va|omniref/i.test(c.name || ""));
+      if (refPool.length) return pickPreferredCheckpointFromPool(refPool, forceTier);
+    }
+    return pickPreferredCheckpointFromPool(vidPool, forceTier);
+  }
+
+  function syncWorkspaceCheckpointToProfile(profOverride = "", { silent = false } = {}) {
+    const tier = getPreferredQuantTier(profOverride);
+    if (!tier || !state.checkpoints.length) return false;
+    const ckptSel = $("#checkpoint-select");
+    if (!ckptSel) return false;
+    const curName = ckptSel.value || "";
+    const curObj = state.checkpoints.find((c) => c.name === curName);
+    if (curObj && isIdeogramCheckpointObj(curObj)) return false;
+    if (curObj && getCheckpointQuantTier(curObj) === tier) return false;
+
+    const low = curName.toLowerCase();
+    let replacement = null;
+    if (/viggle/i.test(low) || Boolean($("#chk-remake-mode")?.checked)) {
+      replacement = findViggleCheckpoint(/edit/i.test(low), tier);
+    } else if (state.tab === "image" || /h3[_-]?image/i.test(low)) {
+      replacement = findH3ImageCheckpoint(tier);
+    } else if (state.tab === "t2v" || (/fl2va/i.test(low) && !/ref2va/i.test(low))) {
+      replacement = findBestH3VideoCheckpoint("t2v", tier);
+    } else {
+      replacement = findBestH3VideoCheckpoint("ref2va", tier);
+    }
+    if (!replacement || getCheckpointQuantTier(replacement) !== tier || replacement.name === curName) {
+      return false;
+    }
+    ckptSel.value = replacement.name;
+    if ($("#quant-select")) {
+      $("#quant-select").value = tier === "INT8" ? "int8" : "auto";
+    }
+    updateCheckpointBadges();
+    applySmartLoraPairingForCheckpoint({ silent: true });
+    if (typeof saveWorkspacePreferencesSoon === "function") {
+      saveWorkspacePreferencesSoon();
+    }
+    if (!silent) {
+      appendLogLine(`🔄 สลับโมเดลหลักตามชุดโปรไฟล์ (${tier}) → "${replacement.name}" เรียบร้อยแล้ว`);
+    }
+    return true;
   }
 
   function syncImageEngineBoxes() {
@@ -1007,6 +1095,7 @@
 
   $("#plato-mode-select")?.addEventListener("change", () => {
     syncPlatoPromoVisibility();
+    scheduleSaveWorkspacePreferences();
   });
 
   function populateControlnetSelect() {
@@ -1101,9 +1190,7 @@
         renderLoraRows();
         syncImageEngineBoxes();
       } else if (curObj && curObj.capabilities && !curObj.capabilities.video) {
-        const vidCkpt =
-          state.checkpoints.find((c) => c.capabilities?.video && (tab === "t2v" ? c.name.toLowerCase().includes("fl2va") : c.name.toLowerCase().includes("ref2va"))) ||
-          state.checkpoints.find((c) => c.capabilities?.video);
+        const vidCkpt = findBestH3VideoCheckpoint(tab) || state.checkpoints.find((c) => c.capabilities?.video);
         if (vidCkpt) $("#checkpoint-select").value = vidCkpt.name;
         if (tab === "ref2va") {
           $("#sampler-select").value = "lcm";
@@ -2950,8 +3037,149 @@
     }
   }
 
+  const AI_PROVIDER_DEFAULTS = {
+    nvidia: {
+      label: "NVIDIA Build API (ฟรี)",
+      baseUrl: "https://integrate.api.nvidia.com/v1",
+      defaultModel: "qwen/qwen2.5-vl-72b-instruct",
+      requiresKey: true,
+      keyUrl: "https://build.nvidia.com",
+      keyLinkText: "🔑 รับคีย์ฟรีที่ NVIDIA Build ↗",
+      keyPlaceholder: "วาง API Key (ขึ้นต้นด้วย nvapi-...)",
+      hintHtml:
+        "เชื่อมต่อ <strong>NVIDIA Build API (ฟรี)</strong> — มีโมเดล VL อย่าง Qwen 2.5 VL / Llama 3.2 Vision / Nemotron ใช้ส่องภาพอ้างอิงและคิดพร้อมต์ฟรี · 🔒 คีย์เก็บไว้ในเครื่องเท่านั้น",
+      suggestedModels: [
+        "qwen/qwen2.5-vl-72b-instruct",
+        "meta/llama-3.2-90b-vision-instruct",
+        "nvidia/llama-3.3-nemotron-super-49b-v1",
+        "deepseek-ai/deepseek-r1",
+        "moonshotai/kimi-k2-instruct",
+        "meta/llama-3.3-70b-instruct",
+      ],
+    },
+    openrouter: {
+      label: "OpenRouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      defaultModel: "qwen/qwen2.5-vl-72b-instruct:free",
+      requiresKey: true,
+      keyUrl: "https://openrouter.ai/keys",
+      keyLinkText: "🔑 รับคีย์ OpenRouter ↗",
+      keyPlaceholder: "วาง API Key (ขึ้นต้นด้วย sk-or-...)",
+      hintHtml:
+        "เชื่อมต่อ <strong>OpenRouter</strong> — เลือกได้ทั้งโมเดลฟรี (<code>:free</code>) และโมเดลพรีเมียมทุกค่ายในคีย์เดียว · 🔒 คีย์เก็บไว้ในเครื่องเท่านั้น",
+      suggestedModels: [
+        "qwen/qwen2.5-vl-72b-instruct:free",
+        "google/gemini-2.5-flash",
+        "deepseek/deepseek-chat-v3-0324:free",
+        "meta-llama/llama-3.3-70b-instruct:free",
+      ],
+    },
+    ollama: {
+      label: "Ollama (Local ฟรี)",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      defaultModel: "qwen2.5vl:7b",
+      requiresKey: false,
+      keyUrl: "https://ollama.com",
+      keyLinkText: "🦙 ดาวน์โหลด Ollama (รันฟรีบนเครื่อง 100%) ↗",
+      keyPlaceholder: "ไม่ต้องใส่ API Key สำหรับ Ollama ในเครื่อง",
+      hintHtml:
+        "เชื่อมต่อ <strong>Ollama ในเครื่อง</strong> — ทำงานออฟไลน์ฟรี 100% ไม่ง้อเน็ต ไม่จำกัดโควต้า (เปิดโปรแกรม Ollama ทิ้งไว้แล้วกดทดสอบได้เลย)",
+      suggestedModels: ["qwen2.5vl:7b", "qwen3:8b", "llama3.2-vision:11b", "gemma3:12b"],
+    },
+  };
+
+  function getSelectedAiProvider() {
+    const checked = document.querySelector('input[name="ai_provider"]:checked');
+    const v = (checked?.value || state.systemSettings.ai_provider || "gemini").toLowerCase();
+    return ["gemini", "nvidia", "openrouter", "ollama"].includes(v) ? v : "gemini";
+  }
+
+  function setOpenAiTestResult(msg, variant = "") {
+    const box = $("#sys-openai-test-result");
+    if (!box) return;
+    if (!msg) {
+      box.hidden = true;
+      box.textContent = "";
+      box.className = "gemini-test-result";
+      return;
+    }
+    box.className = "gemini-test-result" + (variant ? ` is-${variant}` : "");
+    box.textContent = msg;
+    box.hidden = false;
+  }
+
+  function syncAiProviderPanelUI(prov, { applyDefaults = false, cfg = state.systemSettings } = {}) {
+    const activeProv = ["gemini", "nvidia", "openrouter", "ollama"].includes(prov) ? prov : "gemini";
+    const gemWrap = $("#sys-gemini-fields-wrap");
+    const oaWrap = $("#sys-openai-fields-wrap");
+    if (gemWrap) gemWrap.hidden = activeProv !== "gemini";
+    if (oaWrap) oaWrap.hidden = activeProv === "gemini";
+
+    const r = document.querySelector(`input[name="ai_provider"][value="${activeProv}"]`);
+    if (r && !r.checked) r.checked = true;
+
+    if (activeProv === "gemini") return;
+
+    const meta = AI_PROVIDER_DEFAULTS[activeProv];
+    const baseInp = $("#sys-openai-base-url");
+    const keyInp = $("#sys-openai-api-key");
+    const keyGroup = $("#sys-openai-key-group");
+    const keyLbl = $("#sys-openai-key-label");
+    const keyLink = $("#sys-openai-key-link");
+    const hintEl = $("#sys-openai-provider-hint");
+    const modelInp = $("#sys-openai-model");
+    const dl = $("#sys-openai-models-datalist");
+    const statEl = $("#sys-stat-openai");
+    const clrBtn = $("#btn-clear-sys-openai-key");
+
+    if (hintEl) hintEl.innerHTML = meta.hintHtml;
+    if (keyLink) {
+      keyLink.href = meta.keyUrl;
+      keyLink.textContent = meta.keyLinkText;
+    }
+    if (keyLbl) {
+      keyLbl.textContent = meta.requiresKey ? `API Key (${meta.label})` : "API Key (ไม่บังคับ)";
+    }
+    if (keyGroup) keyGroup.hidden = false;
+    if (baseInp) {
+      if (applyDefaults || !baseInp.value.trim()) baseInp.value = meta.baseUrl;
+      baseInp.placeholder = meta.baseUrl;
+    }
+    if (modelInp) {
+      if (applyDefaults || !modelInp.value.trim()) modelInp.value = meta.defaultModel;
+      modelInp.placeholder = meta.defaultModel;
+    }
+    if (keyInp) {
+      const hasOaKey = Boolean(cfg?.has_openai_api_key);
+      keyInp.placeholder = !meta.requiresKey
+        ? meta.keyPlaceholder
+        : hasOaKey
+        ? `บันทึกคีย์ไว้แล้ว (${cfg.openai_key_masked}) — วางคีย์ใหม่หากต้องการเปลี่ยน`
+        : meta.keyPlaceholder;
+      keyInp.classList.toggle("is-token-saved", meta.requiresKey && hasOaKey);
+    }
+    if (clrBtn) clrBtn.hidden = !(meta.requiresKey && cfg?.has_openai_api_key);
+    if (statEl) {
+      const ready = !meta.requiresKey || Boolean(cfg?.has_openai_api_key);
+      statEl.className = "lora-stat-pill mono " + (ready ? "is-ok" : "");
+      statEl.textContent = !meta.requiresKey
+        ? "✓ พร้อมใช้ (Local ฟรี)"
+        : cfg?.has_openai_api_key
+        ? `✓ ตั้งค่าคีย์แล้ว (${cfg.openai_key_masked})`
+        : "ยังไม่ตั้งค่าคีย์";
+    }
+    if (dl) {
+      dl.innerHTML = "";
+      for (const m of meta.suggestedModels) {
+        const opt = document.createElement("option");
+        opt.value = m;
+        dl.appendChild(opt);
+      }
+    }
+  }
+
   function syncGeminiKeyAlertUI(cfg = state.systemSettings) {
-    const hasKey = Boolean(cfg?.has_gemini_api_key);
+    const hasKey = Boolean(cfg?.has_active_ai_key || cfg?.has_gemini_api_key);
     const masked = cfg?.gemini_key_masked || "";
     const banner = $("#gemini-missing-banner");
     if (banner) banner.hidden = true;
@@ -3286,6 +3514,16 @@
         ? `บันทึกคีย์ไว้แล้ว (${cfg.gemini_key_masked}) — วางคีย์ใหม่หากต้องการเปลี่ยน`
         : "วางคีย์ AQ.... หรือ AIzaSy... (เว้นว่างเพื่อใช้ Offline H3 Builder)";
     }
+    const fOaBase = $("#sys-openai-base-url");
+    const fOaKey = $("#sys-openai-api-key");
+    const fOaModel = $("#sys-openai-model");
+    const activeAiProv = ["gemini", "nvidia", "openrouter", "ollama"].includes(cfg.ai_provider)
+      ? cfg.ai_provider
+      : "gemini";
+    if (fOaBase) fOaBase.value = cfg.openai_base_url || "";
+    if (fOaModel) fOaModel.value = cfg.openai_model || "";
+    if (fOaKey) fOaKey.value = "";
+    syncAiProviderPanelUI(activeAiProv, { applyDefaults: false, cfg });
     syncGeminiKeyAlertUI(cfg);
     if (cfg.admin_dev_locked && typeof applyAdminUiUpdateLockState === "function") {
       applyAdminUiUpdateLockState();
@@ -4108,15 +4346,20 @@
         syncedLoras = [newComfyLoras, ...syncedLoras];
       }
 
+      const activeAiProv = getSelectedAiProvider();
       const rawGemKey = ($("#sys-gemini-api-key")?.value || "").trim();
       let gemModel = $("#sys-gemini-model")?.value || "gemini-3.5-flash";
-      if (rawGemKey && !rawGemKey.includes("•")) {
+      const rawOaKey = ($("#sys-openai-api-key")?.value || "").trim();
+      const oaBaseUrl = ($("#sys-openai-base-url")?.value || "").trim();
+      const oaModel = ($("#sys-openai-model")?.value || "").trim();
+
+      if (activeAiProv === "gemini" && rawGemKey && !rawGemKey.includes("•")) {
         setGeminiTestResult("⏳ กำลังตรวจสอบ Google API Key กับเซิร์ฟเวอร์ Google...", "loading");
         setSysFeedback("⏳ กำลังตรวจสอบ Google API Key กับเซิร์ฟเวอร์ Google...", false);
         const tRes = await fetch("/api/gemini/test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ api_key: rawGemKey, model: gemModel, auto_save: true }),
+          body: JSON.stringify({ provider: "gemini", api_key: rawGemKey, model: gemModel, auto_save: true }),
         });
         const tData = await tRes.json();
         if (!tData.ok) {
@@ -4145,6 +4388,9 @@
         warm_engine_default: Boolean($("#sys-warm-default")?.checked),
         vram_limit: $("#sys-vram-limit")?.value || "auto",
         gemini_model: gemModel,
+        ai_provider: activeAiProv,
+        openai_base_url: oaBaseUrl,
+        openai_model: oaModel,
         ui_language: chosenLang,
         ui_theme: state.systemSettings.ui_theme || "",
         ui_font_scale: state.systemSettings.ui_font_scale || 1.0,
@@ -4153,6 +4399,9 @@
       window.TelaI18n?.setLang(chosenLang);
       if (rawGemKey && !rawGemKey.includes("•")) {
         payload.gemini_api_key = rawGemKey;
+      }
+      if (rawOaKey && !rawOaKey.includes("•")) {
+        payload.openai_api_key = rawOaKey;
       }
       const res = await fetch("/api/settings", {
         method: "POST",
@@ -4177,10 +4426,10 @@
       renderRefmodRows();
 
       appendLogLine(
-        `⚙ บันทึกตั้งค่าระบบเรียบร้อย — ComfyUI Models: ${state.systemSettings.comfy_models_dir} (พบ Checkpoint ${state.checkpoints.length} · LoRA ${state.lorasCatalog.length})`
+        `⚙ บันทึกตั้งค่าระบบเรียบร้อย — AI: ${activeAiProv} · ComfyUI Models: ${state.systemSettings.comfy_models_dir} (พบ Checkpoint ${state.checkpoints.length} · LoRA ${state.lorasCatalog.length})`
       );
       setSysFeedback("✓ บันทึกและสแกนโมเดลใหม่เรียบร้อย!", false);
-      const shouldAutoConvert = pendingConvertAfterKeySave && Boolean(state.systemSettings.has_gemini_api_key);
+      const shouldAutoConvert = pendingConvertAfterKeySave && Boolean(state.systemSettings.has_active_ai_key || state.systemSettings.has_gemini_api_key);
       pendingConvertAfterKeySave = false;
       systemSettingsDialog?.close("saved");
       if (shouldAutoConvert) {
@@ -5488,23 +5737,80 @@
     renderAllSlots();
   });
 
-  $("#btn-fill-viggle-prompt")?.addEventListener("click", () => {
+  $("#btn-fill-viggle-prompt")?.addEventListener("click", async () => {
     if (state.storyboardEnabled) setStoryboardEnabled(false);
     const ta = $("#prompt-textarea");
     if (!ta) return;
-    if (ta.value.trim()) {
-      state.savedThaiDraft = ta.value;
-      state.lastConvertedPrompt =
-        "Replace the person in <Video 1> with the character from <Picture 1>, matching the exact body motion, pose, camera framing, scene lighting, and natural facial expression throughout the clip.";
-      setUndoThaiMode(true);
-    }
-    ta.value =
-      "Replace the person in <Video 1> with the character from <Picture 1>, matching the exact body motion, pose, camera framing, scene lighting, and natural facial expression throughout the clip.";
+    const btn = $("#btn-fill-viggle-prompt");
+    const origText = btn?.textContent || "";
     const chk = $("#chk-remake-mode");
     if (chk && !chk.checked) {
       chk.checked = true;
       applyViggleRemakeToggle(true);
     }
+    const existingRaw = ta.value.trim();
+    const userDraftOrDefault =
+      existingRaw ||
+      "เปลี่ยนคนในคลิปให้เป็นตัวละครตามภาพที่ 1 คงท่าทาง มุมกล้อง และฉากหลังเดิมทั้งหมด";
+    const fallback6Sec = [
+      "subject_definitions:",
+      "<Video 1> is the source video for the editing task.",
+      "<Picture 1> is the target character reference image.",
+      "<Subject 1> is the character shown in <Picture 1>. They replace the performer in <Video 1>.",
+      "",
+      "summary:",
+      "[video editing + character replacement] The target video is an edited version of <Video 1> in which the performer becomes <Subject 1>, looking exactly as in <Picture 1>. The camera framing, motion, lighting, timing, and background of <Video 1> are kept.",
+      "",
+      "retention_analysis:",
+      "<Video 1> (source video editing): fully_preserved - the camera framing and movement, the background setting and lighting, and the body motion and timing of the performance are copied frame for frame.",
+      "<Picture 1> (appears in [Shot 1]): reference - the face, hair, clothing, and overall appearance of <Subject 1> are taken from <Picture 1>.",
+      "<Subject 1> (appears in [Shot 1]): fully_preserved - the character's identity, face, hair, and outfit from <Picture 1> stay identical in every frame.",
+      "",
+      "detailed_description:",
+      "The target video is a photorealistic live-action scene matching the natural lighting and atmosphere of <Video 1>.",
+      "[Shot 1] From 00:00.000 to the end, <Subject 1> performs the exact same body movements, poses, gestures, and timing as the performer in <Video 1>, with matching scene lighting, shadows, and natural facial expressions throughout the clip.",
+      "",
+      "overall_soundscape:",
+      "Natural ambient sound matching the original scene in <Video 1>.",
+      "",
+      "non_diegetic_music:",
+      "N/A",
+    ].join("\n");
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ กำลังสร้าง Prompt...";
+    }
+    let outPrompt = fallback6Sec;
+    try {
+      const res = await fetch("/api/convert-prompt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: userDraftOrDefault,
+          ...currentSlotCounts(),
+          remake_mode: true,
+        }),
+      });
+      const data = await res.json();
+      if (data?.ok && data.prompt) {
+        outPrompt = data.prompt;
+      }
+    } catch {
+      outPrompt = fallback6Sec;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+
+    if (existingRaw && existingRaw !== outPrompt) {
+      state.savedThaiDraft = existingRaw;
+      state.lastConvertedPrompt = outPrompt;
+      setUndoThaiMode(true);
+    }
+    ta.value = outPrompt;
     ta.focus();
   });
 
@@ -5828,6 +6134,7 @@
       first_frame_path: state.firstFrame?.path || "",
       has_last: Boolean(state.lastFrame),
       last_frame_path: state.lastFrame?.path || "",
+      remake_mode: Boolean($("#chk-remake-mode")?.checked),
     };
   }
 
@@ -7755,27 +8062,46 @@
     if (p.tab) setTab(p.tab, false);
     syncImageEngineBoxes();
     if (p.checkpoint) {
-      if (state.checkpoints.some((c) => c.name === p.checkpoint)) {
-        $("#checkpoint-select").value = p.checkpoint;
+      const wantTab = p.tab || state.tab;
+      const wantsIdeogram = wantTab === "image" && (state.imageEngine === "ideogram" || /ideogram/i.test(p.checkpoint));
+      const wantsViggle = Boolean(p.remake_mode) || /viggle/i.test(p.checkpoint || "");
+      const wantsViggleEdit = wantsViggle && /edit/i.test(p.checkpoint || "");
+      const wantsInt8 = Boolean(p.dwd_adapter) || Boolean(p.controlnet_enabled) || p.quant_preset === "int8";
+      const isBuiltinPreset =
+        Boolean(p._builtin) ||
+        Boolean(p._upstream_file) ||
+        BUILTIN_PRESET_KEY_SET.has(String(name || "").toLowerCase());
+      const userTier = wantsInt8 ? "INT8" : getPreferredQuantTier();
+
+      let chosenPresetCkpt = null;
+      if (!isBuiltinPreset && state.checkpoints.some((c) => c.name === p.checkpoint)) {
+        chosenPresetCkpt = state.checkpoints.find((c) => c.name === p.checkpoint);
+      } else if (wantsIdeogram) {
+        chosenPresetCkpt =
+          state.checkpoints.find((c) => c.name === p.checkpoint) || findIdeogramCheckpoint();
+      } else if (wantsViggle) {
+        chosenPresetCkpt = findViggleCheckpoint(wantsViggleEdit, userTier);
+      } else if (wantTab === "image") {
+        chosenPresetCkpt = findH3ImageCheckpoint(userTier);
+      } else if (wantsInt8) {
+        chosenPresetCkpt =
+          state.checkpoints.find((c) => c.name === p.checkpoint) ||
+          findBestH3VideoCheckpoint(wantTab, "INT8");
       } else {
-        const wantTab = p.tab || state.tab;
-        const wantsIdeogram = wantTab === "image" && (state.imageEngine === "ideogram" || /ideogram/i.test(p.checkpoint));
-        const wantsViggle = Boolean(p.remake_mode) || /viggle/i.test(p.checkpoint || "");
-        const wantsViggleEdit = wantsViggle && /edit/i.test(p.checkpoint || "");
-        const wantsInt8 = Boolean(p.dwd_adapter) || Boolean(p.controlnet_enabled) || p.quant_preset === "int8";
-        const fallbackCkpt =
-          (wantsViggle && findViggleCheckpoint(wantsViggleEdit)) ||
-          (wantsIdeogram && findIdeogramCheckpoint()) ||
-          (wantTab === "image" && !wantsIdeogram && findH3ImageCheckpoint()) ||
-          (!wantsIdeogram && wantsInt8 && state.checkpoints.find((c) => /fl2va/i.test(c.name) && /int8/i.test(c.name))) ||
-          (!wantsIdeogram && wantsInt8 && state.checkpoints.find((c) => /int8/i.test(c.name) && !/image|ideogram/i.test(c.name))) ||
-          (wantTab === "t2v" && state.checkpoints.find((c) => /fl2va.*nvfp4|hybrid.*fl2va.*nvfp4/i.test(c.name))) ||
-          (wantTab === "t2v" && state.checkpoints.find((c) => /fl2va|hybrid/i.test(c.name))) ||
-          (!wantsIdeogram && state.checkpoints.find((c) => c.name.toLowerCase().includes("singularity_ref2va"))) ||
-          (!wantsIdeogram && state.checkpoints.find((c) => c.name.toLowerCase().includes("ref2va"))) ||
-          (!wantsIdeogram && state.checkpoints[0]);
-        if (fallbackCkpt) $("#checkpoint-select").value = fallbackCkpt.name;
+        if (userTier) {
+          const tierMatch = findBestH3VideoCheckpoint(wantTab, userTier);
+          if (tierMatch && getCheckpointQuantTier(tierMatch) === userTier) {
+            chosenPresetCkpt = tierMatch;
+          }
+        }
+        if (!chosenPresetCkpt) {
+          chosenPresetCkpt =
+            state.checkpoints.find((c) => c.name === p.checkpoint) ||
+            findBestH3VideoCheckpoint(wantTab) ||
+            state.checkpoints[0];
+        }
       }
+      if (chosenPresetCkpt) $("#checkpoint-select").value = chosenPresetCkpt.name;
     }
     $("#quant-select").value = p.quant_preset || "auto";
     state.loraRows = resolveInstalledLoraRowsForPreset(p.loras);
@@ -7833,11 +8159,20 @@
     }
     if ($("#ram-budget-select")) $("#ram-budget-select").value = p.ram_budget || "auto";
     if ($("#swiglu-quant-select")) $("#swiglu-quant-select").value = p.swiglu_quant || "auto";
-    const targetPlato = p.plato_mode || (state.imageEngine === "ideogram" ? "" : "auto_plato");
-    if (targetPlato && $("#plato-mode-select") && [...$("#plato-mode-select").options].some((o) => o.value === targetPlato)) {
-      $("#plato-mode-select").value = targetPlato;
-      syncPlatoPromoVisibility();
+    // Preserve user's chosen Plato / Full 32B text encoder across built-in presets unless a custom preset explicitly saved plato_mode
+    const isBuiltinForPlato =
+      Boolean(p._builtin) ||
+      Boolean(p._upstream_file) ||
+      BUILTIN_PRESET_KEY_SET.has(String(name || "").toLowerCase());
+    if (
+      !isBuiltinForPlato &&
+      p.plato_mode &&
+      $("#plato-mode-select") &&
+      [...$("#plato-mode-select").options].some((o) => o.value === p.plato_mode)
+    ) {
+      $("#plato-mode-select").value = p.plato_mode;
     }
+    syncPlatoPromoVisibility();
     const cnOn = Boolean(p.controlnet_enabled);
     if ($("#chk-controlnet-enabled")) {
       $("#chk-controlnet-enabled").checked = cnOn;
@@ -8837,6 +9172,14 @@
     if (p.video_codec && $("#video-codec-select")) $("#video-codec-select").value = p.video_codec;
     if (p.vae_video_dec && $("#vae-video-dec-select")) $("#vae-video-dec-select").value = p.vae_video_dec;
     if (p.text_quant && $("#text-quant-select")) $("#text-quant-select").value = p.text_quant;
+    if (
+      p.plato_mode &&
+      $("#plato-mode-select") &&
+      [...$("#plato-mode-select").options].some((o) => o.value === p.plato_mode)
+    ) {
+      $("#plato-mode-select").value = p.plato_mode;
+      syncPlatoPromoVisibility();
+    }
     if (p.guidance !== undefined && $("#guidance-select")) $("#guidance-select").value = p.guidance || "";
     if (p.slg !== undefined && $("#slg-input")) $("#slg-input").value = p.slg || "";
     if (Array.isArray(p.shots) && p.shots.length > 0) {
@@ -11706,10 +12049,7 @@
       ckptSel.value = prevCkpt;
     } else {
       const pref =
-        state.checkpoints.find((c) => c.name.includes("Singularity_ref2va_v2_nvfp4")) ||
-        state.checkpoints.find((c) => c.name.toLowerCase().includes("singularity_ref2va")) ||
-        state.checkpoints.find((c) => c.name.toLowerCase().includes("denomix_ref2va")) ||
-        state.checkpoints.find((c) => c.name.toLowerCase().includes("ref2va")) ||
+        findBestH3VideoCheckpoint("ref2va") ||
         state.checkpoints[0];
       if (pref) ckptSel.value = pref.name;
     }
@@ -13153,7 +13493,7 @@
 
     const menuMissingBadge = $("#menu-badge-models-missing");
     if (menuMissingBadge) {
-      menuMissingBadge.hidden = Boolean(cat.required_ready);
+      menuMissingBadge.hidden = Boolean(cat.any_workable_ready ?? cat.required_ready);
     }
 
     for (const sel of [$("#sys-dl-profile-select"), $("#splash-dl-profile-select")]) {
@@ -13457,6 +13797,9 @@
             appendLogLine("⏸ หยุดพักการดาวน์โหลดโมเดลชั่วคราว (สามารถกดดาวน์โหลดต่อจากจุดเดิมได้ทันที)");
           }
           await Promise.all([loadModelsCatalog(false), refreshDownloadCatalog()]);
+          if (st.phase === "done") {
+            syncWorkspaceCheckpointToProfile();
+          }
         }
       }
     } catch {}
@@ -13713,8 +14056,13 @@
         loadModelsCatalog(false),
       ]);
 
-      // Automatically begin downloading missing Required models upon advancing to Step 2
-      if (catData?.ok && !catData.required_ready && !catData.download_status?.running) {
+      // Automatically begin downloading missing Required models only on initial setup when no workable stack exists yet
+      if (
+        catData?.ok &&
+        !catData.required_ready &&
+        !catData.any_workable_ready &&
+        !catData.download_status?.running
+      ) {
         const reqIds = (catData.items || [])
           .filter((it) => it.category === "required" && !it.installed)
           .map((it) => it.id);
@@ -13753,6 +14101,7 @@
       body: JSON.stringify({ download_profile: nextProf }),
     }).catch(() => {});
     refreshDownloadCatalog({ profileOverride: nextProf });
+    syncWorkspaceCheckpointToProfile(nextProf);
   });
 
   $("#sys-dl-profile-select")?.addEventListener("change", (e) => {
@@ -13768,6 +14117,45 @@
       body: JSON.stringify({ download_profile: nextProf }),
     }).catch(() => {});
     refreshDownloadCatalog({ profileOverride: nextProf });
+    syncWorkspaceCheckpointToProfile(nextProf);
+  });
+
+  $("#quant-select")?.addEventListener("change", (e) => {
+    const qVal = (e.target.value || "").toLowerCase();
+    if (qVal !== "int8" && qVal !== "w4a8") return;
+    const ckptSel = $("#checkpoint-select");
+    const curObj = state.checkpoints.find((c) => c.name === (ckptSel?.value || ""));
+    if (!curObj || isIdeogramCheckpointObj(curObj)) return;
+    const curTier = getCheckpointQuantTier(curObj);
+    if (curTier === "INT8") return;
+
+    // User asked for INT8 while a 4-Bit (NVFP4/INT4) checkpoint is selected — switch to installed INT8 checkpoint if available!
+    if (syncWorkspaceCheckpointToProfile("int8")) {
+      e.target.value = qVal;
+      return;
+    }
+    const isEn = window.TelaI18n?.getLang() === "en";
+    e.target.value = "auto";
+    const wantDl = window.confirm(
+      isEn
+        ? `Current model "${curObj.name}" is pre-compressed 4-Bit (${curTier}) and cannot be expanded back to INT8.\n\nOpen the Model Downloader now to download the full INT8 model?`
+        : `โมเดลที่เลือกอยู่ "${curObj.name}" เป็นไฟล์ 4-Bit (${curTier}) จึงไม่สามารถแปลงย้อนเป็น INT8 ได้ครับ\n\nต้องการเปิดหน้า "⬇ ดาวน์โหลดโมเดล" (ชุด INT8) เพื่อดาวน์โหลดไฟล์โมเดล INT8 มาใช้งานเลยไหมครับ?`
+    );
+    if (wantDl) {
+      state.systemSettings.download_profile = "int8";
+      try {
+        localStorage.setItem("download-profile", "int8");
+      } catch {}
+      if ($("#sys-dl-profile-select")) $("#sys-dl-profile-select").value = "int8";
+      if ($("#splash-dl-profile-select")) $("#splash-dl-profile-select").value = "int8";
+      fetch("/api/ui-prefs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ download_profile: "int8" }),
+      }).catch(() => {});
+      refreshDownloadCatalog({ profileOverride: "int8" });
+      openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "req_ref2va_dit" });
+    }
   });
 
   $("#btn-sys-refresh-catalog")?.addEventListener("click", async () => {
@@ -14344,6 +14732,335 @@
   }
 
   wireSecretRevealButton("#btn-toggle-sys-gemini-key", "#sys-gemini-api-key");
+  wireSecretRevealButton("#btn-toggle-sys-openai-key", "#sys-openai-api-key");
+
+  document.querySelectorAll('input[name="ai_provider"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (!radio.checked) return;
+      setGeminiTestResult("", "");
+      setOpenAiTestResult("", "");
+      syncAiProviderPanelUI(radio.value, { applyDefaults: true, cfg: state.systemSettings });
+    });
+  });
+
+  $("#sys-openai-api-key")?.addEventListener("input", () => {
+    $("#sys-openai-api-key")?.removeAttribute("aria-invalid");
+    setOpenAiTestResult("", "");
+  });
+
+  $("#btn-refresh-openai-models")?.addEventListener("click", async () => {
+    const btn = $("#btn-refresh-openai-models");
+    const dl = $("#sys-openai-models-datalist");
+    const prov = getSelectedAiProvider();
+    const base_url = ($("#sys-openai-base-url")?.value || "").trim();
+    const api_key = ($("#sys-openai-api-key")?.value || "").trim();
+    if (!btn || !dl || prov === "gemini") return;
+    btn.disabled = true;
+    btn.textContent = "⏳ ดึงรุ่น...";
+    try {
+      const res = await fetch("/api/gemini/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: prov, base_url, api_key }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setOpenAiTestResult("✖ " + (data.error || "ดึงรายชื่อโมเดลไม่สำเร็จ"), "error");
+        return;
+      }
+      dl.innerHTML = "";
+      for (const m of data.models || []) {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        dl.appendChild(opt);
+      }
+      setOpenAiTestResult(`✓ พบโมเดลทั้งหมด ${(data.models || []).length} รุ่น (พิมพ์หรือกดลูกศรในช่องชื่อโมเดลเพื่อเลือกได้เลย)`, "ok");
+    } catch (err) {
+      setOpenAiTestResult("✖ ดึงรายชื่อโมเดลไม่สำเร็จ: " + err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "↻ ดึงรุ่นจาก API";
+    }
+  });
+
+  $("#btn-test-sys-openai-key")?.addEventListener("click", async () => {
+    const btn = $("#btn-test-sys-openai-key");
+    const inp = $("#sys-openai-api-key");
+    const prov = getSelectedAiProvider();
+    if (prov === "gemini") return;
+    const meta = AI_PROVIDER_DEFAULTS[prov];
+    const rawKey = (inp?.value || "").trim();
+    const base_url = ($("#sys-openai-base-url")?.value || "").trim();
+    const model = ($("#sys-openai-model")?.value || "").trim();
+    if (meta.requiresKey && !rawKey && !state.systemSettings.has_openai_api_key) {
+      const msg = `✖ กรุณาวาง API Key สำหรับ ${meta.label} ก่อนกดทดสอบครับ`;
+      setOpenAiTestResult(msg, "error");
+      setSysFeedback(msg, true);
+      inp?.setAttribute("aria-invalid", "true");
+      inp?.focus();
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "⏳ กำลังทดสอบ...";
+    setOpenAiTestResult(`⏳ กำลังทดสอบเชื่อมต่อ ${meta.label}...`, "loading");
+    try {
+      const res = await fetch("/api/gemini/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: prov, base_url, api_key: rawKey, model, auto_save: true }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        inp?.setAttribute("aria-invalid", "true");
+        throw new Error(data.error || "ทดสอบเชื่อมต่อไม่สำเร็จ");
+      }
+      inp?.removeAttribute("aria-invalid");
+      if (data.system_settings) {
+        state.systemSettings = { ...state.systemSettings, ...data.system_settings };
+        populateSystemSettingsForm(state.systemSettings);
+      }
+      const okMsg = data.message || `✓ เชื่อมต่อ ${meta.label} สำเร็จและบันทึกแล้ว!`;
+      setOpenAiTestResult(okMsg, "ok");
+      setSysFeedback(okMsg, false);
+      appendLogLine(`🔌 ${okMsg}`);
+    } catch (err) {
+      const errMsg = "✖ " + err.message;
+      setOpenAiTestResult(errMsg, "error");
+      setSysFeedback(errMsg, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🧪 ทดสอบเชื่อมต่อ";
+    }
+  });
+
+  $("#btn-clear-sys-openai-key")?.addEventListener("click", async () => {
+    if (!confirm("ต้องการลบ API Key นี้ (NVIDIA Build / OpenRouter) ออกจากเครื่องหรือไม่?")) return;
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clear_openai_api_key: true }),
+      });
+      const data = await res.json();
+      if (data.ok && data.system_settings) {
+        state.systemSettings = { ...state.systemSettings, ...data.system_settings };
+        populateSystemSettingsForm(state.systemSettings);
+        setOpenAiTestResult("✓ ลบ API Key เรียบร้อยแล้ว", "ok");
+      }
+    } catch (err) {
+      setSysFeedback("✖ " + err.message, true);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // A/B Split-Screen Compare Dialog (Synced Playback + Metadata Badges)
+  // -------------------------------------------------------------------------
+  const abCompareDialog = $("#ab-compare-dialog");
+  const abSelA = $("#ab-select-a");
+  const abSelB = $("#ab-select-b");
+  const abVidA = $("#ab-video-a");
+  const abVidB = $("#ab-video-b");
+  const abImgA = $("#ab-image-a");
+  const abImgB = $("#ab-image-b");
+  const abBadgeA = $("#ab-badge-a");
+  const abBadgeB = $("#ab-badge-b");
+  const abMetaA = $("#ab-meta-a");
+  const abMetaB = $("#ab-meta-b");
+  const abPlayBtn = $("#btn-ab-play-toggle");
+  const abRestartBtn = $("#btn-ab-restart");
+  const abSyncChk = $("#chk-ab-sync-time");
+  let abSyncing = false;
+
+  attachDialogClosedByFallback(abCompareDialog);
+  if (abCompareDialog) {
+    abCompareDialog.addEventListener("close", () => {
+      abCompareDialog.returnValue = "";
+      abVidA?.pause();
+      abVidB?.pause();
+      if (abPlayBtn) abPlayBtn.textContent = "▶ เล่นพร้อมกัน";
+    });
+  }
+
+  function formatAbBadge(label, meta) {
+    if (!meta) return label;
+    const parts = [];
+    if (meta.steps != null) parts.push(`${meta.steps}st`);
+    if (meta.sampler) parts.push(meta.sampler);
+    if (meta.spark === true) parts.push("Spark");
+    else if (meta.spark === false) parts.push("Dense");
+    if (meta.actual_seed != null || meta.seed != null) {
+      parts.push(`Seed ${meta.actual_seed ?? meta.seed}`);
+    }
+    return parts.length ? `${label}: ${parts.join(" | ")}` : label;
+  }
+
+  function formatAbMetaLine(item, meta) {
+    if (!item) return "—";
+    const bits = [];
+    if (meta?.checkpoint) bits.push(meta.checkpoint);
+    if (meta?.size) bits.push(meta.size);
+    if (item.size_mb != null) bits.push(`${item.size_mb} MB`);
+    return bits.length ? bits.join(" · ") : item.name || "—";
+  }
+
+  async function loadAbPane(side, item) {
+    const isA = side === "a";
+    const vidEl = isA ? abVidA : abVidB;
+    const imgEl = isA ? abImgA : abImgB;
+    const badgeEl = isA ? abBadgeA : abBadgeB;
+    const metaEl = isA ? abMetaA : abMetaB;
+    const label = isA ? "Clip A" : "Clip B";
+    if (!vidEl || !imgEl || !badgeEl || !metaEl) return;
+
+    vidEl.pause();
+    if (!item) {
+      vidEl.hidden = true;
+      imgEl.hidden = true;
+      badgeEl.textContent = label;
+      metaEl.textContent = "—";
+      return;
+    }
+
+    const bustUrl = item.url?.includes("?") ? item.url : `${item.url}?t=${item.mtime || Date.now()}`;
+    const isVid = item.kind === "video" || /\.(mp4|mov|mkv|webm)$/i.test(item.name || "");
+    if (isVid) {
+      imgEl.hidden = true;
+      vidEl.hidden = false;
+      if (vidEl.getAttribute("src") !== bustUrl) {
+        vidEl.src = bustUrl;
+        vidEl.load();
+      }
+    } else {
+      vidEl.hidden = true;
+      vidEl.removeAttribute("src");
+      imgEl.hidden = false;
+      imgEl.src = bustUrl;
+    }
+    badgeEl.textContent = `${label}: ${item.name}`;
+    metaEl.textContent = item.name;
+
+    if (item.path) {
+      try {
+        const res = await fetch("/api/extract-metadata-path", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: item.path }),
+        });
+        const data = await res.json();
+        if (data?.ok && data.meta) {
+          badgeEl.textContent = formatAbBadge(label, data.meta);
+          metaEl.textContent = formatAbMetaLine(item, data.meta);
+        }
+      } catch {
+        // Leave filename fallback cleanly
+      }
+    }
+  }
+
+  function wireAbVideoSync(srcVid, dstVid) {
+    if (!srcVid || !dstVid) return;
+    srcVid.addEventListener("play", () => {
+      if (abSyncing || !abSyncChk?.checked || dstVid.hidden) return;
+      abSyncing = true;
+      if (Math.abs((dstVid.currentTime || 0) - (srcVid.currentTime || 0)) > 0.15) {
+        dstVid.currentTime = srcVid.currentTime;
+      }
+      dstVid.play().catch(() => null);
+      if (abPlayBtn) abPlayBtn.textContent = "⏸ หยุดพร้อมกัน";
+      abSyncing = false;
+    });
+    srcVid.addEventListener("pause", () => {
+      if (abSyncing || !abSyncChk?.checked || dstVid.hidden) return;
+      abSyncing = true;
+      dstVid.pause();
+      if (abPlayBtn) abPlayBtn.textContent = "▶ เล่นพร้อมกัน";
+      abSyncing = false;
+    });
+    srcVid.addEventListener("seeked", () => {
+      if (abSyncing || !abSyncChk?.checked || dstVid.hidden) return;
+      abSyncing = true;
+      if (Math.abs((dstVid.currentTime || 0) - (srcVid.currentTime || 0)) > 0.12) {
+        dstVid.currentTime = srcVid.currentTime;
+      }
+      abSyncing = false;
+    });
+  }
+  wireAbVideoSync(abVidA, abVidB);
+  wireAbVideoSync(abVidB, abVidA);
+
+  abSelA?.addEventListener("change", () => {
+    const it = (state.recentOutputs || []).find((x) => x.path === abSelA.value);
+    loadAbPane("a", it);
+  });
+  abSelB?.addEventListener("change", () => {
+    const it = (state.recentOutputs || []).find((x) => x.path === abSelB.value);
+    loadAbPane("b", it);
+  });
+
+  abPlayBtn?.addEventListener("click", () => {
+    const hasVidA = abVidA && !abVidA.hidden;
+    const hasVidB = abVidB && !abVidB.hidden;
+    if (!hasVidA && !hasVidB) return;
+    const isPlaying = (hasVidA && !abVidA.paused) || (hasVidB && !abVidB.paused);
+    abSyncing = true;
+    if (isPlaying) {
+      if (hasVidA) abVidA.pause();
+      if (hasVidB) abVidB.pause();
+      abPlayBtn.textContent = "▶ เล่นพร้อมกัน";
+    } else {
+      if (hasVidA && hasVidB && abSyncChk?.checked) {
+        const t = abVidA.currentTime || 0;
+        abVidB.currentTime = t;
+      }
+      if (hasVidA) abVidA.play().catch(() => null);
+      if (hasVidB) abVidB.play().catch(() => null);
+      abPlayBtn.textContent = "⏸ หยุดพร้อมกัน";
+    }
+    abSyncing = false;
+  });
+
+  abRestartBtn?.addEventListener("click", () => {
+    abSyncing = true;
+    if (abVidA && !abVidA.hidden) abVidA.currentTime = 0;
+    if (abVidB && !abVidB.hidden) abVidB.currentTime = 0;
+    abSyncing = false;
+  });
+
+  $("#btn-stage-ab-compare")?.addEventListener("click", async () => {
+    if (!abCompareDialog) return;
+    try {
+      const mRes = await fetch("/api/models", { cache: "no-store" });
+      const mData = await mRes.json();
+      if (Array.isArray(mData?.recent_outputs)) {
+        populateHistorySelect(mData.recent_outputs);
+      }
+    } catch {
+      // Fall back to cached state.recentOutputs
+    }
+    const items = Array.isArray(state.recentOutputs) ? state.recentOutputs : [];
+    if (items.length === 0) {
+      alert("ยังไม่มีผลงานในโฟลเดอร์ outputs/ สำหรับนำมาเปรียบเทียบครับ");
+      return;
+    }
+    [abSelA, abSelB].forEach((sel) => {
+      if (!sel) return;
+      sel.innerHTML = "";
+      for (const it of items) {
+        const opt = document.createElement("option");
+        opt.value = it.path;
+        const icon = it.kind === "video" ? "🎬" : "🖼️";
+        opt.textContent = `${icon} ${it.name}`;
+        sel.appendChild(opt);
+      }
+    });
+    const curIdx = items.findIndex((it) => it.path === state.currentOutputPath);
+    const idxA = curIdx >= 0 ? curIdx : 0;
+    const idxB = items.length >= 2 ? (idxA === 0 ? 1 : 0) : idxA;
+    if (abSelA) abSelA.value = items[idxA].path;
+    if (abSelB) abSelB.value = items[idxB].path;
+    abCompareDialog.showModal();
+    await Promise.all([loadAbPane("a", items[idxA]), loadAbPane("b", items[idxB])]);
+  });
 
   $("#btn-banner-setup-gemini")?.addEventListener("click", () => {
     openSystemSettingsDialog({ focusGeminiKey: true, missingApiNotice: true, initialTab: "api" });

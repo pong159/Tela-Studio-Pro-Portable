@@ -1,8 +1,10 @@
 import base64
 import json
+import math
 import mimetypes
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -95,8 +97,8 @@ def load_active_skill_spec() -> dict:
 
     skill_md = texts.get("SKILL.md", "")
 
-    # Detect dialogue language tag from SKILL.md (`<d>[TH] ...` vs `<d>[Thai] ...`)
-    th_tag = "TH" if "<d>[TH]" in skill_md or "`[TH]`" in skill_md or not skill_md else "TH"
+    # Use MiniMax-H3's official full English language name (`<d>[Thai] ...</d>`) matching `[English]` / `[Chinese]`
+    th_tag = "Thai"
 
     # Extract exact alignment lines from SKILL.md §4
     fl2va_align_tpl = (
@@ -184,24 +186,25 @@ PHRASEBOOK: list[tuple[str, str]] = [
     ("ภาพเต็มตัว", "full-body shot"),
     ("เต็มตัว", "full-body framing"),
     ("ข้ามไหล่", "over-the-shoulder shot"),
-    # People & Roles
-    ("พนักงานสาว", "the female cafe staff member behind the counter"),
-    ("พนักงานชาย", "the male staff member behind the counter"),
-    ("พนักงาน", "the staff member behind the counter"),
-    ("บาริสต้า", "the barista behind the counter"),
-    ("ลูกค้า", "the customer"),
-    ("หญิงสาวสวย", "the young woman"),
-    ("ผู้หญิงสาว", "the young woman"),
-    ("หญิงสาว", "the young woman"),
-    ("ผู้หญิง", "the woman"),
-    ("ชายหนุ่ม", "the young man"),
-    ("ผู้ชาย", "the man"),
-    ("เด็กผู้หญิง", "the young girl"),
-    ("เด็กผู้ชาย", "the young boy"),
-    ("ชายชรา", "the elderly man"),
-    ("หญิงชรา", "the elderly woman"),
-    ("คุณยาย", "the elderly woman"),
-    ("คุณตา", "the elderly man"),
+    # People & Roles (default to ethnic Thai subjects for Thai prompts unless overridden by non-Thai words/refs)
+    ("พนักงานสาว", "the young Thai female cafe staff member behind the counter"),
+    ("พนักงานชาย", "the young Thai male staff member behind the counter"),
+    ("พนักงาน", "the Thai staff member behind the counter"),
+    ("บาริสต้า", "the Thai barista behind the counter"),
+    ("ลูกค้า", "the Thai customer"),
+    ("หญิงสาวสวย", "the young Thai woman"),
+    ("ผู้หญิงสาว", "the young Thai woman"),
+    ("หญิงสาว", "the young Thai woman"),
+    ("ผู้หญิง", "the Thai woman"),
+    ("ชายหนุ่ม", "the young Thai man"),
+    ("ผู้ชาย", "the Thai man"),
+    ("เด็กผู้หญิง", "the young Thai girl"),
+    ("เด็กผู้ชาย", "the young Thai boy"),
+    ("ชายชรา", "the elderly Thai man"),
+    ("หญิงชรา", "the elderly Thai woman"),
+    ("คุณยาย", "the elderly Thai woman"),
+    ("คุณตา", "the elderly Thai man"),
+    ("ตัวละคร", "the young Thai person"),
     ("พระสงฆ์", "the Buddhist monk in saffron robes"),
     ("นางแบบ", "the fashion model"),
     ("นักรบ", "the warrior"),
@@ -415,6 +418,137 @@ def _speech_gender_hint(speech: str, context: str = "") -> str:
     ):
         return "F"
     return ""
+
+
+def _strip_phantom_thai_ref_mentions(raw_thai: str) -> str:
+    """
+    When 0 reference images are actually attached, replaces accidental template mentions like
+    'ตัวละครจากรูป 1' / 'หญิงสาวจากรูป 1' / 'จากรูป 1' with explicit ethnic Thai character descriptions
+    so the compiler and LLM never emit phantom `<Picture 1>` headers or unspecified Western faces.
+    """
+    s = raw_thai
+    has_male = bool(re.search(r"(ครับ|คับ|ผม\b)", s))
+    has_female = bool(re.search(r"(ค่ะ|คะ|นะคะ|หนู\b|ดิฉัน)", s))
+    default_person = (
+        "ชายหนุ่มชาวไทย"
+        if (has_male and not has_female)
+        else ("หญิงสาวชาวไทย" if (has_female and not has_male) else "คนไทยวัยหนุ่มสาว")
+    )
+    s = re.sub(
+        r"(หญิงสาว|ผู้หญิง)\s*จาก\s*(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*\d+",
+        "หญิงสาวชาวไทย",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(
+        r"(ชายหนุ่ม|ผู้ชาย)\s*จาก\s*(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*\d+",
+        "ชายหนุ่มชาวไทย",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(
+        r"ตัวละคร\s*จาก\s*(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*\d+",
+        default_person,
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(
+        r"จาก\s*(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*\d+",
+        "ชาวไทย",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\(\s*(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*\d+\s*\)", "", s, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
+_USER_MUSIC_REQ_RE = re.compile(
+    r"(?:เพลง|ดนตรี|ซาวด์แทร็ก|เมโลดี้|กีตาร์|เปียโน|ไวโอลิน|\bmusic\b|\bbgm\b|\bscore\b|\bsoundtrack\b|\bmelody\b|\bguitar\b|\bpiano\b|\binstrumental\b)",
+    flags=re.IGNORECASE,
+)
+
+
+def normalize_h3_dialogue_and_phantom_refs(
+    prompt_text: str,
+    actual_attached_pics: int = -1,
+    raw_user_text: str = "",
+    enforce_verbatim_quotes: bool = False,
+) -> str:
+    """
+    1. Enforces MiniMax-H3's official full English language tags `<d>[Thai] ...</d>` and `<d>[English] ...</d>`
+       (upgrading any legacy `<d>[TH] ...` or `<d>[EN] ...` tags), removes syllable-fragmenting ASCII hyphens `-`
+       between Thai characters inside `<d>...</d>`, and optionally restores verbatim user-quoted Thai dialogue.
+    2. Prevents premature Thai syllable truncation by replacing `closes his/her lips` right after `</d>` and
+       forcing `non_diegetic_music: N/A` on Thai speech clips unless background music was explicitly requested.
+    3. If `actual_attached_pics == 0`, strips hallucinated `For the target video... <Picture 1>` / `How the reference pictures align...`
+       headers and replaces phantom `shown in <Picture 1>` phrases with explicit ethnic Thai character descriptions.
+    """
+    if not prompt_text:
+        return prompt_text
+    out = re.sub(r"<d>\s*\[(?:TH|th|ไทย|thai)\]\s*", "<d>[Thai] ", prompt_text)
+    out = re.sub(r"<d>\s*\[(?:EN|en)\]\s*", "<d>[English] ", out)
+
+    def _clean_dialogue_inner(m: re.Match) -> str:
+        inner = m.group(1).strip()
+        if THAI_CHAR_RE.search(inner):
+            inner = re.sub(r"[ \t]{2,}", " ", inner).strip()
+            if not inner.startswith("["):
+                return f"<d>[Thai] {inner}</d>"
+            return f"<d>{inner}</d>"
+        return m.group(0)
+
+    out = re.sub(r"<d>([\s\S]*?)</d>", _clean_dialogue_inner, out)
+
+    if enforce_verbatim_quotes and raw_user_text and "<d>[Thai]" in out:
+        spoken_quotes = [
+            m_q.group(1).strip()
+            for m_q in re.finditer(
+                r"(?:พูด|บอก|ถาม|ตอบ|กระซิบ|ตะโกน|ทัก|เอ่ย)?[^\n\"“]{0,24}?ว่า\s*[\"“]([^\"”\n]*[\u0E00-\u0E7F][^\"”\n]*)[\"”]",
+                raw_user_text,
+            )
+            if m_q.group(1).strip()
+        ]
+        th_d_matches = list(re.finditer(r"<d>\[Thai\]\s*([\s\S]*?)</d>", out))
+        if spoken_quotes and len(spoken_quotes) == len(th_d_matches):
+            q_iter = iter(spoken_quotes)
+            out = re.sub(
+                r"<d>\[Thai\]\s*([\s\S]*?)</d>",
+                lambda _m: f"<d>[Thai] {next(q_iter)}</d>",
+                out,
+            )
+
+    if "<d>[Thai]" in out:
+        # Keep non_diegetic_music = N/A on Thai dialogue clips unless user explicitly asked for music/BGM
+        music_check_src = raw_user_text.strip()
+        if music_check_src and not _USER_MUSIC_REQ_RE.search(music_check_src):
+            out = re.sub(
+                r"(\bnon_diegetic_music:[ \t]*\n?[ \t]*)(?!N/A\b)[^\n|]+",
+                r"\1N/A",
+                out,
+            )
+
+    if actual_attached_pics == 0:
+        out = re.sub(
+            r"^\s*(?:For the target video,\s*at\s+[0-9.]+\s+seconds[^\n]*\n+|How the reference pictures align with the target video[^\n]*\n+)",
+            "",
+            out,
+            flags=re.IGNORECASE,
+        )
+        out = re.sub(
+            r"\b(?:the|a)\s+(young\s+|middle-aged\s+|elderly\s+)?(?:Thai\s+)?(man|woman|person|girl|boy|character)\s+shown\s+in\s+<?Picture\s+\d+>?(?:,\s*exactly as (?:he|she|they) appears? there,?)?",
+            lambda m: f"a {(m.group(1) or '')}Thai {m.group(2)} with natural Southeast-Asian Thai features",
+            out,
+            flags=re.IGNORECASE,
+        )
+        out = re.sub(
+            r",?\s*preserving (?:his|her|their) appearance(?:,\s*clothing)?(?:,\s*seat position)?(?:,?\s*and [^.]+?)?(?=[.,])",
+            "",
+            out,
+            flags=re.IGNORECASE,
+        )
+        out = re.sub(r"\s*from\s+<?Picture\s+\d+>?", "", out, flags=re.IGNORECASE)
+        out = re.sub(r"<?Picture\s+\d+>?", "the Thai subject", out, flags=re.IGNORECASE)
+    return out.strip()
 
 
 def _strip_duration_directives(text: str, default_dur: int) -> tuple[str, int]:
@@ -634,18 +768,110 @@ def _extract_camera_sentence(thai_seg: str, has_travel_motion: bool) -> tuple[st
     return cleaned, "The camera holds a static shot."
 
 
-def _split_into_narrative_shots(working_text: str, duration_s: int, allow_cuts: bool) -> list[str]:
+def _fmt_mmss(sec: float) -> str:
+    sec_c = max(0.0, float(sec))
+    mm = int(sec_c // 60)
+    ss = sec_c - mm * 60
+    return f"{mm:02d}:{ss:06.3f}"
+
+
+def _estimate_dialogue_timing(raw_text: str, duration_s: int) -> dict:
+    """Estimate when spoken dialogue finishes inside `duration_s` so post-speech silence can be explicitly timestamped."""
+    dur = max(3, int(duration_s or 8))
+    quotes: list[str] = []
+    for m in re.finditer(r"<d>(?:\[[^\]]+\]\s*)?([^<]+)</d>", raw_text or ""):
+        q = m.group(1).strip()
+        if q:
+            quotes.append(q)
+    if not quotes:
+        for m in re.finditer(r"[\"“]([^\"”\n]{2,300})[\"”]", raw_text or ""):
+            q = m.group(1).strip()
+            if q and (THAI_CHAR_RE.search(q) or len(q.split()) >= 2):
+                quotes.append(q)
+    if not quotes:
+        return {
+            "has_dialogue": False,
+            "est_speech_s": 0.0,
+            "speech_end_s": 0.0,
+            "remaining_silent_s": float(dur),
+        }
+    total_s = 0.5  # natural opening lead-in
+    for idx, q in enumerate(quotes):
+        if THAI_CHAR_RE.search(q):
+            thai_letters = len(re.findall(r"[\u0E01-\u0E2E\u0E30-\u0E46]", q))
+            line_s = max(1.6, thai_letters / 10.5 + 0.5)
+        else:
+            words = max(1, len(q.split()))
+            line_s = max(1.6, words / 2.6 + 0.5)
+        total_s += line_s + (0.45 if idx > 0 else 0.0)
+    est_s = round(total_s, 1)
+    speech_end_s = min(round(float(dur), 1), max(2.0, est_s))
+    remaining_silent_s = max(0.0, round(float(dur) - speech_end_s, 1))
+    return {
+        "has_dialogue": True,
+        "est_speech_s": est_s,
+        "speech_end_s": speech_end_s,
+        "remaining_silent_s": remaining_silent_s,
+    }
+
+
+def _split_into_narrative_shots(
+    working_text: str,
+    duration_s: int,
+    allow_cuts: bool,
+    requested_shots: int = 0,
+    has_trailing_silence: bool = False,
+) -> list[str]:
     """
     §6 PACING & SHOTS:
-    - FL2VA or clips <= 6s: [Shot 1] alone.
-    - Clips > 6s (e.g. 8s-15s): if user wrote explicit Shot markers, honor them; otherwise if multiple dialogue turns
-      or distinct sequential clauses exist, break cleanly into 2-4 shots so pacing breathes naturally.
+    - If `requested_shots` is explicitly set (1..5), honor that exact shot count.
+    - Otherwise (auto): FL2VA or clips <= 6s -> [Shot 1]; clips > 6s -> break cleanly into 2-4 shots
+      (and add a silent closing beat when dialogue finishes early so H3 doesn't babble in leftover time).
     """
     explicit = [
         s.strip()
         for s in re.split(r"(?:\n\s*\n|(?:^|\s)(?:ช็อตที่|ช็อต|Shot)\s*\d+\s*[:.-]?)", working_text, flags=re.IGNORECASE)
         if s and s.strip()
     ]
+    if requested_shots == 1:
+        return [" ".join(explicit)] if explicit else [working_text]
+
+    if requested_shots >= 2:
+        target_n = min(5, requested_shots)
+        if len(explicit) >= target_n:
+            return explicit[:target_n]
+        one = " ".join(explicit) if explicit else working_text
+        parts: list[str] = []
+        if len(explicit) >= 2:
+            parts = list(explicit)
+        elif "__DLG_" in one:
+            tokens = re.split(r"(__DLG_\d+__)", one)
+            cur = ""
+            for tok in tokens:
+                if re.match(r"^__DLG_\d+__$", tok):
+                    cur = (cur + " " + tok).strip()
+                    parts.append(cur)
+                    cur = ""
+                else:
+                    cur = (cur + " " + tok).strip()
+            if cur and len(re.sub(r"\s+", "", cur)) >= 4:
+                parts.append(cur)
+        else:
+            parts = [p.strip() for p in re.split(r"(?:จากนั้น|ต่อมา|สักพัก|แล้วจึง|(?=เลยเข้าไป)|,|;)", one) if p and p.strip()]
+        if not parts:
+            parts = [one]
+        while len(parts) > target_n:
+            parts[-2] = (parts[-2] + " " + parts[-1]).strip()
+            parts.pop()
+        silent_pad = (
+            "Remains completely silent with lips gently closed in a calm natural expression, no further speech or vocalization, only quiet ambient sound continuing."
+            if "__DLG_" in working_text
+            else "Continues the natural motion smoothly from a complementary camera angle with authentic ambient sound."
+        )
+        while len(parts) < target_n:
+            parts.append(silent_pad)
+        return parts[:target_n]
+
     if not allow_cuts or duration_s <= 6:
         return [" ".join(explicit)] if explicit else [working_text]
     if len(explicit) >= 2:
@@ -654,7 +880,7 @@ def _split_into_narrative_shots(working_text: str, duration_s: int, allow_cuts: 
     # Auto-split a single long paragraph around dialogue placeholders (`__DLG_k__`) and trailing post-dialogue action
     one = explicit[0] if explicit else working_text
     if "__DLG_" in one:
-        parts: list[str] = []
+        parts = []
         tokens = re.split(r"(__DLG_\d+__)", one)
         # Group each pre-context + its `__DLG_k__` into a shot beat, and any substantial trailing action into a closing shot
         cur = ""
@@ -671,6 +897,8 @@ def _split_into_narrative_shots(working_text: str, duration_s: int, allow_cuts: 
                 parts.append(cur)
             elif parts:
                 parts[-1] = (parts[-1] + " " + cur).strip()
+        if len(parts) == 1 and has_trailing_silence:
+            parts.append("Remains completely silent with lips gently closed in a calm natural expression, no further speech or vocalization, only quiet ambient sound continuing.")
         if len(parts) >= 2:
             return parts[:5]
 
@@ -700,15 +928,24 @@ def compile_thai_to_h3(payload: dict) -> dict:
 
     num_auds = int(payload.get("num_auds") or 0)
 
-    # Avoid double-wrapping an already compiled H3 prompt (still bind <Audio 1..N> if newly attached)
+    num_pics = int(payload.get("num_pics") or 0)
+    num_vids = int(payload.get("num_vids") or 0)
+    num_refmods = int(payload.get("num_refmods") or 0)
+    has_first = bool(payload.get("has_first"))
+    has_last = bool(payload.get("has_last"))
+    actual_attached_pics = num_pics + (1 if has_first else 0) + (1 if has_last else 0) + num_refmods
+
+    # Avoid double-wrapping an already compiled H3 prompt (still bind <Audio 1..N> and normalize <d>[Thai] + phantom refs)
     if (
         "subject_definitions:" in raw_input
         or "integrated_multimodal_description:" in raw_input
         or raw_input.startswith("How the reference pictures align with the target video")
         or raw_input.startswith("For the target video, at 0.00 seconds into the target video")
     ):
-        patched, mod = ensure_audio_ref_bindings(raw_input, num_auds)
-        return {"ok": True, "prompt": patched, "already_formatted": not mod, "skill_dir": skill_dir_str}
+        norm_in = normalize_h3_dialogue_and_phantom_refs(raw_input, actual_attached_pics)
+        patched, mod = ensure_audio_ref_bindings(norm_in, num_auds)
+        changed = mod or (patched != raw_input)
+        return {"ok": True, "prompt": patched, "already_formatted": not changed, "skill_dir": skill_dir_str}
 
     tab = (payload.get("tab") or "ref2va").strip()
     image_engine = str(payload.get("image_engine") or "").strip().lower()
@@ -717,13 +954,10 @@ def compile_thai_to_h3(payload: dict) -> dict:
     is_ideogram = tab == "image" and (image_engine == "ideogram" or "ideogram" in ckpt_low)
     remake_mode = (bool(payload.get("remake_mode")) or ("viggle" in ckpt_low)) and tab != "image"
     is_viggle_edit = remake_mode and ("edit" in ckpt_low)
-    num_pics = int(payload.get("num_pics") or 0)
-    num_vids = int(payload.get("num_vids") or 0)
-    num_refmods = int(payload.get("num_refmods") or 0)
-    has_first = bool(payload.get("has_first"))
-    has_last = bool(payload.get("has_last"))
     ui_duration_s = max(3, int(payload.get("duration_s") or 15))
 
+    if actual_attached_pics == 0 and num_vids == 0:
+        raw_input = _strip_phantom_thai_ref_mentions(raw_input)
     cleaned_input, duration_s = _strip_duration_directives(raw_input, ui_duration_s)
 
     # In Still Image mode (especially Ideogram 4.6), quoted text ("KHUMSUB CAFE", 'OPEN') is visible typography/signage, NOT spoken <d> dialogue!
@@ -746,12 +980,12 @@ def compile_thai_to_h3(payload: dict) -> dict:
 
     working_with_entities, entities = _extract_named_ref_entities(cleaned_input)
 
-    # Also detect inline `รูป 1` / `ภาพ 2` / `ref1` mentions
+    # Only honor inline `รูป 1` / `ref1` mentions when at least 1 actual reference picture/refmod is attached!
     max_mentioned_pic = max(
         [0, *entities.keys()]
         + [int(x) for x in re.findall(r"(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*([1-9])", cleaned_input, flags=re.IGNORECASE)]
     )
-    eff_pics = max(num_pics, max_mentioned_pic)
+    eff_pics = max(num_pics, max_mentioned_pic) if (num_pics > 0 or num_refmods > 0) else 0
 
     # §2 MODE ROUTER
     if tab == "image":
@@ -842,10 +1076,21 @@ def compile_thai_to_h3(payload: dict) -> dict:
     elif "การ์ตูน 3 มิติ" in raw_input:
         style_lead = "Stylized 3D animation"
 
-    # Split into shots per §6
+    # Split into shots per §6 (respecting explicit shot_count 1..5 if requested)
+    try:
+        req_shots = max(0, min(5, int(payload.get("shot_count") or 0)))
+    except Exception:
+        req_shots = 0
+    dlg_timing = _estimate_dialogue_timing(raw_input, duration_s)
     user_asked_cuts = bool(re.search(r"(?:ช็อตที่|ช็อต|Shot)\s*\d+", raw_input, flags=re.IGNORECASE))
-    allow_cuts = (active_mode not in {"fl2va", "l2va", "image"}) or user_asked_cuts
-    raw_shot_segments = _split_into_narrative_shots(text_no_dlg, duration_s, allow_cuts=allow_cuts)
+    allow_cuts = (req_shots >= 2) or (active_mode not in {"fl2va", "l2va", "image"}) or user_asked_cuts
+    raw_shot_segments = _split_into_narrative_shots(
+        text_no_dlg,
+        duration_s,
+        allow_cuts=allow_cuts,
+        requested_shots=req_shots,
+        has_trailing_silence=bool(dlg_timing["has_dialogue"] and dlg_timing["remaining_silent_s"] >= 1.5),
+    )
 
     dlg_by_ph = {d["ph"]: d for d in all_dialogues}
 
@@ -910,11 +1155,11 @@ def compile_thai_to_h3(payload: dict) -> dict:
             if active_mode == "ref2va" and s_idx >= 1:
                 spk_noun = f"<Subject {s_idx}>"
             elif g == "F":
-                spk_noun = "the young woman"
+                spk_noun = "the young Thai woman"
             elif g == "M":
-                spk_noun = "the young man"
+                spk_noun = "the young Thai man"
             else:
-                spk_noun = "the speaker"
+                spk_noun = "the Thai speaker"
 
             voice_ref_clause = (
                 f"in the vocal timbre and cadence of <Audio {spk_num}> "
@@ -926,9 +1171,9 @@ def compile_thai_to_h3(payload: dict) -> dict:
             accent_clause = (
                 f"and a clear native Thai accent (S{spk_num}) {dlg['verb']}: <d>[{th_tag}] {dlg['speech']}</d>"
                 if dlg["lang"] == "TH"
-                else f"(S{spk_num}) {dlg['verb']}: <d>[EN] {dlg['speech']}</d>"
+                else f"(S{spk_num}) {dlg['verb']}: <d>[English] {dlg['speech']}</d>"
             )
-            closing_clause = f"{pron_cap} closes {poss} lips naturally."
+            closing_clause = f"{pron_cap} finishes speaking clearly, closes {poss} lips naturally, and remains completely silent with no further speech."
             dlg_prose = (
                 f", {poss} jaw and lips moving clearly through every word, {spk_noun} "
                 f"{voice_ref_clause}{accent_clause} {closing_clause}"
@@ -951,6 +1196,21 @@ def compile_thai_to_h3(payload: dict) -> dict:
         return cam_sentence, out
 
     compiled_pairs = [_translate_segment(seg, idx) for idx, seg in enumerate(raw_shot_segments)]
+    # If single-shot clip has dialogue that ends well before clip end, anchor the post-speech silence explicitly by timestamp
+    if (
+        len(compiled_pairs) == 1
+        and active_mode != "image"
+        and dlg_timing["has_dialogue"]
+        and dlg_timing["remaining_silent_s"] >= 1.5
+    ):
+        c0, a0 = compiled_pairs[0]
+        a0_clean = a0.rstrip(".")
+        a0_with_ts = (
+            f"{a0_clean}. From {_fmt_mmss(dlg_timing['speech_end_s'])} to {_fmt_mmss(duration_s)}, "
+            f"all characters keep their lips closed in complete vocal silence with no further speech or vocalization, "
+            f"holding a calm natural expression while only quiet ambient sound continues."
+        )
+        compiled_pairs[0] = (c0, a0_with_ts)
     soundscape, music = infer_ambience_floor(raw_input)
 
     # -----------------------------------------------------------------------
@@ -2097,18 +2357,27 @@ def compile_thai_to_h3_with_gemini(
     extra_refs_text = str(skill_spec.get("extra_refs_text") or "").strip()
     num_auds = int(payload.get("num_auds") or 0)
 
-    # Avoid double-wrapping an already compiled H3 prompt (still bind <Audio 1..N> if newly attached)
+    num_pics_early = int(payload.get("num_pics") or 0)
+    num_vids_early = int(payload.get("num_vids") or 0)
+    num_refmods_early = int(payload.get("num_refmods") or 0)
+    has_first_early = bool(payload.get("has_first"))
+    has_last_early = bool(payload.get("has_last"))
+    actual_attached_pics = num_pics_early + (1 if has_first_early else 0) + (1 if has_last_early else 0) + num_refmods_early
+
+    # Avoid double-wrapping an already compiled H3 prompt (still bind <Audio 1..N> and normalize <d>[Thai] + phantom refs)
     if (
         "subject_definitions:" in raw_input
         or "integrated_multimodal_description:" in raw_input
         or raw_input.startswith("How the reference pictures align with the target video")
         or raw_input.startswith("For the target video, at 0.00 seconds into the target video")
     ):
-        patched, mod = ensure_audio_ref_bindings(raw_input, num_auds)
+        norm_in = normalize_h3_dialogue_and_phantom_refs(raw_input, actual_attached_pics)
+        patched, mod = ensure_audio_ref_bindings(norm_in, num_auds)
+        changed = mod or (patched != raw_input)
         return {
             "ok": True,
             "prompt": patched,
-            "already_formatted": not mod,
+            "already_formatted": not changed,
             "skill_dir": skill_dir_str,
             "engine": "already_formatted",
         }
@@ -2144,10 +2413,13 @@ def compile_thai_to_h3_with_gemini(
     ui_duration_s = max(3, int(payload.get("duration_s") or 15))
     _, eff_dur = _strip_duration_directives(raw_input, ui_duration_s)
 
+    if actual_attached_pics == 0 and num_vids == 0:
+        raw_input = _strip_phantom_thai_ref_mentions(raw_input)
+
     max_mentioned_pic = max(
         [0] + [int(x) for x in re.findall(r"(?:ref|รูปที่|รูป|ภาพที่|ภาพ|เรฟ)\s*([1-9])", raw_input, flags=re.IGNORECASE)]
     )
-    eff_pics = max(num_pics, max_mentioned_pic)
+    eff_pics = max(num_pics, max_mentioned_pic) if (num_pics > 0 or num_refmods > 0) else 0
 
     if tab == "image":
         active_mode = "IDEOGRAM_IMAGE" if is_ideogram else "IMAGE_STILL"
@@ -2221,7 +2493,7 @@ def compile_thai_to_h3_with_gemini(
             "  1. `subject_definitions:` (define `<Subject N>` ownership roles; if `<Subject K>` speaks, end its line with `<Subject K> is speaker (Sx).`; if `<Audio M>` is attached, define `<Audio M> is only the voice-identity reference for <Subject K> (Sx): ...`)\n"
             "  2. `summary:` (`[reference generation]` or `[reference generation + audio reference]` — NEVER quote or paraphrase dialogue words here!)\n"
             "  3. `retention_analysis:` (`<Subject N> (appears in [Shot ...]): fully_preserved - ...`; `<Video 1>: attribute_transfer - ...`; `<Audio M>: reference - ...`)\n"
-            "  4. `detailed_description:` (style opening sentence first, then each `[Shot N]` on its own line, following all §7 `<d>[TH] ...</d>` native Thai accent + jaw/lip rules and §8 4-phrase camera rules with zero adverbs!)\n"
+            "  4. `detailed_description:` (style opening sentence first, then each `[Shot N]` on its own line, following all §3 `<d>[Thai] ...</d>` full language name + native Thai accent + jaw/lip rules and §4 4-phrase camera rules with zero adverbs!)\n"
             "  5. `overall_soundscape:` (continuous ambience floor only per §10)\n"
             "  6. `non_diegetic_music:` (`N/A` unless user requested music; if requested, concrete instruments, tempo, rhythm, dynamics)"
         )
@@ -2245,9 +2517,59 @@ def compile_thai_to_h3_with_gemini(
     else:
         mode_directive = (
             f"ACTIVE STUDIO MODE: T2VA (Text -> Video + Audio, 0 attached pictures, target duration = {eff_dur} seconds).\n"
-            "- Follow §4 T2VA, §5.3, §5.4, §6, §7, §8, §9, §10 strictly. NO alignment line, ever — open directly at `integrated_multimodal_description:`.\n"
-            "- For duration > 6s (e.g. 15s–25s), break into 3–5 shots (`[Shot 1]` untimed, `[Shot 2] At MM:SS.mmm, ...`, `[Shot 3] At MM:SS.mmm, ...`) running in ONE single paragraph inside `integrated_multimodal_description:` with NO line breaks inside that field.\n"
-            "- Whenever the user asks to invent dialogue, conversation, follow-up action, or music, author natural Thai lines inside `<d>[TH] ...</d>` and concrete musical instrumentation directly — NEVER ask questions or output a multi-unit plan table."
+            "- ZERO ATTACHED IMAGES: There are NO `<Picture N>` or `<Subject N>` files attached. NEVER emit `For the target video...`, NEVER emit `How the reference pictures align...`, and NEVER write `<Picture 1>` or `<Subject 1>`. Open directly at `integrated_multimodal_description:`.\n"
+            "- Keep all `[Shot 1] ... [Shot N] ...` sentences running in ONE single paragraph inside `integrated_multimodal_description:` with NO line breaks inside that field.\n"
+            "- Explicit Thai character appearance: Since 0 reference photos are attached, explicitly describe every human subject's ethnic Thai / Southeast-Asian appearance, warm natural Thai skin tone, dark hair, age, and contemporary Thai clothing in `[Shot 1]`.\n"
+            "- Whenever the user includes or asks for Thai dialogue, use `<d>[Thai] ...</d>` (full language word `[Thai]`, NEVER `[TH]`), assign explicit speaker ID `(S1)` (and `(S2)` for 2 speakers) right before `speaks: <d>[Thai] ...</d>`, copy 100% of every quoted Thai word and polite particle (`ครับ`, `ค่ะ`, `เลยค่ะ`, `วันนี้`, `จัง`) verbatim with ZERO omitted words and ZERO hyphens (`-`) between Thai words, and set `non_diegetic_music: N/A` unless the user explicitly requested background music."
+        )
+
+    try:
+        req_shots = max(0, min(5, int(payload.get("shot_count") or 0)))
+    except Exception:
+        req_shots = 0
+    dlg_timing = _estimate_dialogue_timing(raw_input, eff_dur)
+    is_video_mode = active_mode not in ("IMAGE_STILL", "IDEOGRAM_IMAGE", "VIGGLE_REMAKE")
+
+    shot_count_directive = ""
+    if is_video_mode:
+        if req_shots == 1:
+            shot_count_directive = (
+                f"\n- MANDATORY SHOT COUNT (USER SELECTED): EXACTLY 1 SHOT (`[Shot 1]` ONLY — single continuous take for the entire {eff_dur}s clip; DO NOT add `[Shot 2]`)."
+            )
+        elif req_shots >= 2:
+            ts_examples = ", ".join(
+                f"[Shot {k + 1}] At {_fmt_mmss(round((eff_dur * k) / req_shots, 1))}"
+                for k in range(1, req_shots)
+            )
+            shot_count_directive = (
+                f"\n- MANDATORY SHOT COUNT (USER SELECTED): EXACTLY {req_shots} SHOTS (`[Shot 1]` through `[Shot {req_shots}]`) across the {eff_dur}s clip, "
+                f"with strictly increasing explicit timestamps (e.g., {ts_examples}) and alternating shot sizes/angles. Never merge into a single take."
+            )
+        else:
+            shot_count_directive = (
+                f"\n- SHOT COUNT (AUTO): For clips <= 6s use `[Shot 1]`; for clips > 6s ({eff_dur}s) break naturally into 2–4 timed shots (`[Shot 1]` untimed, subsequent shots `[Shot 2] At MM:SS.mmm, ...`) with strictly increasing timestamps."
+            )
+
+    speech_timestamp_directive = ""
+    if is_video_mode and dlg_timing["has_dialogue"]:
+        end_mmss = _fmt_mmss(dlg_timing["speech_end_s"])
+        dur_mmss = _fmt_mmss(eff_dur)
+        rem_s = dlg_timing["remaining_silent_s"]
+        if req_shots == 1 or rem_s < 1.5:
+            post_speech_rule = (
+                f"Inside `[Shot 1]`, explicitly anchor the post-speech silence by timestamp: "
+                f"`From {end_mmss} to {dur_mmss}, the speaker keeps lips gently closed in complete vocal silence with no further speech or vocalization, holding a calm natural expression while only quiet ambient sound continues.`"
+            )
+        else:
+            post_speech_rule = (
+                f"Right after the dialogue finishes around {end_mmss}, CUT to a SILENT reaction / cutaway / detail shot at `[Shot 2] At {end_mmss}, ...` "
+                f"(and any remaining shots up to {dur_mmss}) where NO character speaks — explicitly state `with lips gently closed and complete vocal silence (zero further dialogue or vocalization); only the quiet ambient soundscape continues until {dur_mmss}`."
+            )
+        speech_timestamp_directive = (
+            f"\n- EXPLICIT SPEECH TIMESTAMPS & ANTI-GIBBERISH POST-SPEECH SILENCE (CRITICAL — PREVENTS FOREIGN BABBLING IN LEFTOVER TIME): "
+            f"The quoted dialogue is estimated to take ~{dlg_timing['est_speech_s']:.1f}s (ending around {end_mmss}) inside this {eff_dur}s clip ({rem_s:.1f}s remaining). "
+            f"Have `(S1)` begin speaking promptly near 00:00.500 (no long silent intro), state right after `</d>` that the speaker finishes the final word clearly, closes their lips naturally, and stops speaking completely. "
+            f"{post_speech_rule}"
         )
 
     sys_instruction = (
@@ -2255,7 +2577,9 @@ def compile_thai_to_h3_with_gemini(
         + (f"{extra_refs_text}\n\n" if extra_refs_text else "")
         + "=== TELA STUDIO PRO SINGLE-CLIP EXECUTION CONTEXT ===\n"
         "- Always execute §3.A (Single Clip): output ONE final ready-to-paste MiniMax-H3 prompt inside ONE ```text code block immediately. Never output a multi-unit planning table and never ask clarifying questions.\n"
-        f"{mode_directive}"
+        "- THAI CULTURAL & SUBJECT CONSISTENCY: Whenever the user's request is in Thai or set in Thailand (e.g., Bangkok, Yaowarat, Chiang Mai, Thai market, Thai cafe, Thai street food, or Thai dialogue) and does NOT explicitly specify a different nationality or attach a non-Thai reference face, ALWAYS explicitly describe human subjects as ethnic Thai or Thai-Chinese (e.g., 'a middle-aged Thai-Chinese street-food vendor', 'a young Thai woman in her mid-20s', 'two young Thai friends') with authentic Thai/Southeast-Asian facial features, everyday Thai clothing, and authentic Thai setting details — NEVER drift into South Asian/Indian, Western, or mismatched ethnicities.\n"
+        "- 100% COMPLETE THAI SPEECH CLARITY: Copy user-provided Thai quotes 100% verbatim inside `<d>[Thai] ...</d>` (never shorten, skip words, or hyphenate Thai syllables), insert natural Thai phrase spaces between logical clauses (e.g., `เช้านี้อากาศดี และของกินน่าอร่อย ทุกอย่างเลยค่ะ` instead of jamming 40+ Thai characters with zero spaces so BPE never merges across word boundaries), always include explicit speaker ID `(S1)` (and `(S2)` for 2 speakers) right before `speaks: <d>[Thai] ...</d>`, keep `overall_soundscape:` subtle, quiet, and strictly NON-VOCAL during speech (NEVER include distant vendors chatting, crowd talking, or background voices in `overall_soundscape`), and ALWAYS output `non_diegetic_music: N/A` on dialogue clips unless the user explicitly requested background music/BGM.\n"
+        f"{mode_directive}{shot_count_directive}{speech_timestamp_directive}"
     )
 
     # Assemble multimodal user parts (attach actual reference image thumbnails if present on disk!)
@@ -2288,7 +2612,10 @@ def compile_thai_to_h3_with_gemini(
     user_req_header = (
         "Target output: Single still image (1 frame).\n"
         if active_mode in ("IMAGE_STILL", "IDEOGRAM_IMAGE")
-        else f"Target clip duration: {eff_dur} seconds.\n"
+        else (
+            f"Target clip duration: {eff_dur} seconds.\n"
+            + (f"Requested shot count: EXACTLY {req_shots} {'shot' if req_shots == 1 else 'shots'}.\n" if req_shots >= 1 else "")
+        )
     )
     user_parts.append(
         {
@@ -2323,6 +2650,9 @@ def compile_thai_to_h3_with_gemini(
                 f"เรียกใช้ {prov_preset['label']} ไม่สำเร็จ ({err_oa}) — สลับมาใช้ Offline H3 Builder ในเครื่องชั่วคราว",
             )
         compiled_prompt, director_note = _extract_code_block_and_note(raw_text_out)
+        compiled_prompt = normalize_h3_dialogue_and_phantom_refs(
+            compiled_prompt, actual_attached_pics, raw_user_text=raw_input, enforce_verbatim_quotes=True
+        )
         if active_mode == "REF2VA" and num_auds > 0:
             compiled_prompt, _ = ensure_audio_ref_bindings(compiled_prompt, num_auds)
         return {
@@ -2417,6 +2747,9 @@ def compile_thai_to_h3_with_gemini(
         return {"ok": False, "error": "Gemini ตอบกลับเป็นข้อความว่าง กรุณาลองกดแปลงอีกครั้งครับ"}
 
     compiled_prompt, director_note = _extract_code_block_and_note(raw_text_out)
+    compiled_prompt = normalize_h3_dialogue_and_phantom_refs(
+        compiled_prompt, actual_attached_pics, raw_user_text=raw_input, enforce_verbatim_quotes=True
+    )
     if active_mode == "REF2VA" and num_auds > 0:
         compiled_prompt, _ = ensure_audio_ref_bindings(compiled_prompt, num_auds)
 
@@ -2699,6 +3032,7 @@ def expand_concept_to_batch_prompts(
         "คุณคือผู้กำกับโฆษณาและนักเขียนบทวิดีโอ AI มืออาชีพของ Tela Studio Pro\n"
         "หน้าที่ของคุณคือรับ 'คอนเซ็ปต์หลัก' จากผู้ใช้ แล้วแตกไอเดียเป็นคำสั่งบรรยายฉาก (Prompt ภาษาไทย) ที่แตกต่างกันทั้งหมด 100% ทุกคลิปไม่ซ้ำฉาก ไม่ซ้ำแอ็กชัน ไม่ซ้ำมุมกล้อง และไม่ซ้ำบทพูด\n"
         f"{mode_guide}"
+        "- บริบทสังคมไทย (สำคัญมาก): หากคอนเซ็ปต์หลักไม่ได้ระบุเชื้อชาติหรือประเทศอื่นไว้ และไม่ได้ใส่รูปชาวต่างชาติ ให้ระบุตัวละครคนชัดเจนว่าเป็น 'ชาวไทย' (เช่น ชายหนุ่มชาวไทย, หญิงสาวชาวไทย, พ่อค้าชาวไทย) และวางฉากในบรรยากาศเมืองไทยที่สมจริง ไม่หลุดเป็นฝรั่งหรืออินเดีย\n"
         "- แต่ละพร้อมต์ต้องเขียนเป็นภาษาไทยล้วนที่อ่านเข้าใจง่าย ยาว 2–4 ประโยคครบองค์ประกอบ (ตัวละคร + สถานที่/แสง + การกระทำ/มุมกล้อง + เสียง/คำพูดถ้ามี) ไม่มีเลขข้อนำหน้า และไม่มีการเว้นบรรทัดภายใน 1 พร้อมต์\n"
         "- ตอบกลับเป็น JSON Array ของ string เท่านั้น เช่น [\"พร้อมต์ที่ 1\", \"พร้อมต์ที่ 2\"] ห้ามใส่คำอธิบายอื่นนอก JSON"
     )
@@ -2824,4 +3158,694 @@ def expand_concept_to_batch_prompts(
         "ok": True,
         "prompts": items[:count],
         "engine": f"Gemini ({use_model})",
+    }
+
+
+_DIRECTOR_LANG_NAMES = {
+    "en": "English",
+    "th": "Thai (ภาษาไทย)",
+    "zh": "Simplified Chinese (简体中文)",
+    "ja": "Japanese (日本語)",
+    "ko": "Korean (한국어)",
+    "es": "Spanish (Español)",
+    "pt": "Portuguese (Português)",
+    "ru": "Russian (Русский)",
+    "vi": "Vietnamese (Tiếng Việt)",
+    "id": "Indonesian (Bahasa Indonesia)",
+    "th_en": "Bilingual Thai + English (ภาษาไทยคู่ภาษาอังกฤษ)",
+}
+
+
+def _call_active_llm_json(
+    sys_prompt: str,
+    user_msg: str,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
+    temperature: float = 0.75,
+    max_tokens: int = 2048,
+) -> tuple[bool, dict | list | None, str, str]:
+    """Shared lightweight JSON caller across Gemini / NVIDIA Build / OpenRouter / Ollama."""
+    active_prov = (provider or "gemini").strip().lower()
+    if active_prov not in AI_PROVIDER_PRESETS:
+        active_prov = "gemini"
+    prov_preset = AI_PROVIDER_PRESETS[active_prov]
+    clean_key = (
+        sanitize_api_key(api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "")
+        if active_prov == "gemini"
+        else sanitize_api_key(api_key or "")
+    )
+    if prov_preset.get("requires_key") and not clean_key:
+        return False, None, "Offline", "no_api_key"
+
+    requested_model = (model or prov_preset["default_model"]).strip() or prov_preset["default_model"]
+    raw_out = ""
+    engine_lbl = ""
+
+    if active_prov != "gemini":
+        eff_base = (base_url or prov_preset["base_url"]).strip().rstrip("/")
+        ok_oa, raw_oa, err_oa = _call_openai_compat_chat(
+            base_url=eff_base,
+            api_key=clean_key,
+            model=requested_model,
+            sys_instruction=sys_prompt,
+            user_text=user_msg,
+            image_parts=None,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            timeout=35.0,
+        )
+        if not ok_oa:
+            return False, None, "Offline", err_oa
+        raw_out = raw_oa
+        engine_lbl = f"{prov_preset['label']} ({requested_model})"
+    else:
+        models_to_try = [requested_model] + [m for m in FALLBACK_GEMINI_MODELS if m != requested_model]
+        req_body = {
+            "system_instruction": {"parts": [{"text": sys_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_msg}]}],
+            "generationConfig": {
+                "temperature": temperature,
+                "maxOutputTokens": max_tokens,
+                "responseMimeType": "application/json",
+            },
+        }
+        encoded = json.dumps(req_body).encode("utf-8")
+        data = None
+        use_model = requested_model
+        last_err = "request_failed"
+        for idx, cand_m in enumerate(models_to_try):
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_m}:generateContent"
+            req = urllib.request.Request(
+                url,
+                data=encoded,
+                headers={"Content-Type": "application/json; charset=utf-8", "x-goog-api-key": clean_key},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30.0) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    use_model = cand_m
+                    break
+            except urllib.error.HTTPError as e:
+                last_err = _parse_gemini_http_error(e)
+                if e.code in (404, 429, 500, 502, 503, 504) and idx + 1 < len(models_to_try):
+                    continue
+                return False, None, "Offline", last_err
+            except Exception as e:
+                last_err = str(e)
+                if idx + 1 < len(models_to_try):
+                    continue
+                return False, None, "Offline", last_err
+        if not data:
+            return False, None, "Offline", last_err
+        cands = data.get("candidates") or []
+        parts = (cands[0].get("content", {}).get("parts") or []) if cands else []
+        raw_out = "".join(str(p.get("text") or "") for p in parts if "text" in p).strip()
+        engine_lbl = f"Gemini ({use_model})"
+
+    # Strip optional markdown json fences and parse
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_out.strip(), flags=re.IGNORECASE).strip()
+    try:
+        return True, json.loads(cleaned), engine_lbl, ""
+    except Exception:
+        m = re.search(r"(\{[\s\S]*\}|\[[\s\S]*\])", cleaned)
+        if m:
+            try:
+                return True, json.loads(m.group(1)), engine_lbl, ""
+            except Exception:
+                pass
+    return False, None, engine_lbl or "Offline", "invalid_json"
+
+
+def director_pitch_treatments(
+    payload: dict,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
+) -> dict:
+    """Generates 3 distinct cinematic directorial treatments (Cinematic / Viral Hook / Artistic) from a brief seed."""
+    concept = str(payload.get("concept") or "").strip()
+    room = str(payload.get("room") or "video").strip().lower()
+    lang = str(payload.get("lang") or "en").strip().lower()
+    if lang not in _DIRECTOR_LANG_NAMES:
+        lang = "en"
+    lang_name = _DIRECTOR_LANG_NAMES[lang]
+    is_img = room == "image"
+
+    if not concept:
+        concept = "บาริสต้าเทลาเต้อาร์ตในร้านกาแฟแสงเช้า" if lang == "th" else "a barista pouring latte art in a sunlit morning cafe"
+
+    def _offline_pitches() -> list[dict]:
+        if lang == "th":
+            return [
+                {
+                    "id": "cinematic",
+                    "badge": "🎬 ภาพยนตร์สมจริง",
+                    "title": "โทนหนังใหญ่ แสงธรรมชาติ",
+                    "prompt": f"{concept} แสงแดดสีทองยามเย็นส่องเฉียงผ่านหมอกบางๆ กล้องแพนตามอย่างนุ่มนวล เลนส์ 50mm ฉากหลังละลายนุ่มลึก"
+                    + ("" if is_img else " พร้อมเสียงบรรยากาศสมจริง"),
+                },
+                {
+                    "id": "viral",
+                    "badge": "⚡ หยุดนิ้วไวรัล",
+                    "title": "เปิดฉากกระชับ จังหวะชวนดูต่อ",
+                    "prompt": f"มุมโคลสอัพจัดจ้านของ {concept} เผยรายละเอียดคมชัดและจังหวะการเคลื่อนไหวที่สะดุดตาตั้งแต่เฟรมแรก โทนสีสดคมชัดตัดกันเด่น"
+                    + ("" if is_img else " กล้องดอลลี่ซูมเข้าเร็วพร้อมเสียงซาวด์เอฟเฟกต์ชัดเจน"),
+                },
+                {
+                    "id": "artistic",
+                    "badge": "🎨 อาร์ตสตูดิโอ",
+                    "title": "แสงนีออน & องค์ประกอบศิลป์",
+                    "prompt": f"{concept} ในบรรยากาศสไตล์สตูดิโออาร์ต แสงขอบริมไลต์สีฟ้า-อำพันตัดเงาลึก องค์ประกอบภาพสมมาตรประณีต ราวกับภาพโปสเตอร์งานศิลป์",
+                },
+            ]
+        return [
+            {
+                "id": "cinematic",
+                "badge": "🎬 Cinematic",
+                "title": "Natural Film Look",
+                "prompt": f"{concept}, warm golden-hour rim lighting through subtle atmospheric haze, smooth 50mm cinematic tracking camera, shallow depth of field"
+                + ("" if is_img else ", immersive natural ambient sound"),
+            },
+            {
+                "id": "viral",
+                "badge": "⚡ Viral Hook",
+                "title": "High-Impact Opening",
+                "prompt": f"Striking macro close-up of {concept}, instant visual punch from frame one, crisp high-contrast lighting, dynamic motion"
+                + ("" if is_img else " with punchy foley sound design and snappy dolly-in"),
+            },
+            {
+                "id": "artistic",
+                "badge": "🎨 Studio Art",
+                "title": "Stylized Color & Mood",
+                "prompt": f"{concept} staged with dramatic teal-and-amber rim lighting, deep studio shadows, symmetrical fine-art framing, rich tactile textures",
+            },
+        ]
+
+    media_hint = (
+        "Still image creative concept (no spoken dialogue; describe subject, composition, lighting, colors, and texture)."
+        if is_img
+        else "Short video creative concept (describe subject action, setting, camera movement, lighting mood, and brief natural sound/dialogue if fitting)."
+    )
+    lang_lock_rule = (
+        "Write every single field (`badge`, `title`, and `prompt`) strictly in natural English."
+        if lang == "en"
+        else (
+            f"CRITICAL LANGUAGE RULE: Write EVERY SINGLE field (`badge`, `title`, AND the entire `prompt` paragraph) "
+            f"100% in natural, fluent {lang_name}. Do NOT write the `prompt` in English and do NOT mix English words/letters into {lang_name} words! "
+            f"This is a human-readable creative concept for the creator to read and choose in {lang_name} before converting to an English technical prompt later."
+        )
+    )
+    sys_prompt = (
+        "You are Tela Studio Pro's Creative Director.\n"
+        f"Take the user's short idea and pitch EXACTLY 3 distinct creative directions.\n"
+        f"{lang_lock_rule}\n"
+        f"Target medium: {media_hint}\n"
+        "Return strictly a JSON object with key `pitches` containing 3 objects:\n"
+        '{"pitches": [{"id":"cinematic","badge":"🎬 ...","title":"short 3-5 word title","prompt":"2-3 vivid sentences"}, '
+        '{"id":"viral","badge":"⚡ ...","title":"...","prompt":"..."}, '
+        '{"id":"artistic","badge":"🎨 ...","title":"...","prompt":"..."}]}\n'
+        "Make each direction genuinely different in framing, lighting, pacing, and mood. Never wrap outside JSON."
+    )
+    user_msg = f"User seed idea: {concept}\nLanguage: {lang_name}"
+    ok, parsed, engine_lbl, err = _call_active_llm_json(
+        sys_prompt, user_msg, api_key=api_key, model=model, provider=provider, base_url=base_url, temperature=0.85
+    )
+    if ok and isinstance(parsed, dict) and isinstance(parsed.get("pitches"), list) and len(parsed["pitches"]) >= 3:
+        clean_pitches = []
+        for idx, item in enumerate(parsed["pitches"][:3]):
+            if not isinstance(item, dict):
+                continue
+            pr = str(item.get("prompt") or "").strip()
+            if not pr:
+                continue
+            clean_pitches.append(
+                {
+                    "id": str(item.get("id") or f"opt_{idx + 1}"),
+                    "badge": str(item.get("badge") or ["🎬", "⚡", "🎨"][idx]).strip(),
+                    "title": str(item.get("title") or "").strip(),
+                    "prompt": pr,
+                }
+            )
+        if len(clean_pitches) >= 3:
+            return {"ok": True, "pitches": clean_pitches, "engine": engine_lbl, "offline_fallback": False}
+
+    return {
+        "ok": True,
+        "pitches": _offline_pitches(),
+        "engine": "Tela Offline Director",
+        "offline_fallback": True,
+        "note": err or "offline",
+    }
+
+
+def xray_translate_prompt(
+    payload: dict,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
+) -> dict:
+    """Translates and breaks down an H3/Ideogram prompt into readable visual/camera/audio checkpoints in target_lang."""
+    raw_prompt = str(payload.get("prompt") or "").strip()
+    if not raw_prompt:
+        return {"ok": False, "error": "กรุณาพิมพ์หรือแปลงพร้อมต์ก่อนตรวจเช็กความหมายครับ"}
+
+    target_lang = str(payload.get("target_lang") or "th").strip().lower()
+    if target_lang not in _DIRECTOR_LANG_NAMES:
+        target_lang = "th"
+    lang_name = _DIRECTOR_LANG_NAMES[target_lang]
+
+    sys_prompt = (
+        "You are Tela Studio Pro's Prompt X-Ray Assistant.\n"
+        f"Translate and summarize the user's AI video/image prompt into natural, crystal-clear {lang_name} "
+        "so the creator can verify what will be generated before rendering.\n"
+        "Return strictly a JSON object with these keys (all values written in the requested target language):\n"
+        '{"summary": "1-2 sentence plain-language overview of the whole scene", '
+        '"visual": "subject, setting, lighting, key details", '
+        '"camera": "camera angle, lens, movement / shot cuts", '
+        '"audio": "spoken dialogue (quote verbatim) and ambient/SFX sounds, or empty string if silent/still image"}\n'
+        "Do not add extra keys or markdown fences."
+    )
+    user_msg = f"Target language: {lang_name}\nPrompt to inspect:\n{raw_prompt}"
+    ok, parsed, engine_lbl, err = _call_active_llm_json(
+        sys_prompt, user_msg, api_key=api_key, model=model, provider=provider, base_url=base_url, temperature=0.25, max_tokens=1200
+    )
+    if ok and isinstance(parsed, dict) and str(parsed.get("summary") or "").strip():
+        return {
+            "ok": True,
+            "summary": str(parsed.get("summary") or "").strip(),
+            "visual": str(parsed.get("visual") or "").strip(),
+            "camera": str(parsed.get("camera") or "").strip(),
+            "audio": str(parsed.get("audio") or "").strip(),
+            "target_lang": target_lang,
+            "engine": engine_lbl,
+            "offline_fallback": False,
+        }
+
+    # Clean offline structural X-Ray fallback
+    quotes = re.findall(r'"([^"]{2,160})"', raw_prompt)
+    cam_hits = re.findall(
+        r"\b(?:close-up|medium shot|wide shot|tracking shot|pan|tilt|dolly|zoom|slow motion|handheld|aerial|drone|overhead|pov|cut to|shot \d+)[^.,;\n]*",
+        raw_prompt,
+        flags=re.IGNORECASE,
+    )
+    return {
+        "ok": True,
+        "summary": raw_prompt[:320] + ("..." if len(raw_prompt) > 320 else ""),
+        "visual": raw_prompt[:240],
+        "camera": " · ".join(cam_hits[:4]) if cam_hits else ("—" if target_lang != "th" else "ไม่ระบุมุมกล้องเฉพาะเจาะจง"),
+        "audio": (" / ".join(f'"{q}"' for q in quotes[:4])) if quotes else ("—" if target_lang != "th" else "ไม่มีบทพูดในเครื่องหมายคำพูด"),
+        "target_lang": target_lang,
+        "engine": "Tela Offline X-Ray",
+        "offline_fallback": True,
+        "note": err or "offline",
+    }
+
+
+def generate_publish_kit(
+    payload: dict,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
+) -> dict:
+    """Generates a platform-tailored Hook Title, Caption, and Hashtags from the scene prompt."""
+    raw_prompt = str(payload.get("prompt") or "").strip()
+    platform = str(payload.get("platform") or "youtube").strip().lower()
+    if platform not in {"youtube", "tiktok", "facebook"}:
+        platform = "youtube"
+    lang = str(payload.get("lang") or "th").strip().lower()
+    if lang not in _DIRECTOR_LANG_NAMES:
+        lang = "th"
+    lang_name = _DIRECTOR_LANG_NAMES[lang]
+    media_kind = str(payload.get("media_kind") or "video").strip().lower()
+
+    if not raw_prompt:
+        return {"ok": False, "error": "ยังไม่มีข้อมูล Prompt ของผลงานสำหรับสร้างชุดโพสต์ครับ"}
+
+    plat_guide = {
+        "youtube": "YouTube / YouTube Shorts: strong curiosity/visual hook title <= 95 chars, crisp 2-3 sentence description inviting viewers to watch & comment, 5-8 targeted hashtags.",
+        "tiktok": "TikTok / Instagram Reels: punchy scroll-stopping title <= 80 chars, short energetic 1-2 sentence caption, 6-10 viral + niche AI video hashtags.",
+        "facebook": "Facebook Reels / Page post: engaging storytelling title <= 95 chars, warm conversational 2-3 sentence caption, 5-7 clean hashtags.",
+    }[platform]
+
+    sys_prompt = (
+        "You are Tela Studio Pro's Social Media Creator Copywriter.\n"
+        f"Write a ready-to-publish post kit in {lang_name} for {plat_guide}\n"
+        "Rules:\n"
+        "- Base the copy strictly on the actual scene/media prompt below (never invent unrelated plot).\n"
+        "- NEVER open with cliché phrases like 'รู้หรือไม่ว่า' or 'Did you know'. Start directly with a vivid hook.\n"
+        "- Return strictly a JSON object:\n"
+        '{"title": "catchy title <= 95 chars", "caption": "2-3 sentence ready-to-paste caption (no hashtags inside caption)", "hashtags": "#tag1 #tag2 #tag3 ..."}\n'
+        "No markdown fences or extra text."
+    )
+    user_msg = f"Platform: {platform}\nMedia type: {media_kind}\nLanguage: {lang_name}\nScene prompt:\n{raw_prompt}"
+    ok, parsed, engine_lbl, err = _call_active_llm_json(
+        sys_prompt, user_msg, api_key=api_key, model=model, provider=provider, base_url=base_url, temperature=0.8, max_tokens=1024
+    )
+    if ok and isinstance(parsed, dict) and str(parsed.get("title") or "").strip():
+        raw_tags = parsed.get("hashtags")
+        if isinstance(raw_tags, list):
+            tags_str = " ".join(t if str(t).startswith("#") else f"#{t}" for t in raw_tags if str(t).strip())
+        else:
+            tags_str = str(raw_tags or "").strip()
+        return {
+            "ok": True,
+            "title": str(parsed.get("title") or "").strip()[:100],
+            "caption": str(parsed.get("caption") or "").strip(),
+            "hashtags": tags_str,
+            "platform": platform,
+            "lang": lang,
+            "engine": engine_lbl,
+            "offline_fallback": False,
+        }
+
+    # Crisp offline fallback
+    snippet = re.sub(r"\s+", " ", raw_prompt).strip()
+    short_title = (snippet[:72] + "...") if len(snippet) > 75 else snippet
+    if lang == "th":
+        return {
+            "ok": True,
+            "title": f"✨ {short_title}"[:95],
+            "caption": f"สร้างสรรค์ด้วย AI Local GPU บน Tela Studio Pro — {snippet[:200]}",
+            "hashtags": "#AIVideo #TelaStudioPro #MiniMaxH3 #AIสร้างวิดีโอ #LocalAI",
+            "platform": platform,
+            "lang": lang,
+            "engine": "Tela Offline Copywriter",
+            "offline_fallback": True,
+            "note": err or "offline",
+        }
+    return {
+        "ok": True,
+        "title": f"✨ {short_title}"[:95],
+        "caption": f"Crafted locally with Tela Studio Pro — {snippet[:200]}",
+        "hashtags": "#AIVideo #TelaStudioPro #MiniMaxH3 #LocalAI #GenerativeVideo",
+        "platform": platform,
+        "lang": lang,
+        "engine": "Tela Offline Copywriter",
+        "offline_fallback": True,
+        "note": err or "offline",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Long-Take Beat Math & AI Story Splitter (20s - 120s Anti-Loop Helper)
+# ---------------------------------------------------------------------------
+H3_WINDOW_OVERLAP = 22
+H3_WINDOW_MIN = 141
+H3_WINDOW_MAX = 362
+
+
+def seconds_to_h3_frames_exact(sec: float) -> int:
+    raw = max(5, round(float(sec) * 24.0))
+    k = max(0, round((raw - 5) / 17.0))
+    return 17 * k + 5
+
+
+def min_windows_for_h3_frames(frames: int) -> int:
+    """Minimum number of H3 sliding windows (<=362f, overlap=22f) required to cover `frames`."""
+    f = max(5, int(frames))
+    if f <= H3_WINDOW_MAX:
+        return 1
+    stride_max = H3_WINDOW_MAX - H3_WINDOW_OVERLAP  # 340 frames (~14.17s)
+    return 1 + math.ceil((f - H3_WINDOW_MAX) / stride_max)
+
+
+def recommended_longtake_beats(duration_s: float) -> int:
+    """Recommended number of `||` beats for a long-take duration so every window gets unique progression."""
+    f = seconds_to_h3_frames_exact(duration_s)
+    return max(2, min(12, min_windows_for_h3_frames(f)))
+
+
+def _split_longtake_offline_fallback(raw_prompt: str, target_beats: int, num_pics: int = 0) -> list[str]:
+    """
+    Deterministic offline fallback that splits a single story/prompt into `target_beats`
+    chronological non-repeating beats when no LLM API key is available or the API fails.
+    """
+    n = max(2, min(12, int(target_beats)))
+    existing_beats = [s.strip() for s in re.split(r"\s*\|\|\s*", raw_prompt or "") if s.strip()]
+    if len(existing_beats) >= n:
+        return existing_beats[:n]
+
+    text = re.sub(r"\s+", " ", (raw_prompt or "").strip())
+    is_thai = bool(re.search(r"[\u0E00-\u0E7F]", text))
+
+    # Extract existing [Shot N] blocks if present in a compiled H3 prompt
+    shot_matches = re.findall(r"\[Shot\s*\d+\][^\[]+", raw_prompt or "", flags=re.IGNORECASE)
+    if len(shot_matches) >= 2:
+        cleaned_shots = [re.sub(r"\s+", " ", s).strip() for s in shot_matches if s.strip()]
+        if len(cleaned_shots) >= n:
+            # Evenly group shots into n beats
+            out_s: list[str] = []
+            for i in range(n):
+                a = (i * len(cleaned_shots)) // n
+                b = ((i + 1) * len(cleaned_shots)) // n
+                chunk = " ".join(cleaned_shots[a : max(a + 1, b)]).strip()
+                out_s.append(chunk)
+            return out_s
+
+    base_clean = text
+    # Strip leading H3 boilerplate headers if offline splitting a compiled prompt
+    m_det = re.search(r"detailed_description:\s*(.+?)(?:\n\s*overall_soundscape:|$)", raw_prompt or "", flags=re.S | re.I)
+    if m_det:
+        base_clean = re.sub(r"\s+", " ", m_det.group(1)).strip()
+    if len(base_clean) > 260:
+        base_clean = base_clean[:260].rsplit(" ", 1)[0].strip()
+
+    ref_hint_th = ""
+    if num_pics >= 2 and "รูป 1" not in base_clean and "<Picture 1>" not in base_clean:
+        ref_hint_th = "ตัวละครจากรูป 1 และรูป 2 "
+    elif num_pics == 1 and "รูป 1" not in base_clean and "<Picture 1>" not in base_clean:
+        ref_hint_th = "ตัวละครจากรูป 1 "
+
+    if is_thai:
+        arc_th = [
+            f"เปิดฉากต่อเนื่อง: {ref_hint_th}{base_clean} กล้องเริ่มจากมุมกว้างแล้วค่อยๆ เคลื่อนเข้าใกล้เพื่อแนะนำบรรยากาศและท่าทีของตัวละคร",
+            f"จังหวะถัดมาต่อเนื่องจากเฟรมก่อนหน้า: {ref_hint_th}เริ่มขยับเข้าสู่การกระทำที่เข้มข้นขึ้น สีหน้าและท่าทางเปลี่ยนไปอย่างชัดเจน กล้องแพนตามการเคลื่อนไหวอย่างลื่นไหลในฉากเดิม",
+            f"เหตุการณ์พลิกผันต่อเนื่องจากช่วงก่อน: แรงปะทะและอารมณ์ทวีความตึงเครียดขึ้น กล้องซูมเข้ามุมใกล้เห็นรายละเอียดสีหน้าและปฏิกิริยาอย่างชัดเจน แสงและเสียงบรรยากาศหนักแน่นขึ้น",
+            f"จุดไคลแม็กซ์ของฉากต่อเนื่องจากช่วงก่อน: {ref_hint_th}แสดงจังหวะสำคัญที่สุดด้วยพลังและอารมณ์เต็มที่ กล้องเคลื่อนโอบมุมต่ำเพิ่มความยิ่งใหญ่แบบภาพยนตร์",
+            f"บทสรุปและจังหวะคลี่คลายต่อเนื่องจากช่วงก่อน: การเคลื่อนไหวค่อยๆ ชะลอลง เผยผลลัพธ์และอารมณ์หลังเหตุการณ์ กล้องค่อยๆ ถอยออกเป็นมุมกว้างปิดฉากอย่างสวยงาม",
+        ]
+        mid_extra_th = [
+            f"จังหวะต่อเนื่องในฉากเดิม: {ref_hint_th}ตอบโต้และขยับเปลี่ยนตำแหน่งใหม่ กล้องติดตามจากมุมด้านข้างให้เห็นมิติและความต่อเนื่องของเหตุการณ์",
+            f"เหตุการณ์ดำเนินต่อไปอีกขั้น: จังหวะการเคลื่อนไหวเร็วและเฉียบคมขึ้น มีรายละเอียดสิ่งแวดล้อมรอบข้างขยับตามแรงกระทำอย่างสมจริง",
+        ]
+        if n == 2:
+            return [arc_th[0], arc_th[4]]
+        if n == 3:
+            return [arc_th[0], arc_th[2], arc_th[4]]
+        if n == 4:
+            return [arc_th[0], arc_th[1], arc_th[3], arc_th[4]]
+        if n == 5:
+            return arc_th
+        out_th = [arc_th[0], arc_th[1]]
+        for idx in range(n - 4):
+            out_th.append(mid_extra_th[idx % len(mid_extra_th)])
+        out_th.extend([arc_th[3], arc_th[4]])
+        return out_th[:n]
+
+    arc_en = [
+        f"Opening beat: {base_clean} Camera establishes the space in a wide shot before pushing smoothly toward the main subject.",
+        f"Continuing directly from the previous moment: the subject escalates the action with sharper movement and changing expression while the camera tracks smoothly across the same location.",
+        f"Mid-scene turning point continuing seamlessly: tension rises with a tighter close-up reaction and dynamic counter-movement, accompanied by richer environmental sound.",
+        f"Climactic peak continuing from the last motion: the decisive action unfolds at full energy as the camera sweeps in a cinematic low-angle arc.",
+        f"Closing resolution continuing smoothly: motion settles into the aftermath as the subject reacts and the camera pulls back to a lingering wide frame.",
+    ]
+    if n == 2:
+        return [arc_en[0], arc_en[4]]
+    if n == 3:
+        return [arc_en[0], arc_en[2], arc_en[4]]
+    if n == 4:
+        return [arc_en[0], arc_en[1], arc_en[3], arc_en[4]]
+    out_en = [arc_en[0]]
+    for idx in range(n - 2):
+        out_en.append(arc_en[1 + (idx % 3)])
+    out_en.append(arc_en[4])
+    return out_en[:n]
+
+
+def split_prompt_into_longtake_beats(
+    payload: dict,
+    api_key: str,
+    model: str = DEFAULT_GEMINI_MODEL,
+    provider: str = "gemini",
+    base_url: str = "",
+) -> dict:
+    """
+    Expands a single prompt (Thai or already-compiled English H3 prompt) into N chronological,
+    non-repeating beats suitable for either Long-Take `||` windowing or Multi-Shot Storyboard.
+    Optionally compiles each beat to H3 Prompt format when `compile_h3=True`.
+    """
+    raw_prompt = str(payload.get("prompt") or "").strip()
+    thai_draft = str(payload.get("thai_draft") or "").strip()
+    source_text = thai_draft if (thai_draft and ("subject_definitions:" in raw_prompt or "detailed_description:" in raw_prompt)) else (raw_prompt or thai_draft)
+    if not source_text:
+        return {"ok": False, "error": "กรุณาพิมพ์คำอธิบายฉากในช่อง Prompt ก่อนให้ AI แบ่งช่วงครับ"}
+
+    try:
+        duration_s = max(16, min(120, int(round(float(payload.get("duration_s") or 30)))))
+    except Exception:
+        duration_s = 30
+
+    rec_beats = recommended_longtake_beats(duration_s)
+    try:
+        req_beats = int(payload.get("target_beats") or 0)
+    except Exception:
+        req_beats = 0
+    target_beats = max(2, min(12, req_beats if req_beats >= 2 else rec_beats))
+    per_beat_s = max(5, min(15, round(duration_s / target_beats)))
+
+    tab = str(payload.get("tab") or "ref2va").strip().lower()
+    num_pics = max(0, int(payload.get("num_pics") or 0))
+    num_auds = max(0, int(payload.get("num_auds") or 0))
+    audio_mode = str(payload.get("audio_mode") or "generate").strip().lower()
+    compile_h3 = bool(payload.get("compile_h3", False))
+    output_lang = str(payload.get("lang") or "th").strip().lower()
+    if output_lang not in ("th", "en"):
+        output_lang = "th"
+
+    ref_guide = ""
+    if num_pics >= 2:
+        ref_guide = f"- มีภาพอ้างอิง {num_pics} ภาพ: ให้คงการอ้างอิงตัวละครเดิม (เช่น รูป 1 / รูป 2 หรือ <Subject 1> / <Subject 2>) ในทุกช่วงเพื่อให้หน้าตาและชุดไม่เพี้ยน\n"
+    elif num_pics == 1:
+        ref_guide = "- มีภาพอ้างอิง 1 ภาพ: ให้คงการอ้างอิงตัวละครจากรูป 1 (หรือ <Subject 1>) ในทุกช่วงเพื่อให้หน้าตาและชุดไม่เพี้ยน\n"
+    if num_auds > 0:
+        ref_guide += f"- มีไฟล์เสียงอ้างอิง {num_auds} ไฟล์สำหรับโคลนเสียงพูดของตัวละคร\n"
+
+    audio_guide = (
+        "- โหมดเสียงพูด (generate): หากฉากมีบทสนทนา ให้เขียนบทพูดภาษาไทยใหม่ที่ต่อเนื่องกันในแต่ละช่วง (ในเครื่องหมายคำพูด \"...\") ห้ามพูดประโยคเดิมซ้ำข้ามช่วง และกะความยาวให้พูดจบพอดีใน ~"
+        f"{per_beat_s} วินาที\n"
+        if audio_mode != "none"
+        else "- โหมดปิดเสียงพูด (none): ห้ามใส่บทพูด ให้เน้นการเคลื่อนไหว สีหน้า มุมกล้อง และบรรยากาศต่อเนื่อง\n"
+    )
+
+    lang_rule = (
+        "- เขียนแต่ละช่วงเป็นภาษาไทยที่อ่านเข้าใจง่ายและนำไปแก้ไขต่อได้สะดวก ยาวช่วงละ 2–3 ประโยค (ตัวละคร + แอ็กชันต่อเนื่องจากช่วงก่อน + มุมกล้อง + เสียง/บทพูดถ้ามี)\n"
+        if output_lang == "th"
+        else "- Write each beat in vivid natural English (2–3 sentences per beat: characters + chronological action continuing from prior beat + camera movement + dialogue/sound if any).\n"
+    )
+
+    sys_prompt = (
+        "คุณคือผู้กำกับภาพยนตร์และนักออกแบบลำดับฉากลองเทค (Long-Take Director) ของ Tela Studio Pro (MiniMax H3)\n"
+        "หน้าที่ของคุณคือรับเรื่องราว/Prompt 1 ก้อน แล้วแตกเป็นเหตุการณ์ต่อเนื่องตามลำดับเวลา (Chronological Beats) "
+        f"จำนวน {target_beats} ช่วง (ช่วงละประมาณ {per_beat_s} วินาที รวม ~{duration_s} วินาที) เพื่อป้องกันไม่ให้ AI เล่นฉากแรกวนลูปซ้ำ\n"
+        "กฎสำคัญที่ต้องทำตามเคร่งครัด:\n"
+        "1. ต่อเนื่องจริงตามลำดับเวลา: ช่วงที่ 2 ต้องเริ่มต่อจากจุดจบของช่วงที่ 1, ช่วงที่ 3 ต่อจากช่วงที่ 2 ไปจนจบ ห้ามย้อนกลับไปเปิดฉากหรือตั้งท่าเริ่มใหม่\n"
+        "2. ห้ามซ้ำแอ็กชันและห้ามซ้ำบทพูดข้ามช่วงเด็ดขาด ทุกช่วงต้องมีเหตุการณ์หรือพัฒนาการใหม่ที่ชัดเจน\n"
+        "3. รักษาตัวละคร ชุด สถานที่ แสง และโทนภาพเดิมให้สอดคล้องกันทั้งคลิป\n"
+        f"{ref_guide}"
+        f"{audio_guide}"
+        f"{lang_rule}"
+        "4. ห้ามใส่เครื่องหมาย `||` หรือเลขข้อนำหน้าไว้ข้างในข้อความของแต่ละช่วง\n"
+        "5. ตอบกลับเป็น JSON Object เท่านั้นในรูปแบบ:\n"
+        '{"beats": ["ช่วงที่ 1 ...", "ช่วงที่ 2 ...", ...], "summary_note": "สรุปโครงเรื่องสั้นๆ 1 ประโยค"}\n'
+        "ห้ามใส่ข้อความอื่นหรือ markdown code fence นอก JSON"
+    )
+    user_msg = (
+        f"โหมด: {tab} | ความยาวรวมเป้าหมาย: {duration_s} วินาที | ต้องการแบ่งเป็น: {target_beats} ช่วงต่อเนื่อง (~{per_beat_s} วินาที/ช่วง)\n"
+        f"ต้นฉบับเรื่องราว/Prompt ของผู้ใช้:\n{source_text}"
+    )
+
+    ok_llm, parsed, engine_lbl, err_llm = _call_active_llm_json(
+        sys_prompt,
+        user_msg,
+        api_key=api_key,
+        model=model,
+        provider=provider,
+        base_url=base_url,
+        temperature=0.75,
+        max_tokens=4096,
+    )
+
+    beats: list[str] = []
+    summary_note = ""
+    offline_fb = False
+    if ok_llm:
+        raw_list = parsed.get("beats") if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else [])
+        if isinstance(parsed, dict):
+            summary_note = str(parsed.get("summary_note") or "").strip()
+        if isinstance(raw_list, list):
+            for item in raw_list:
+                cleaned = re.sub(r"\s*\|\|\s*", " ", str(item or "")).strip()
+                cleaned = re.sub(r"^\s*(?:ช่วงที่|Beat|Shot|Part)\s*\d+\s*[:\-\.\)]\s*", "", cleaned, flags=re.IGNORECASE).strip()
+                if cleaned:
+                    beats.append(cleaned)
+
+    if len(beats) < 2:
+        beats = _split_longtake_offline_fallback(source_text, target_beats, num_pics=num_pics)
+        offline_fb = True
+        engine_lbl = "Tela Offline Long-Take Splitter"
+        if not summary_note:
+            summary_note = (
+                f"แบ่งเรื่องเป็น {len(beats)} ช่วงต่อเนื่องด้วยระบบ Offline ในเครื่อง "
+                + (f"({err_llm})" if err_llm else "(สามารถแก้ข้อความแต่ละช่วงก่อนกดเรนเดอร์ได้)")
+            )
+    elif len(beats) > target_beats:
+        beats = beats[:target_beats]
+    elif len(beats) < target_beats:
+        extra = _split_longtake_offline_fallback(source_text, target_beats, num_pics=num_pics)
+        while len(beats) < target_beats:
+            beats.append(extra[len(beats)])
+
+    thai_joined = "\n || \n".join(beats)
+    if not compile_h3:
+        return {
+            "ok": True,
+            "beats": beats,
+            "prompt": thai_joined,
+            "thai_prompt": thai_joined,
+            "beat_count": len(beats),
+            "per_beat_s": per_beat_s,
+            "duration_s": duration_s,
+            "engine": engine_lbl,
+            "offline_fallback": offline_fb,
+            "note": summary_note,
+        }
+
+    # Optional immediate compilation of each beat into H3 Prompt format
+    compiled_beats: list[str] = []
+    compile_engine = engine_lbl
+    active_prov = (provider or "gemini").strip().lower()
+    has_key = bool(sanitize_api_key(api_key or ""))
+    last_ts = 0.0
+    for idx, b_txt in enumerate(beats):
+        if active_prov == "gemini" and has_key and not offline_fb and last_ts > 0:
+            gap = time.monotonic() - last_ts
+            if gap < 3.1:
+                time.sleep(3.1 - gap)
+        sub_payload = dict(payload)
+        sub_payload["prompt"] = b_txt
+        sub_payload["duration_s"] = per_beat_s
+        c_res = compile_thai_to_h3_with_gemini(
+            sub_payload,
+            api_key=api_key,
+            model=model,
+            provider=provider,
+            base_url=base_url,
+        )
+        if active_prov == "gemini" and has_key and not offline_fb:
+            last_ts = time.monotonic()
+        if c_res.get("ok") and c_res.get("prompt"):
+            compiled_beats.append(str(c_res["prompt"]).strip())
+            if c_res.get("engine"):
+                compile_engine = str(c_res["engine"])
+        else:
+            compiled_beats.append(b_txt)
+
+    return {
+        "ok": True,
+        "beats": beats,
+        "compiled_beats": compiled_beats,
+        "prompt": "\n || \n".join(compiled_beats),
+        "thai_prompt": thai_joined,
+        "beat_count": len(compiled_beats),
+        "per_beat_s": per_beat_s,
+        "duration_s": duration_s,
+        "engine": compile_engine,
+        "offline_fallback": offline_fb,
+        "note": summary_note,
     }

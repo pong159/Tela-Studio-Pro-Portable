@@ -1,0 +1,1660 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Tela Studio Pro v1.4.1 — Free Forever &amp; Continuous Updates | AI Video &amp; Image Studio</title>
+  <meta name="description" content="Tela Studio Pro v1.4.1 ใช้งานฟรีตลอดไป พร้อมพัฒนาปรับปรุงเสถียรภาพและอัปเดตดูแลอย่างต่อเนื่อง สตูดิโอสร้างวิดีโอพร้อมเสียงพูดและภาพนิ่ง AI แบบ Stand-alone โดย Khumsub Reel">
+  <link rel="icon" type="image/png" href="./brand-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elev: #0d1322;
+      --bg-card: rgba(17, 24, 42, 0.78);
+      --bg-card-solid: #11182a;
+      --bg-soft: rgba(255, 255, 255, 0.045);
+      --line: rgba(148, 163, 184, 0.14);
+      --line-strong: rgba(148, 163, 184, 0.24);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.13);
+      --emerald-ink: #34d399;
+      --gold: #f3cb74;
+      --gold-soft: rgba(243, 203, 116, 0.12);
+      --indigo: #818cf8;
+      --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.55);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --max-w: 1120px;
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f6f8fc;
+      --bg-elev: #ffffff;
+      --bg-card: rgba(255, 255, 255, 0.88);
+      --bg-card-solid: #ffffff;
+      --bg-soft: rgba(15, 23, 42, 0.04);
+      --line: rgba(15, 23, 42, 0.09);
+      --line-strong: rgba(15, 23, 42, 0.16);
+      --text: #0f172a;
+      --muted: #475569;
+      --dim: #64748b;
+      --emerald: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.1);
+      --emerald-ink: #047857;
+      --gold: #b45309;
+      --gold-soft: rgba(217, 119, 6, 0.1);
+      --indigo: #4f46e5;
+      --shadow-lg: 0 24px 64px rgba(15, 23, 42, 0.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+
+    /* Ambient Background Mesh */
+    .bg-aura {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(60% 42% at 50% -6%, rgba(16, 185, 129, 0.16), transparent 65%),
+        radial-gradient(45% 38% at 88% 12%, rgba(99, 102, 241, 0.14), transparent 64%),
+        radial-gradient(40% 34% at 10% 30%, rgba(243, 203, 116, 0.09), transparent 62%);
+    }
+
+    :root[data-theme="light"] .bg-aura {
+      background:
+        radial-gradient(60% 42% at 50% -6%, rgba(16, 185, 129, 0.11), transparent 65%),
+        radial-gradient(45% 38% at 88% 12%, rgba(79, 70, 229, 0.09), transparent 64%),
+        radial-gradient(40% 34% at 10% 30%, rgba(217, 119, 6, 0.07), transparent 62%);
+    }
+
+    .container {
+      width: min(var(--max-w), calc(100% - 36px));
+      margin-inline: auto;
+    }
+
+    /* Sticky Glass Navigation */
+    .nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 78%, transparent);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 68px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand-tag {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: var(--emerald-ink);
+      background: var(--emerald-soft);
+      border: 1px solid color-mix(in srgb, var(--emerald) 35%, transparent);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 140ms ease, filter 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+    .btn:focus-visible { outline: 2px solid var(--emerald); outline-offset: 2px; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); box-shadow: 0 14px 32px rgba(16, 185, 129, 0.38); }
+
+    .btn-ghost {
+      background: var(--bg-soft);
+      border-color: var(--line-strong);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover { border-color: var(--emerald); background: var(--emerald-soft); }
+
+    .btn-icon {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border-radius: 11px;
+    }
+
+    /* Hero Section */
+    .hero {
+      padding: 68px 0 46px;
+      text-align: center;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--gold);
+      background: var(--gold-soft);
+      border: 1px solid color-mix(in srgb, var(--gold) 36%, transparent);
+      margin-bottom: 20px;
+    }
+
+    .hero-eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+
+    .hero h1 {
+      margin: 0 auto 16px;
+      max-width: 820px;
+      font-size: clamp(32px, 5.2vw, 54px);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-gradient {
+      background: linear-gradient(100deg, #34d399 0%, #6ee7b7 45%, #f3cb74 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    :root[data-theme="light"] .hero-gradient {
+      background: linear-gradient(100deg, #059669 0%, #0d9488 50%, #b45309 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      margin: 0 auto 28px;
+      max-width: 700px;
+      font-size: clamp(15px, 2vw, 18px);
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    /* Official Final Free Maintenance Card */
+    .lts-callout {
+      margin: 0 auto 30px;
+      max-width: 780px;
+      text-align: left;
+      padding: 18px 22px;
+      border-radius: var(--radius-lg);
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--emerald) 10%, var(--bg-card-solid)), color-mix(in srgb, var(--gold) 7%, var(--bg-card-solid)));
+      border: 1px solid color-mix(in srgb, var(--emerald) 34%, var(--line));
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
+    }
+
+    .lts-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--emerald-soft);
+      border: 1px solid color-mix(in srgb, var(--emerald) 35%, transparent);
+      color: var(--emerald-ink);
+    }
+
+    .lts-callout h2 {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .lts-callout p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .lts-callout strong { color: var(--text); font-weight: 600; }
+
+    /* New Project Coming Soon Teaser Strip (Hero) */
+    .next-teaser-strip {
+      margin: -14px auto 28px;
+      max-width: 780px;
+      padding: 13px 18px;
+      border-radius: 15px;
+      background:
+        linear-gradient(110deg, color-mix(in srgb, var(--indigo) 14%, var(--bg-card-solid)), color-mix(in srgb, var(--gold) 10%, var(--bg-card-solid)));
+      border: 1px solid color-mix(in srgb, var(--indigo) 42%, var(--line));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      text-align: left;
+      box-shadow: 0 12px 32px rgba(79, 70, 229, 0.14);
+    }
+
+    .next-teaser-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1 1 360px;
+    }
+
+    .next-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.38);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .next-badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #fde68a;
+      box-shadow: 0 0 8px #fde68a;
+      animation: nextPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes nextPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .next-teaser-copy {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .next-teaser-copy strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .next-teaser-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--indigo);
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--indigo) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--indigo) 32%, transparent);
+      white-space: nowrap;
+      transition: background 140ms ease, transform 140ms ease;
+    }
+
+    .next-teaser-link:hover {
+      background: color-mix(in srgb, var(--indigo) 22%, transparent);
+      transform: translateY(-1px);
+    }
+
+    /* Full Coming Soon Teaser Card above Footer */
+    .next-banner-section {
+      padding: 20px 0 44px;
+    }
+
+    .next-banner-card {
+      position: relative;
+      overflow: hidden;
+      padding: 36px 32px;
+      border-radius: var(--radius-xl);
+      text-align: center;
+      background:
+        radial-gradient(65% 110% at 50% 0%, rgba(99, 102, 241, 0.22), transparent 68%),
+        radial-gradient(45% 90% at 90% 100%, rgba(243, 203, 116, 0.14), transparent 65%),
+        var(--bg-card-solid);
+      border: 1px solid color-mix(in srgb, var(--indigo) 40%, var(--line));
+      box-shadow: var(--shadow-lg);
+    }
+
+    .next-banner-card h2 {
+      margin: 14px auto 10px;
+      font-size: clamp(22px, 3.4vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text);
+    }
+
+    .next-banner-card p {
+      margin: 0 auto 22px;
+      max-width: 640px;
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.68;
+    }
+
+    .next-banner-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-next-accent {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #ffffff;
+      box-shadow: 0 10px 26px rgba(99, 102, 241, 0.34);
+    }
+
+    .btn-next-accent:hover {
+      filter: brightness(1.07);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .next-badge-dot { animation: none; }
+    }
+
+    .hero-cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .hero-cta-row .btn { padding: 13px 24px; font-size: 15px; border-radius: 14px; }
+
+    .trust-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .trust-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .trust-item::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--emerald);
+    }
+
+    /* Showcase Window */
+    .showcase-wrap {
+      margin-top: 44px;
+      padding: 14px;
+      border-radius: var(--radius-xl);
+      background: var(--bg-card);
+      border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .showcase-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 8px 14px;
+      flex-wrap: wrap;
+    }
+
+    .window-dots {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .window-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--line-strong);
+    }
+
+    .window-dots span:nth-child(1) { background: #ef4444; opacity: 0.78; }
+    .window-dots span:nth-child(2) { background: #f59e0b; opacity: 0.78; }
+    .window-dots span:nth-child(3) { background: #10b981; opacity: 0.78; }
+
+    .preview-tabs {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 11px;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      gap: 4px;
+    }
+
+    .preview-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .preview-tab.is-active {
+      background: var(--bg-card-solid);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .showcase-frame {
+      border-radius: 15px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #050810;
+    }
+
+    .showcase-frame img {
+      width: 100%;
+      height: auto;
+    }
+
+    /* Section Commons */
+    section.block {
+      padding: 68px 0;
+    }
+
+    .sec-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 38px;
+    }
+
+    .sec-eyebrow {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--emerald-ink);
+      margin-bottom: 8px;
+    }
+
+    .sec-title {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 3.6vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.24;
+    }
+
+    .sec-desc {
+      margin: 0;
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    /* Bento Features Grid */
+    .visual-showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .visual-showcase-card {
+      margin: 0;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .visual-showcase-card:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--emerald) 45%, var(--line));
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+    }
+
+    .visual-showcase-media {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #050810;
+    }
+
+    .visual-showcase-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 360ms ease;
+    }
+
+    .visual-showcase-card:hover .visual-showcase-media img {
+      transform: scale(1.045);
+    }
+
+    .visual-showcase-badge {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(7, 11, 20, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .visual-showcase-cap {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .visual-showcase-cap strong {
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .visual-showcase-cap span {
+      font-size: 12.6px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .bento-card {
+      padding: 22px 22px 24px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 160ms ease, transform 160ms ease;
+    }
+
+    .bento-card:hover {
+      border-color: color-mix(in srgb, var(--emerald) 45%, var(--line));
+      transform: translateY(-2px);
+    }
+
+    .bento-ico {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      color: var(--emerald-ink);
+      font-size: 19px;
+    }
+
+    .bento-card h3 {
+      margin: 2px 0 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .bento-card p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* Policy / Commitment 3-Column Strip */
+    .policy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .policy-card {
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .policy-num {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+    }
+
+    .policy-card h3 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 600;
+    }
+
+    .policy-card p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--muted);
+    }
+
+    /* Requirements Table */
+    .table-shell {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      overflow-x: auto;
+    }
+
+    table.req-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.8px;
+    }
+
+    table.req-table th,
+    table.req-table td {
+      padding: 14px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    table.req-table thead th {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--bg-soft);
+    }
+
+    table.req-table tbody tr:last-child td { border-bottom: 0; }
+    table.req-table td:first-child { font-weight: 600; color: var(--text); white-space: nowrap; }
+    table.req-table td:last-child { color: var(--emerald-ink); font-weight: 500; }
+
+    .table-note {
+      margin: 12px 4px 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Quick Install Box */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .install-card {
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .install-card h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .install-steps {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 13.8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .install-steps strong { color: var(--text); }
+
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--bg) 82%, #000);
+      border: 1px solid var(--line-strong);
+      font-size: 12px;
+      color: var(--emerald-ink);
+      overflow-x: auto;
+    }
+
+    .cmd-box code { white-space: nowrap; }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg-soft);
+      color: var(--text);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { border-color: var(--emerald); color: var(--emerald-ink); }
+
+    .update-alert-card {
+      margin: -10px auto 22px;
+      max-width: 790px;
+      text-align: left;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(234, 88, 12, 0.08));
+      border: 1.5px solid rgba(245, 158, 11, 0.55);
+      border-left: 5px solid #f59e0b;
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      box-shadow: 0 12px 30px rgba(245, 158, 11, 0.12);
+    }
+    .update-alert-ico {
+      width: 38px; height: 38px; border-radius: 11px;
+      display: grid; place-items: center; font-size: 20px;
+      background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    .update-alert-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+    .update-alert-pill {
+      display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; background: #d97706; color: #fff;
+    }
+    .update-alert-body h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); }
+    .update-alert-body p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+    .update-alert-body strong { color: var(--text); font-weight: 700; }
+    .update-alert-cta {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 9px 15px; border-radius: 11px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(234, 88, 12, 0.28);
+    }
+    .update-alert-cta:hover { filter: brightness(1.06); }
+    @media (max-width: 720px) { .update-alert-card { grid-template-columns: 1fr; } .update-alert-cta { width: 100%; } }
+    /* Q&A Accordion Section */
+    .qa-filters {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .qa-pill {
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg-card);
+      color: var(--muted);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .qa-pill:hover { color: var(--text); border-color: var(--emerald); }
+
+    .qa-pill.is-active {
+      background: var(--emerald-soft);
+      border-color: color-mix(in srgb, var(--emerald) 55%, transparent);
+      color: var(--emerald-ink);
+      font-weight: 600;
+    }
+
+    .qa-list {
+      max-width: 860px;
+      margin-inline: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    details.qa-item {
+      border-radius: 15px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      overflow: hidden;
+      transition: border-color 150ms ease;
+    }
+
+    details.qa-item[hidden] { display: none; }
+
+    details.qa-item[open] {
+      border-color: color-mix(in srgb, var(--emerald) 42%, var(--line));
+    }
+
+    details.qa-item summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      user-select: none;
+    }
+
+    details.qa-item summary::-webkit-details-marker { display: none; }
+
+    .qa-q-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .qa-cat-tag {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .qa-cat-tag.is-tech {
+      color: var(--indigo);
+      border-color: color-mix(in srgb, var(--indigo) 32%, transparent);
+      background: color-mix(in srgb, var(--indigo) 10%, transparent);
+    }
+
+    .qa-cat-tag.is-gen {
+      color: var(--emerald-ink);
+      border-color: color-mix(in srgb, var(--emerald) 32%, transparent);
+      background: var(--emerald-soft);
+    }
+
+    .qa-chevron {
+      flex-shrink: 0;
+      color: var(--muted);
+      transition: transform 180ms ease;
+    }
+
+    details.qa-item[open] .qa-chevron {
+      transform: rotate(180deg);
+      color: var(--emerald-ink);
+    }
+
+    .qa-answer {
+      padding: 0 20px 18px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.72;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+
+    .qa-answer strong { color: var(--text); font-weight: 600; }
+    .qa-answer code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.9em;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      color: var(--text);
+    }
+
+    /* Footer */
+    footer.site-footer {
+      margin-top: 40px;
+      padding: 36px 0 48px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links a:hover { color: var(--emerald-ink); }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .visual-showcase-grid,
+      .bento-grid,
+      .policy-grid,
+      .install-grid {
+        grid-template-columns: 1fr;
+      }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 600px) {
+      .hero { padding-top: 44px; }
+      .lts-callout { grid-template-columns: 1fr; }
+      .qa-q-left { flex-direction: column; align-items: flex-start; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-aura" aria-hidden="true"></div>
+
+  <header class="nav-wrap">
+    <div class="container nav-bar">
+      <a href="#" class="brand">
+        <img src="./brand-logo.png" alt="Tela Studio Pro Logo" width="34" height="34">
+        <span>Tela Studio Pro</span>
+        <span class="brand-tag mono">v1.4.1 · FREE</span>
+      </a>
+
+      <nav class="nav-links" aria-label="นำทางหลัก">
+        <a href="#features">ความสามารถเด่น</a>
+        <a href="#lifecycle">การอัปเดต &amp; ดูแล</a>
+        <a href="#specs">สเปกเครื่อง</a>
+        <a href="#install">วิธีติดตั้ง</a>
+        <a href="#qa">ถาม-ตอบ (Q&amp;A)</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="btn btn-ghost btn-icon" id="btn-theme-toggle" aria-label="สลับโหมดสี สว่าง/มืด" title="สลับโหมดสี สว่าง/มืด">🌙</button>
+        <a class="btn btn-primary" href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest" target="_blank" rel="noopener noreferrer">⬇ ดาวน์โหลดฟรี</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <h1>
+          สตูดิโอสร้างวิดีโอพร้อมเสียงพูด AI<br>
+          <span class="hero-gradient">Tela Studio Pro v1.4.1</span>
+        </h1>
+
+        <p class="hero-sub">
+          สร้างวิดีโอพร้อมเสียงพูดภาษาไทยสมจริงและภาพนิ่งความละเอียดสูงบนเครื่องของคุณเองแบบ Stand-alone 100% — ไม่ต้องลง ComfyUI ไม่จำกัดรอบ ไม่มีลายน้ำ รองรับทั้ง Windows และ Linux (NVIDIA RTX)
+        </p>
+
+        <!-- Free Forever + Continuous Updates Notice -->
+        <div class="lts-callout" role="note" aria-label="ประกาศสถานะและการอัปเดต Tela Studio Pro">
+          <div class="lts-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <div>
+            <h2>ใช้งานฟรีตลอดไป · พัฒนาปรับปรุงและอัปเดตต่อเนื่อง</h2>
+            <p>
+              <strong>Tela Studio Pro</strong> เปิดให้ใช้งาน<strong>ฟรีตลอดชีพ ไม่มีค่าใช้จ่ายรายเดือน และไม่ติดลายน้ำ</strong> พร้อม<strong>ค่อยๆ พัฒนาปรับปรุงเสถียรภาพ แก้ไขปัญหา และอัปเดตเวอร์ชันอย่างต่อเนื่อง</strong> (ปัจจุบัน <strong>v1.4.1</strong> และจะขยับอัปเดตไปเรื่อยๆ)
+            </p>
+          </div>
+        </div>
+
+        <div class="update-alert-card" role="alert" aria-label="คำแนะนำสำคัญในการอัปเดต">
+          <div class="update-alert-ico" aria-hidden="true">⚠️</div>
+          <div class="update-alert-body">
+            <div class="update-alert-head">
+              <span class="update-alert-pill">สำคัญ</span>
+              <h3>คำแนะนำการอัปเดตอย่างสมบูรณ์ (สำหรับผู้ใช้เวอร์ชันเดิม)</h3>
+            </div>
+            <p>
+              กรุณา<strong>ดาวน์โหลดไฟล์ <code>.zip</code> เวอร์ชันล่าสุด</strong> แล้ว<strong>แตกไฟล์ไปทับโฟลเดอร์เดิม</strong> เพื่อให้ได้ระบบและไฟล์ที่ครบสมบูรณ์ 100% — โฟลเดอร์ <code>models/</code>, <code>outputs/</code>, API Key และ Preset เดิม<strong>ไม่หายครับ</strong>
+            </p>
+          </div>
+          <a class="update-alert-cta" href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest" target="_blank" rel="noopener noreferrer">⬇ ดาวน์โหลด .zip ↗</a>
+        </div>
+
+        <!-- New Project Coming Soon Teaser -->
+        <div class="next-teaser-strip" role="note" aria-label="ประกาศโปรเจกต์ใหม่เร็วๆ นี้">
+          <div class="next-teaser-left">
+            <span class="next-badge mono"><span class="next-badge-dot" aria-hidden="true"></span>NEW PROJECT · COMING SOON</span>
+            <span class="next-teaser-copy"><strong>รอพบกับโปรเจกต์ใหม่เร็วๆ นี้!</strong> สตูดิโอ AI โฉมใหม่จาก Khumsub Reel ที่ยกระดับความง่ายและพลังสร้างสรรค์ไปอีกขั้น</span>
+          </div>
+          <a class="next-teaser-link" href="#next-project">ติดตามข่าวเปิดตัว ↓</a>
+        </div>
+
+        <div class="hero-cta-row">
+          <a class="btn btn-primary" href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest" target="_blank" rel="noopener noreferrer">
+            ⬇ ดาวน์โหลด Tela Studio Pro v1.4.1 (ฟรี)
+          </a>
+          <a class="btn btn-ghost" href="https://youtube.com/playlist?list=PLOtXxqWwc7Tk&si=LstnubrocQrHhU01" target="_blank" rel="noopener noreferrer">
+            ▶ ดูคลิปสอนใช้งานทีละขั้นตอน
+          </a>
+          <a class="btn btn-ghost" href="#qa">
+            ❓ คำถามที่พบบ่อย (Q&amp;A)
+          </a>
+        </div>
+
+        <div class="trust-strip">
+          <span class="trust-item">ใช้งานฟรีตลอดไป 100%</span>
+          <span class="trust-item">พัฒนาปรับปรุงและอัปเดตต่อเนื่อง</span>
+          <span class="trust-item">Stand-alone 100% ไม่ต้องพึ่ง ComfyUI</span>
+          <span class="trust-item">Windows 10/11 &amp; Linux / RunPod</span>
+        </div>
+
+        <!-- Interactive UI Showcase -->
+        <div class="showcase-wrap">
+          <div class="showcase-bar">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="preview-tabs" role="tablist" aria-label="ตัวอย่างธีมหน้าจอโปรแกรม">
+              <button type="button" class="preview-tab is-active" data-preview="light" role="tab" aria-selected="true">☀️ โทนสว่าง (Light Mode)</button>
+              <button type="button" class="preview-tab" data-preview="dark" role="tab" aria-selected="false">🌙 โทนมืด (Dark Mode)</button>
+            </div>
+            <span class="mono" style="font-size:12px;color:var(--dim);">Tela Studio Pro · v1.4.1</span>
+          </div>
+          <div class="showcase-frame">
+            <img id="showcase-img" src="./ui-light.jpg" alt="หน้าจอการใช้งาน Tela Studio Pro v1.4.1">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEY FEATURES -->
+    <section class="block" id="features">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-eyebrow">COMPLETE CREATIVE SUITE</span>
+          <h2 class="sec-title">ครบทุกเครื่องมือสร้างงานในชุดเดียว (v1.4.1)</h2>
+          <p class="sec-desc">รวบรวมความสามารถสำคัญทั้งหมดให้พร้อมใช้งานจริงทันที ทั้งงานวิดีโอ เสียงพูด ภาพนิ่ง และการอัพสเกล 2K</p>
+        </div>
+
+        <div class="visual-showcase-grid" aria-label="ตัวอย่างผลงานที่สร้างได้ด้วย Tela Studio Pro">
+          <figure class="visual-showcase-card">
+            <div class="visual-showcase-media">
+              <img src="./landing/showcase-video.webp" alt="ตัวอย่างงานวิดีโอภาพยนตร์พร้อมเสียงพูดภาษาไทย" width="880" height="495" loading="lazy">
+              <span class="visual-showcase-badge">🎬 วิดีโอ + เสียงพูดไทย</span>
+            </div>
+            <figcaption class="visual-showcase-cap">
+              <strong>Ref2VA · FL2VA · ลองเทคสูงสุด 120 วิ</strong>
+              <span>สร้างวิดีโอภาพยนตร์พร้อมเสียงพูดไทยชัดสมจริง ล็อกหน้าและเสียงตัวละครได้</span>
+            </figcaption>
+          </figure>
+          <figure class="visual-showcase-card">
+            <div class="visual-showcase-media">
+              <img src="./landing/showcase-image.webp" alt="ตัวอย่างภาพนิ่งโฆษณาความละเอียดสูง 16.8 MP" width="880" height="495" loading="lazy">
+              <span class="visual-showcase-badge">🎨 ภาพนิ่ง 16.8 MP</span>
+            </div>
+            <figcaption class="visual-showcase-cap">
+              <strong>MiniMax H3-Image · Ideogram 4.6</strong>
+              <span>ถ่ายภาพสินค้า งานโฆษณา และวางตัวอักษรคมกริบในระดับสตูดิโอ</span>
+            </figcaption>
+          </figure>
+          <figure class="visual-showcase-card">
+            <div class="visual-showcase-media">
+              <img src="./landing/showcase-2k.webp" alt="ตัวอย่างงานอัพสเกล 2K และสลับตัวละคร" width="880" height="495" loading="lazy">
+              <span class="visual-showcase-badge">✨ อัพสเกล 2K · สลับตัวละคร</span>
+            </div>
+            <figcaption class="visual-showcase-cap">
+              <strong>TaoMate 2K · SeedVR2 · Viggle Remake</strong>
+              <span>ขยายความคมชัด 2K แท้ เปลี่ยนตัวละคร/ชุดในคลิปเดิม และซ่อมใบหน้าได้ครบ</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <div class="bento-ico" aria-hidden="true">🎬</div>
+            <h3>วิดีโอพร้อมเสียงพูดสมจริง (สูงสุด 120 วิ)</h3>
+            <p>รองรับทั้ง Ref2VA โคลนหน้า/เสียงตัวละคร, FL2VA คีย์เฟรมต้น–จบ, โหมดคลิปลูปเนียน, Storyboard หลายช็อต และปั่นคลิปแบบ Batch อัตโนมัติ</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-ico" aria-hidden="true">🔌</div>
+            <h3>AI ช่วยคิดบทและแปลงพร้อมต์หลายค่าย</h3>
+            <p>เลือกสลับได้อิสระระหว่าง Google Gemini, NVIDIA Build (ฟรี), OpenRouter และ Ollama ออฟไลน์บนเครื่อง พร้อม Vision ส่องภาพอ้างอิงให้แม่นยำ</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-ico" aria-hidden="true">🎨</div>
+            <h3>ภาพนิ่ง 16.8 MP &amp; Ideogram 4.6 + อัพสเกล 2K</h3>
+            <p>สร้างภาพนิ่งและตัวหนังสือบนภาพได้คมชัด พร้อมตัวอัพสเกลในตัวครบทั้ง RelayVSR ×2/×4, TaoMate-RefVSR 2K และ SeedVR2 (3B/7B)</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-ico" aria-hidden="true">⏩</div>
+            <h3>ต่อคลิป · พากย์เสียงทับ · สลับตัวละคร</h3>
+            <p>ต่อฉากไร้รอยต่อ (--extend), พากย์เสียงใหม่ทับคลิปเดิม (--dub), สลับตัวละคร (Viggle Remake) และซ่อมใบหน้า (FaceFix)</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-ico" aria-hidden="true">📥</div>
+            <h3>ดึงการตั้งค่าจากคลิปเดิม &amp; ศูนย์ดาวน์โหลดในตัว</h3>
+            <p>ลากไฟล์ผลงานเดิมมาวางเพื่อดึงค่า Prompt / Seed / LoRA กลับมาใช้ทันที พร้อมดาวน์โหลดโมเดลตรงรุ่นการ์ดจอในคลิกเดียว</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-ico" aria-hidden="true">🪶</div>
+            <h3>ประหยัดแรมด้วย Plato Key + Error Doctor</h3>
+            <p>ใช้ชุด Plato Key 2B ขนาดเพียง 4.3 GB ช่วยให้การ์ดจอ VRAM 6–8 GB รันได้ลื่น พร้อมระบบวิเคราะห์ Error เป็นภาษาไทยและปุ่มแก้ไขในคลิกเดียว</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIFECYCLE & MAINTENANCE POLICY -->
+    <section class="block" id="lifecycle">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-eyebrow">CONTINUOUS UPDATES &amp; FREE FOREVER</span>
+          <h2 class="sec-title">พัฒนาต่อเนื่อง ใช้งานฟรีอย่างมั่นใจในระยะยาว</h2>
+          <p class="sec-desc">แนวทางการดูแลและพัฒนาต่อเนื่อง เพื่อให้ผู้ใช้ได้เครื่องมือที่เสถียร ลื่นไหล และมีคนดูแลปรับปรุงอยู่เสมอ</p>
+        </div>
+
+        <div class="policy-grid">
+          <div class="policy-card">
+            <span class="policy-num mono">01 · FREE FOREVER</span>
+            <h3>ใช้งานฟรีตลอดไป 100%</h3>
+            <p>Tela Studio Pro เปิดให้ดาวน์โหลดและใช้งานได้ฟรีตลอดชีพ ไม่มีการบังคับอัปเกรดเสียเงิน ไม่มีหมดอายุ และไม่ติดลายน้ำ</p>
+          </div>
+
+          <div class="policy-card">
+            <span class="policy-num mono">02 · CONTINUOUS IMPROVEMENT</span>
+            <h3>ค่อยๆ พัฒนาและปรับปรุงไปเรื่อยๆ</h3>
+            <p>เราทยอยออกเวอร์ชันอัปเดต (เช่น v1.4.1, v1.4.2, ...) อย่างต่อเนื่อง เพื่อแก้บั๊ก ปรับจูนความเสถียร และดูแลให้รองรับโมเดลใหม่ๆ ได้ดีอยู่เสมอ</p>
+          </div>
+
+          <div class="policy-card">
+            <span class="policy-num mono">03 · 1-CLICK UPDATES</span>
+            <h3>รับอัปเดตใหม่ได้ทันทีในโปรแกรม</h3>
+            <p>เปิดเมนู <strong>⚙ ตั้งค่า → 🔄 เช็คเวอร์ชั่น</strong> เพื่อตรวจและติดตั้งเวอร์ชันล่าสุดได้ในคลิกเดียว โดยไม่กระทบโมเดล คีย์ API หรือ Preset เดิมในเครื่อง</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SYSTEM REQUIREMENTS -->
+    <section class="block" id="specs">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-eyebrow">SYSTEM REQUIREMENTS</span>
+          <h2 class="sec-title">สเปกคอมพิวเตอร์ที่รองรับ</h2>
+          <p class="sec-desc">รันประมวลผลทั้งหมดบนเครื่องของคุณเองเพื่อความเป็นส่วนตัวสูงสุด</p>
+        </div>
+
+        <div class="table-shell">
+          <table class="req-table">
+            <thead>
+              <tr>
+                <th>หมวดหมู่</th>
+                <th>ขั้นต่ำ (Desktop)</th>
+                <th>ขั้นต่ำ (Laptop)*</th>
+                <th>สเปกแนะนำ (ทำงานลื่นไหลเต็มสปีด)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>การ์ดจอ (NVIDIA RTX)</td>
+                <td>RTX 2060 / 3050 (8 GB) <em>(หรือ 6 GB ตั้งเพดาน VRAM)</em></td>
+                <td>RTX 3060 Laptop / RTX 4050 (6–8 GB)</td>
+                <td>RTX 3060 12GB / RTX 4070+ หรือ RTX 5070 Ti / 5080 / 5090 (NVFP4)</td>
+              </tr>
+              <tr>
+                <td>แรมเครื่อง (RAM)</td>
+                <td>16 GB <em>(ตั้ง Pagefile บน SSD 32–48 GB)</em></td>
+                <td>16 GB <em>(ตั้ง Pagefile บน SSD 32–48 GB)</em></td>
+                <td>32 GB – 64 GB</td>
+              </tr>
+              <tr>
+                <td>พื้นที่เก็บข้อมูล</td>
+                <td>SSD ว่าง 65 GB+ <em>(ห้ามวางบน HDD จานหมุน)</em></td>
+                <td>NVMe SSD ว่าง 65 GB+</td>
+                <td>NVMe M.2 SSD ว่าง 100 GB+</td>
+              </tr>
+              <tr>
+                <td>ระบบปฏิบัติการ</td>
+                <td>Windows 10/11 หรือ Linux 64-bit · Driver 570+</td>
+                <td>Windows 10/11 หรือ Linux 64-bit · Driver 570+</td>
+                <td>Windows 11 / Ubuntu 22.04+ · NVIDIA Driver 572.xx+</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-note">*โน้ตบุ๊กควรเสียบสายชาร์จไฟ (AC Adapter) ทุกครั้งขณะสั่งเรนเดอร์ · ไม่รองรับการ์ดจอ VRAM 4 GB ลงไป, ค่าย AMD / Intel Arc และเครื่อง Mac</p>
+      </div>
+    </section>
+
+    <!-- QUICK INSTALL -->
+    <section class="block" id="install">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-eyebrow">GET STARTED IN MINUTES</span>
+          <h2 class="sec-title">วิธีติดตั้งและเริ่มใช้งาน</h2>
+          <p class="sec-desc">ไม่ต้องตั้งค่าซับซ้อน แตกไฟล์แล้วเริ่มใช้งานได้ทันที</p>
+        </div>
+
+        <div class="install-grid">
+          <div class="install-card">
+            <h3>🪟 สำหรับ Windows 10 / 11</h3>
+            <ol class="install-steps">
+              <li>ดาวน์โหลดไฟล์ <strong>v1.4.1</strong> จากหน้า GitHub Releases แล้วแตกไฟล์ลงไดรฟ์ SSD (เช่น <code class="mono">D:\Tela_studio_pro_portable</code>)</li>
+              <li>ดับเบิลคลิก <strong class="mono">Setup_and_Check_System.bat</strong> (ครั้งแรกครั้งเดียว) เพื่อตรวจเช็กการ์ดจอและสร้างไอคอนบนหน้าจอ Desktop</li>
+              <li>ดับเบิลคลิก <strong class="mono">Start_Tela_Studio_Pro.bat</strong> เลือกโหมดในหน้าต้อนรับและดาวน์โหลดโมเดลที่ต้องการได้เลย</li>
+            </ol>
+          </div>
+
+          <div class="install-card">
+            <h3>🐧 สำหรับ Linux / Ubuntu / RunPod / Vast.ai</h3>
+            <p style="margin:0;font-size:13.8px;color:var(--muted);">รันคำสั่งเดียวเพื่อติดตั้งและเปิด Web UI อัตโนมัติ (ตรวจรุ่น NVIDIA Driver ให้เอง):</p>
+            <div class="cmd-box mono">
+              <code id="linux-cmd">curl -fsSL https://raw.githubusercontent.com/pong159/Tela-Studio-Pro-Portable/main/install_linux.sh | bash</code>
+              <button type="button" class="copy-btn" id="btn-copy-cmd">คัดลอก</button>
+            </div>
+            <p style="margin:0;font-size:12.5px;color:var(--dim);">บน RunPod / Vast.ai ระบบจะเปิดพอร์ต <code class="mono">7865</code> อัตโนมัติพร้อมใช้งานทันที</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Q&A SECTION -->
+    <section class="block" id="qa">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+          <h2 class="sec-title">คำถามที่พบบ่อย (Q&amp;A)</h2>
+          <p class="sec-desc">รวบรวมคำตอบสำหรับทั้งคำถามทั่วไปและวิธีแก้ปัญหาทางเทคนิคพื้นฐานที่พบบ่อย</p>
+        </div>
+
+        <div class="qa-filters" role="group" aria-label="กรองหมวดหมู่คำถาม">
+          <button type="button" class="qa-pill is-active" data-qa-filter="all" aria-pressed="true">ทั้งหมด (12)</button>
+          <button type="button" class="qa-pill" data-qa-filter="general" aria-pressed="false">คำถามทั่วไป (5)</button>
+          <button type="button" class="qa-pill" data-qa-filter="tech" aria-pressed="false">เทคนิค &amp; แก้ปัญหาเบื้องต้น (7)</button>
+        </div>
+
+        <div class="qa-list" id="qa-list">
+          <!-- GENERAL Q&A -->
+          <details class="qa-item" data-cat="general" open>
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-gen">ทั่วไป</span>
+                <span>Tela Studio Pro ฟรีจริงไหม จะมีการเก็บเงินย้อนหลังหรือจำกัดเวลาไหม?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ฟรีตลอดไป 100% ครับ</strong> — Tela Studio Pro เปิดให้ใช้งานได้ฟรีตลอดชีพ ไม่มีวันหมดอายุ ไม่มีค่าสมาชิกรายเดือน ไม่ติดลายน้ำ และไม่จำกัดจำนวนรอบในการสร้างคลิปหรือภาพนิ่งบนเครื่องของคุณ
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="general">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-gen">ทั่วไป</span>
+                <span>โปรแกรมนี้ยังมีการพัฒนาและอัปเดตต่อไหม หากเจอ Error จะมีคนดูแลแก้ให้หรือเปล่า?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ยังพัฒนาปรับปรุงและดูแลต่อเนื่องครับ</strong> — เราจะค่อยๆ พัฒนาแก้ไขบั๊ก ปรับจูนความเสถียร และขยับเวอร์ชันอัปเดต (เช่น <code>v1.4.1</code>, <code>v1.4.2</code>, ...) ไปเรื่อยๆ โดยคุณสามารถกดรับอัปเดตล่าสุดได้ทันทีจากหน้าต่าง <strong>⚙ → 🔄 เช็คเวอร์ชั่น</strong> ภายในโปรแกรม
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="general">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-gen">ทั่วไป</span>
+                <span>ต้องติดตั้ง ComfyUI หรือโปรแกรมเสริมอื่นๆ ก่อนใช้งานหรือไม่?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ไม่จำเป็นครับ</strong> — ตัวโปรแกรมทำงานแบบ <strong>Stand-alone 100%</strong> มีศูนย์ดาวน์โหลดโมเดลในตัวพร้อมใช้งานทันที แต่หากคุณมีโฟลเดอร์ <code>models</code> ของ ComfyUI อยู่บนเครื่องแล้ว ก็สามารถเลือกเชื่อมโฟลเดอร์ใช้ไฟล์ร่วมกันได้โดยไม่ต้องดาวน์โหลดโมเดลซ้ำ
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="general">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-gen">ทั่วไป</span>
+                <span>ใช้กับการ์ดจอ AMD, Intel Arc หรือเครื่อง Mac ได้ไหม?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ยังไม่รองรับครับ</strong> — เอ็นจินประมวลผลต้องใช้ CUDA บนการ์ดจอ <strong>NVIDIA RTX (VRAM 6–8 GB ขึ้นไป)</strong> บนระบบปฏิบัติการ Windows 10/11 หรือ Linux (หากไม่มีการ์ดจอ NVIDIA สามารถเช่า Cloud GPU เช่น RunPod หรือ Vast.ai รันเวอร์ชัน Linux ได้)
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="general">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-gen">ทั่วไป</span>
+                <span>ผลงานที่สร้างมีลายน้ำไหม และต้องต่ออินเทอร์เน็ตตลอดเวลาหรือเปล่า?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ไม่มีลายน้ำครับ</strong> และไฟล์ผลงานทั้งหมดถูกสร้างและบันทึกไว้บนเครื่องของคุณ 100% เมื่อดาวน์โหลดไฟล์โมเดลครบแล้วสามารถเรนเดอร์แบบออฟไลน์ได้ทันที (อินเทอร์เน็ตใช้เฉพาะตอนดาวน์โหลดโมเดล, แปลงพร้อมต์ผ่าน Gemini/NVIDIA/OpenRouter หรือเช็กแพตช์แก้บั๊ก — หรือใช้ <strong>Ollama</strong> เพื่อช่วยเขียนพร้อมต์แบบออฟไลน์ได้ด้วย)
+            </div>
+          </details>
+
+          <!-- TECHNICAL Q&A -->
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>ตัวละครพูดไทยไม่ชัด หรือหน้าตาออกมาไม่ใช่คนไทย แก้ไขอย่างไร?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              แนะนำ 4 ขั้นตอนเพื่อให้พูดไทยชัดและหน้าตาเป็นคนไทยสมจริงที่สุดครับ:<br>
+              (1) เปลี่ยนช่อง <strong>สมองแปลภาษา (Plato Key)</strong> เป็น <strong>💎 Qwen3-VL 32B เต็มพิกัด (<code>full_32b</code>)</strong> (Preset กลุ่ม <strong>ตัวละครพูดได้ · Ref2VA</strong> จะตั้งค่านี้ให้เป็นค่าเริ่มต้นอัตโนมัติ)<br>
+              (2) กดปุ่ม <strong>🗣️ พูดไทยชัดสุด (Base 20 Steps · euler · CFG 1.0 · Spark ON)</strong> ที่แถบแนะนำใต้รายการ LoRA หรือถอด Speed LoRA ออก แล้วตั้งเป็น <code>20 Steps · euler · Shift 12/3 · CFG 1.0</code> พร้อมเปิด <strong>Spark Attention = ON</strong> (Preset เริ่มต้น <strong>สมจริง Reels/TikTok 9:16</strong> ตั้งค่านี้ไว้ให้แล้ว)<br>
+              (3) หากต้องการความชัดระดับสูงสุดของเครื่อง สามารถลองใช้ Checkpoint แบบ <strong><code>INT8</code> ตัวเต็ม</strong> ร่วมด้วยได้ครับ<br>
+              (4) <strong>เทคนิคเขียนคำคาราโอเกะ:</strong> บางคำที่อ่านไม่ชัดหรือเป็นคำอักษรนำ/คำควบกล้ำ สามารถเขียนแยกพยางค์แบบคำอ่านได้เลย เช่น <code>สมัครใจ</code> เขียนเป็น <code>สะ-หมัก-ใจ</code> หรือ <code>จริงๆ</code> เขียนเป็น <code>จิง-จิง</code><br>
+              <em>หมายเหตุ: โหมด Base 20 Steps จะใช้เวลาเรนเดอร์นานกว่าโหมด Speed LoRA 4–6 Steps เล็กน้อย (ราว ~4–5 นาที) แต่ได้เสียงพูดไทยชัดขึ้นมาก</em>
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>การ์ดจอ VRAM 6–8 GB หรือ RAM 16 GB ควรตั้งค่าอย่างไรไม่ให้ค้างหรือ Error แรมเต็ม (Error 13)?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              แนะนำตั้งค่า 4 ข้อนี้เพื่อให้รันเสถียรที่สุดครับ: (1) เลือกชุดโมเดล <strong>4-Bit INT4 + Plato Key 2B</strong> (เบาสุด ประหยัดพื้นที่และแรม) (2) ไปที่ <strong>⚙ ตั้งค่า → เพดานการใช้ VRAM</strong> ตั้งเป็น <code>6gb</code> หรือ <code>75%</code> (3) วางโฟลเดอร์โปรแกรมและโมเดลไว้บน <strong>SSD / NVMe</strong> เท่านั้น (4) หาก RAM เครื่อง 16 GB แนะนำตั้ง Windows Virtual Memory (Pagefile) บน SSD ไว้ที่ <code>32–48 GB</code>
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>ตั้งความยาวคลิปลองเทค 30–60 วินาที ทำไมวิดีโอวนลูปฉากแรก 15 วินาทีซ้ำๆ?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              เกิดจากการใส่ Prompt ชุดเดียวโดยไม่ได้แบ่งช่วงจังหวะ ทำให้หน้าต่างเรนเดอร์ทุกช่วง (หน้าต่างละ ~15 วิ) ทำซ้ำเหตุการณ์เดิม วิธีแก้คือ<strong>ใส่เครื่องหมาย <code>||</code> คั่นแบ่งเหตุการณ์ทุกๆ 12–15 วินาที</strong> (เช่น คลิป 60 วิ ควรแบ่ง 4 ช่วงด้วย <code>||</code> หรือกดปุ่ม <strong>+ คั่นจังหวะ ||</strong>) หรือสลับไปใช้โหมด <strong>🎬 หลายช็อต (Storyboard)</strong> แทน
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>ไม่มี Google Gemini API Key หรือโควต้าฟรีเต็ม (Error 429) จะใช้ปุ่มแปลงพร้อมต์ไทยได้ไหม?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ได้ครับ!</strong> ใน v1.4.1 คุณสามารถเข้าไปที่ <strong>⚙ ตั้งค่า → ผู้ให้บริการ AI</strong> เพื่อสลับไปใช้ <strong>NVIDIA Build API (ฟรี)</strong>, <strong>OpenRouter</strong> หรือ <strong>Ollama (รันบนเครื่องฟรี 100% ไม่ง้อเน็ต)</strong> ได้ทันที หรือถ้าไม่ใส่คีย์เลย ตัวโปรแกรมก็มี <strong>Offline H3 Builder</strong> ในตัวช่วยจัดโครงสร้างพร้อมต์พื้นฐานให้ใช้งานได้เช่นกัน
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>เปิดโปรแกรมครั้งแรกแล้ว Windows SmartScreen เตือน หรือเปิดแล้วหน้าต่างปิดไปเฉยๆ?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              (1) หากเจอหน้าต่าง <strong>Windows protected your PC</strong> เป็นเรื่องปกติของโปรแกรมพกพาที่ไม่ได้ซื้อใบรับรอง Microsoft ให้คลิก <code>More info → Run anyway</code> (2) แนะนำแตกไฟล์ลงไดรฟ์ตรงๆ เช่น <code>D:\Tela_studio_pro_portable</code> <strong>หลีกเลี่ยงโฟลเดอร์ภาษาไทย, Desktop ที่ซิงก์ OneDrive หรือ Program Files</strong> (3) กดรัน <code>Setup_and_Check_System.bat</code> เพื่อตรวจสถานะไดรเวอร์และพอร์ต <code>7865</code>
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>เวลาอัปเดตเวอร์ชันใหม่ ไฟล์โมเดล, API Key และ Preset ที่ตั้งไว้จะหายไหม?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              <strong>ไม่หายครับ 100%</strong> — แนะนำให้<strong>ดาวน์โหลดไฟล์ <code>.zip</code> เวอร์ชันล่าสุดแล้วแตกไฟล์ไปทับโฟลเดอร์เดิม</strong>เพื่อเป็นการอัปเดตอย่างสมบูรณ์ โดยจะไม่แตะต้องโฟลเดอร์ <code>models/</code> และ <code>outputs/</code> นอกจากนี้คีย์ API, ธีม, ขนาดฟอนต์ และ Preset ส่วนตัวยังถูกสำรองไว้อัตโนมัติใน <code>%APPDATA%\TelaStudioPro</code> อีกชั้นหนึ่ง
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>หากพบ Error ใหม่หรือบั๊กที่ยังแก้ไม่ได้ สามารถแจ้งทีมผู้พัฒนาได้ที่ช่องทางไหน?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              เปิดหน้าต่าง <strong>🩺 ตรวจสุขภาพเครื่อง &amp; วิเคราะห์ปัญหา</strong> ในโปรแกรมแล้วกดปุ่ม <strong>📋 คัดลอกรายละเอียดเพื่อแจ้งปัญหา</strong> จากนั้นส่งข้อความพร้อมภาพหน้าจอมาที่เพจ <a href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer" style="color:var(--emerald-ink);text-decoration:underline;">Facebook: Khumsub Reel</a> หรือเปิด Issue บน <a href="https://github.com/pong159/Tela-Studio-Pro-Portable/issues" target="_blank" rel="noopener noreferrer" style="color:var(--emerald-ink);text-decoration:underline;">GitHub Issues</a> เพื่อให้ออกแพตช์แก้ไขให้ครับ
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEW PROJECT COMING SOON SECTION -->
+    <section class="next-banner-section" id="next-project" aria-labelledby="next-project-title">
+      <div class="container">
+        <div class="next-banner-card">
+          <span class="next-badge mono"><span class="next-badge-dot" aria-hidden="true"></span>NEW PROJECT · COMING SOON</span>
+          <h2 id="next-project-title">🚀 รอพบกับโปรเจกต์ใหม่ เร็วๆ นี้</h2>
+          <p>
+            เรากำลังซุ่มพัฒนาสตูดิโอสร้างสรรค์ AI โฉมใหม่ที่ออกแบบใหม่ทั้งหมดให้ใช้งานง่ายกว่าเดิม เร็วกว่าเดิม และครบเครื่องกว่าเดิม — กดติดตามช่องทางทางการของ <strong>Khumsub Reel</strong> ไว้ได้เลย เพื่อไม่พลาดวันเปิดตัวและสิทธิพิเศษรอบแรก!
+          </p>
+          <div class="next-banner-actions">
+            <a class="btn btn-next-accent" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">
+              📘 ติดตามข่าวเปิดตัวทาง Facebook
+            </a>
+            <a class="btn btn-ghost" href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">
+              ▶️ ติดตามช่อง YouTube (@khumsubreel)
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong style="color:var(--text);">Tela Studio Pro v1.4.1</strong> · Free Forever (Continuous Improvement &amp; Updates)<br>
+        <span>Modified by <strong>Khumsub Reel (@khumsubreel)</strong> · UI (MIT License) · Core Engine (Sfumato AI BSL 1.1)</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">YouTube</a>
+        <a href="https://youtube.com/playlist?list=PLOtXxqWwc7Tk&si=LstnubrocQrHhU01" target="_blank" rel="noopener noreferrer">คลิปสอนใช้งาน</a>
+        <a href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      // Theme Switcher
+      const root = document.documentElement;
+      const themeBtn = document.getElementById("btn-theme-toggle");
+      const applyTheme = (th) => {
+        root.dataset.theme = th;
+        if (themeBtn) themeBtn.textContent = th === "light" ? "🌙" : "☀️";
+        try { localStorage.setItem("tela-lp-theme", th); } catch {}
+      };
+      try {
+        const saved = localStorage.getItem("tela-lp-theme");
+        if (saved === "light" || saved === "dark") applyTheme(saved);
+      } catch {}
+      themeBtn?.addEventListener("click", () => {
+        applyTheme(root.dataset.theme === "light" ? "dark" : "light");
+      });
+
+      // Interactive UI Preview Switcher
+      const img = document.getElementById("showcase-img");
+      document.querySelectorAll(".preview-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.preview === "light" ? "light" : "dark";
+          document.querySelectorAll(".preview-tab").forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle("is-active", on);
+            b.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          if (img) img.src = mode === "light" ? "./ui-light.jpg" : "./ui-dark.jpg";
+        });
+      });
+
+      // Q&A Category Filter
+      const items = [...document.querySelectorAll("#qa-list .qa-item")];
+      document.querySelectorAll(".qa-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          const cat = pill.dataset.qaFilter || "all";
+          document.querySelectorAll(".qa-pill").forEach((p) => {
+            const on = p === pill;
+            p.classList.toggle("is-active", on);
+            p.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          items.forEach((it) => {
+            it.hidden = cat !== "all" && it.dataset.cat !== cat;
+          });
+        });
+      });
+
+      // Copy Linux Command
+      const copyBtn = document.getElementById("btn-copy-cmd");
+      const cmdEl = document.getElementById("linux-cmd");
+      copyBtn?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(cmdEl?.textContent || "");
+          copyBtn.textContent = "✓ คัดลอกแล้ว";
+          setTimeout(() => { copyBtn.textContent = "คัดลอก"; }, 1600);
+        } catch {}
+      });
+    })();
+  </script>
+</body>
+</html>

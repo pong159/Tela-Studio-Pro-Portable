@@ -443,30 +443,6 @@ def build_model_catalog(
             "files": plato_8b_files,
         },
         {
-            "id": "opt_controlnet_union2",
-            "category": "optional",
-            "group": "video",
-            "short_th": "🕹️ ControlNet คุมท่าทาง v2",
-            "short_en": "🕹️ ControlNet-Union v2",
-            "title_th": "🕹️ โมเดลควบคุมท่าทาง โครงร่าง & ความลึก (MiniMax-H3 Fun ControlNet-Union v2 INT8)",
-            "title_en": "🕹️ Pose, Depth & Canny Structure Control (MiniMax-H3 Fun ControlNet-Union v2 INT8)",
-            "desc_th": "บังคับท่าทางตัวละครและมุมกล้องตามคลิป/ภาพไกด์ (Pose / Depth / Canny) ได้แม่นยำ 100% (ใช้คู่กับโมเดลหลัก H3 แบบ INT8)",
-            "desc_en": "Unified Pose, Depth, and Canny ControlNet v2 for MiniMax-H3 (pairs with INT8/BF16 pruned H3 video checkpoints).",
-            "gated": False,
-            "files": [
-                {
-                    "rel_path": "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
-                    "url": _hf_url("Comfy-Org/MiniMax-H3", "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors"),
-                    "approx_bytes": 4_531_220_608,
-                    "alt_names": (
-                        "minimax_h3_fun_controlnet_union_2.0_pruned_bf16.safetensors",
-                        "minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors",
-                        "minimax_h3_fun_controlnet_union_pruned_bf16.safetensors",
-                    ),
-                }
-            ],
-        },
-        {
             "id": "opt_fl2va_bundle",
             "category": "optional",
             "group": "video",

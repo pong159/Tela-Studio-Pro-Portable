@@ -5,8 +5,8 @@ TELA STUDIO PRO — MULTI-COMPONENT SOFTWARE LICENSE & ATTRIBUTION NOTICE
 This distribution consists of two distinct software layers governed by their
 respective licenses below:
 
-  PART 1: Tela Studio Pro Web UI, Portable Scripts & Tools (`studio/`, `*.bat`)
-          -> MIT License + Brand/Trademark Reservation
+  PART 1: Tela Studio Pro Web UI, Compiled Studio Core & Portable Tools (`studio/`, `*.bat`)
+          -> Proprietary Freeware License (All Rights Reserved — Free to Use, No Copy/Modify/Rebrand)
           -> Copyright (c) 2026 Khumsub Reel (@khumsubreel)
 
   PART 2: Core C++/CUDA Inference Engine (`bin/tela.exe` & `presets/`)
@@ -18,60 +18,69 @@ respective licenses below:
 PART 1: TELA STUDIO PRO WEB UI & PORTABLE STUDIO LAYER
 ================================================================================
 
-MIT License (Tela Studio Pro Web UI & Portable Studio Layer)
+Tela Studio Pro — Proprietary Freeware License (All Rights Reserved)
+(Web UI, Compiled Studio Core, Presets, Translations, Skills & Portable Tools)
 
-Copyright (c) 2026 Khumsub Reel (@khumsubreel)
+Copyright (c) 2026 Khumsub Reel (@khumsubreel). All Rights Reserved.
   - Official Facebook Page : https://www.facebook.com/KhumsubReel
   - Official YouTube       : https://www.youtube.com/@khumsubreel
   - Official GitHub Repo   : https://github.com/pong159/Tela-Studio-Pro-Portable
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of the Tela Studio Pro Web UI software, launcher scripts, documentation, and
-associated UI files in this `studio/` directory (the "UI Software"), to deal
-in the UI Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the UI Software, and to permit persons to whom the UI Software is
-furnished to do so, subject to the following conditions:
+1. Grant of End-User License (Free to Use):
+   You are granted a limited, non-exclusive, non-transferable, revocable license
+   to download and run unmodified official releases of Tela Studio Pro
+   (`studio/`, `TelaStudioCore.exe`, UI assets, presets, 10-language packs,
+   skills, and launcher scripts — collectively the "Studio Layer") free of
+   charge for personal, educational, or commercial creative production
+   (subject to the Core Inference Engine license in Section 4 below).
 
-1. Attribution Requirement:
-   The above copyright notice, official channel links, and this permission
-   notice (together with credit to the upstream core engine `sfumato-ai/tela`
-   at https://github.com/sfumato-ai/tela) SHALL be included in all copies or
-   substantial portions of the UI Software and any derivative works.
+2. Strictly Prohibited Actions (No Copying, Modification, or Rebranding):
+   Except as explicitly permitted by mandatory law, you may NOT:
+   (a) Copy, clone, fork, modify, adapt, translate, or create derivative works
+       based on the Studio Layer's source code, compiled binaries, UI layout
+       assets, prompt compiler logic, or preset/localization packs;
+   (b) Reverse engineer, decompile, disassemble, unpack, or attempt to extract
+       the source code or embedded web assets from `TelaStudioCore.exe`;
+   (c) Remove, obscure, or alter any copyright notice, brand mark, logo, or
+       attribution belonging to Khumsub Reel (@khumsubreel) or Sfumato AI;
+   (d) Repackage, rebrand, resell, or redistribute the Studio Layer (in whole
+       or in part) as your own product or under another name without prior
+       written permission from Khumsub Reel.
 
-2. Brand & Trademark Reservation (No Impersonation):
-   This License does NOT grant any rights in the trade names, trademarks,
-   channel names, or logos of "Khumsub Reel" or "@khumsubreel". Modified or
-   redistributed versions by third parties must retain the original copyright
-   attribution to Khumsub Reel, and must not misrepresent unofficial forks or
-   repackaged builds as official releases endorsed by Khumsub Reel.
+3. Brand & Trademark Reservation:
+   All rights in the names, trademarks, channel identities, and logos of
+   "Tela Studio Pro", "Khumsub Reel", and "@khumsubreel" are exclusively
+   reserved by Khumsub Reel.
 
-3. Core Inference Engine License:
-   The core inference engine (`../bin/tela.exe`) is Copyright (c) 2026
-   ScrapeGraphAI Inc. (d/b/a Sfumato AI) and is governed by the Business Source
-   License 1.1 located at `../LICENSE` (and FFmpeg under `../LICENSE.LGPL-2.1`
-   / `../THIRD_PARTY_NOTICES.txt`).
+4. Independent Core Inference Engine & Third-Party Components:
+   This license applies ONLY to the Studio Layer authored by Khumsub Reel.
+   It does NOT claim ownership over, restrict, or supersede the licenses of
+   independent third-party components bundled alongside this application:
+   - Core Inference Engine (`../bin/tela.exe` & `../presets/`):
+     Copyright (c) 2026 ScrapeGraphAI Inc. (d/b/a Sfumato AI)
+     Licensed under Business Source License 1.1 (Change License: Apache-2.0)
+     Source: https://github.com/sfumato-ai/tela — full text in `../LICENSE`.
+   - FFmpeg & third-party libraries:
+     Governed by `../LICENSE.LGPL-2.1` and `../THIRD_PARTY_NOTICES.txt`.
 
-THE UI SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE UI SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE UI SOFTWARE.
+5. Disclaimer of Warranty:
+   THE STUDIO LAYER IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
 
 --------------------------------------------------------------------------------
 สรุปเงื่อนไขภาษาไทย (Thai Summary)
 --------------------------------------------------------------------------------
-- หน้าเว็บ UI และระบบเสริมในโฟลเดอร์ `studio/` นี้ พัฒนาและดัดแปลงโดย
-  Khumsub Reel (@khumsubreel)
+- หน้าเว็บ UI, ตัวโปรแกรมหลัก (TelaStudioCore.exe), ชุดพรีเซ็ต, ชุดแปล 10 ภาษา
+  และระบบเสริมทั้งหมดใน `studio/` พัฒนาและเป็นลิขสิทธิ์ของ Khumsub Reel (@khumsubreel)
   Facebook: https://www.facebook.com/KhumsubReel
   YouTube : https://www.youtube.com/@khumsubreel
-- อนุญาตให้ดาวน์โหลดไปใช้งานได้ฟรี หากมีการนำโค้ดส่วน UI ไปดัดแปลงหรือแจกจ่ายต่อ
-  จะต้องคงชื่อเครดิตลิขสิทธิ์ของ Khumsub Reel (@khumsubreel) และผู้พัฒนาเอ็นจินหลัก
-  sfumato-ai/tela ไว้เสมอ ห้ามลบเครดิตออกเพื่อแอบอ้าง
-- สงวนสิทธิ์ในชื่อช่องและโลโก้ "Khumsub Reel" ห้ามผู้อื่นนำไปใช้แอบอ้างว่าเป็นรุ่นทางการ
-- เอ็นจินประมวลผลหลัก (`bin/tela.exe`) อยู่ภายใต้สิทธิ์ของ Sfumato AI ตามไฟล์ `../LICENSE`
+- อนุญาตให้ดาวน์โหลดและใช้งานได้ฟรี (ทั้งงานส่วนตัวและงานสร้างสรรค์เชิงพาณิชย์ภายใต้
+  เงื่อนไขของเอนจินหลัก Sfumato AI)
+- สงวนสิทธิ์ทั้งหมด (All Rights Reserved): ห้ามคัดลอก ดัดแปลง แกะโค้ด (Reverse Engineer)
+  ถอดไฟล์หน้าเว็บ นำไปรีแบรนด์ เปลี่ยนชื่อ หรือแจกจ่ายซ้ำโดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษร
+- เอนจินประมวลผลหลัก (`bin/tela.exe`) เป็นผลงานและสิทธิ์ของ Sfumato AI (sfumato-ai/tela)
+  ภายใต้ Business Source License 1.1 ตามไฟล์ `../LICENSE` (และ FFmpeg ตาม `../LICENSE.LGPL-2.1`)
 
 
 ================================================================================

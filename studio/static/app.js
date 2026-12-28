@@ -1,6 +1,14 @@
 (() => {
   "use strict";
 
+  const isEmbedSettings = (() => {
+    try {
+      return new URLSearchParams(window.location.search).get("embed") === "settings";
+    } catch {
+      return false;
+    }
+  })();
+
   const RES_PRESETS = {
     video: {
       "9:16": [
@@ -99,7 +107,7 @@
   ];
 
   const state = {
-    tab: "ref2va",
+    tab: "t2v",
     proUnlocked: false,
     showHoverTips: true,
     imageEngine: "h3",
@@ -136,7 +144,6 @@
     autoScrollLog: true,
     checkpoints: [],
     upscalers: [],
-    controlnets: [],
     platoPairs: [],
     hasFull32b: false,
     lorasCatalog: [],
@@ -171,7 +178,7 @@
       has_openai_api_key: false,
       openai_key_masked: "",
       has_active_ai_key: false,
-      ui_language: "th",
+      ui_language: "en",
       ui_theme: "",
       ui_font_scale: 1.0,
       comfy_setup_mode: "",
@@ -191,7 +198,7 @@
       warm_engine_mode: "auto",
       warm_engine_default: false,
       vram_limit: "auto",
-      ui_language: "th",
+      ui_language: "en",
       ui_theme: "",
       ui_font_scale: 1.0,
     },
@@ -224,7 +231,6 @@
     inpaintCanvas: null,
     inpaintMask: null,
     videoToolSrc: null,
-    controlGuide: null,
     currentOutputPath: "",
     currentOutputUrl: "",
     currentOutputKind: "video",
@@ -396,7 +402,7 @@
       const customBtn = document.createElement("button");
       customBtn.type = "button";
       customBtn.id = "btn-custom-duration";
-      const isEn = window.TelaI18n?.getLang() === "en";
+      const isEn = window.TelaI18n?.getLang() !== "th";
       const customActive = !locked && (customDurationModeOpen || !ALL_DURATION_OPTIONS.includes(state.durationS));
       customBtn.className =
         "dur-btn is-custom-dur-btn" + (customActive ? " is-active" : "") + (locked ? " is-pro-locked" : "");
@@ -434,6 +440,7 @@
     }
     syncCustomDurationUI();
     updateDurationBadge();
+    if (typeof syncLongTakeBeatGuideUI === "function") syncLongTakeBeatGuideUI();
   }
 
   function syncCustomDurationUI() {
@@ -479,6 +486,7 @@
     }
     syncCustomDurationUI();
     updateDurationBadge();
+    if (typeof syncLongTakeBeatGuideUI === "function") syncLongTakeBeatGuideUI();
   }
 
   $("#custom-duration-input")?.addEventListener("input", (e) => {
@@ -882,6 +890,16 @@
     return pickPreferredCheckpointFromPool(imgPool, forceTier);
   }
 
+  function scorePureRef2vaCheckpoint(name) {
+    const low = String(name || "").toLowerCase();
+    if (/singularity_ref2va_v3/.test(low)) return 1;
+    if (/singularity_ref2va_v2/.test(low)) return 2;
+    if (/singularity_ref2va/.test(low)) return 3;
+    if (/minimax[_-]h3[_-]ref2va/.test(low)) return 4;
+    if (/denomix_ref2va/.test(low)) return 5;
+    return 10;
+  }
+
   function findBestH3VideoCheckpoint(wantTab = "ref2va", forceTier = "") {
     const vidPool = state.checkpoints.filter(
       (c) =>
@@ -892,10 +910,16 @@
     );
     if (!vidPool.length) return null;
     if (wantTab === "t2v") {
+      const pureFlPool = vidPool.filter((c) => /fl2va/i.test(c.name || "") && !/hybrid|ref2va/i.test(c.name || ""));
+      if (pureFlPool.length) return pickPreferredCheckpointFromPool(pureFlPool, forceTier);
       const flPool = vidPool.filter((c) => /fl2va|hybrid/i.test(c.name || ""));
       if (flPool.length) return pickPreferredCheckpointFromPool(flPool, forceTier);
     } else {
-      const refPool = vidPool.filter((c) => /singularity_ref2va|denomix_ref2va|ref2va|omniref/i.test(c.name || ""));
+      const pureRefPool = vidPool
+        .filter((c) => /singularity_ref2va|denomix_ref2va|ref2va|omniref/i.test(c.name || "") && !/hybrid|fl2va/i.test(c.name || ""))
+        .sort((a, b) => scorePureRef2vaCheckpoint(a.name) - scorePureRef2vaCheckpoint(b.name));
+      if (pureRefPool.length) return pickPreferredCheckpointFromPool(pureRefPool, forceTier);
+      const refPool = vidPool.filter((c) => /singularity_ref2va|denomix_ref2va|ref2va|omniref|hybrid/i.test(c.name || ""));
       if (refPool.length) return pickPreferredCheckpointFromPool(refPool, forceTier);
     }
     return pickPreferredCheckpointFromPool(vidPool, forceTier);
@@ -958,7 +982,6 @@
     const platoWrap = $("#plato-field-wrap");
     if (platoWrap) platoWrap.hidden = isIdeo;
     syncPlatoPromoVisibility();
-    syncControlnetMissingBox();
     syncViggleMissingBox();
     syncConvertThaiButtonUI();
   }
@@ -1032,9 +1055,6 @@
     openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_viggle_remake" });
   });
 
-  $("#btn-goto-dl-controlnet")?.addEventListener("click", () => {
-    openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_controlnet_union2" });
-  });
 
   $("#btn-goto-dl-plato")?.addEventListener("click", () => {
     setActiveDlOptionalFilter("plato");
@@ -1044,7 +1064,7 @@
   function populatePlatoModeSelect() {
     const sel = $("#plato-mode-select");
     if (!sel) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const prev = sel.value || "auto_plato";
     const pairs = Array.isArray(state.platoPairs) ? state.platoPairs : [];
     const hasAnyPlato = pairs.length > 0;
@@ -1098,38 +1118,6 @@
     scheduleSaveWorkspacePreferences();
   });
 
-  function populateControlnetSelect() {
-    const sel = $("#controlnet-model-select");
-    if (!sel) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
-    const prev = sel.value || "";
-    const cns = Array.isArray(state.controlnets) ? state.controlnets : [];
-    sel.innerHTML = "";
-    if (cns.length === 0) {
-      const o = document.createElement("option");
-      o.value = "";
-      o.textContent = isEn ? "No ControlNet installed yet..." : "ยังไม่มีไฟล์ ControlNet ในเครื่อง...";
-      sel.appendChild(o);
-    } else {
-      for (const c of cns) {
-        const o = document.createElement("option");
-        o.value = c.value;
-        o.textContent = `${c.name} (${c.size_gb} GB · ${c.source === "tela" ? "Tela" : "ComfyUI"})`;
-        sel.appendChild(o);
-      }
-      const matched = cns.find((c) => c.value === prev || c.name === prev);
-      sel.value = matched ? matched.value : cns[0].value;
-    }
-    syncControlnetMissingBox();
-  }
-
-  function syncControlnetMissingBox() {
-    const miss = $("#controlnet-missing-box");
-    if (!miss) return;
-    const hasCn = Array.isArray(state.controlnets) && state.controlnets.length > 0;
-    miss.hidden = hasCn;
-  }
-
   function setTab(tab, autoPickModel = true) {
     if (autoPickModel) state.activeKnots = "";
     state.tab = tab;
@@ -1151,8 +1139,6 @@
     if (dwdWrap) dwdWrap.hidden = isImg;
     const cardViggle = $("#card-viggle");
     if (cardViggle) cardViggle.hidden = isImg;
-    const cardControlnet = $("#card-controlnet");
-    if (cardControlnet) cardControlnet.hidden = isImg;
     const cardExtendDub = $("#card-extend-dub");
     if (cardExtendDub) cardExtendDub.hidden = isImg;
     const btnSb = $("#btn-toggle-storyboard");
@@ -1162,6 +1148,7 @@
     }
     const btnBeat = $("#btn-insert-beat");
     if (btnBeat) btnBeat.hidden = isImg || state.storyboardEnabled;
+    if (typeof syncLongTakeBeatGuideUI === "function") syncLongTakeBeatGuideUI();
     syncImageEngineBoxes();
 
     if (autoPickModel && state.checkpoints.length > 0) {
@@ -1189,13 +1176,20 @@
         state.loraRows = [];
         renderLoraRows();
         syncImageEngineBoxes();
-      } else if (curObj && curObj.capabilities && !curObj.capabilities.video) {
-        const vidCkpt = findBestH3VideoCheckpoint(tab) || state.checkpoints.find((c) => c.capabilities?.video);
-        if (vidCkpt) $("#checkpoint-select").value = vidCkpt.name;
-        if (tab === "ref2va") {
-          $("#sampler-select").value = "lcm";
-          $("#steps-input").value = "6";
-          $("#shift-input").value = "12/3";
+      } else {
+        const curProf = analyzeCheckpointProfile(cur);
+        const wrongVideoTab =
+          (curObj && curObj.capabilities && !curObj.capabilities.video) ||
+          (tab === "t2v" && curProf.modality === "ref2va") ||
+          (tab === "ref2va" && curProf.modality === "fl2va");
+        if (wrongVideoTab) {
+          const vidCkpt = findBestH3VideoCheckpoint(tab) || state.checkpoints.find((c) => c.capabilities?.video);
+          if (vidCkpt) $("#checkpoint-select").value = vidCkpt.name;
+          if (tab === "ref2va") {
+            $("#sampler-select").value = "lcm";
+            $("#steps-input").value = "6";
+            $("#shift-input").value = "12/3";
+          }
         }
       }
       updateCheckpointBadges();
@@ -1229,11 +1223,12 @@
 
   function generateRandomSeed() {
     if (window.crypto && window.crypto.getRandomValues) {
-      const buf = new Uint32Array(1);
+      const buf = new Uint32Array(2);
       window.crypto.getRandomValues(buf);
-      return (buf[0] % 2147483646) + 1;
+      const r = (BigInt(buf[0]) << 32n) | BigInt(buf[1]);
+      return Number((r % 9000000000n) + 1000000000n);
     }
-    return Math.floor(Math.random() * 2147483646) + 1;
+    return Math.floor(Math.random() * 9000000000) + 1000000000;
   }
 
   function rollNewSeed() {
@@ -1320,7 +1315,7 @@
   function showCheckpointSyncBanner(tone, messageText, undoFn = null) {
     const el = $("#ckpt-sync-banner");
     if (!el || !messageText) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     el.innerHTML = "";
     el.className = `lora-smart-banner ckpt-sync-banner ${tone || "is-info"}`;
     const msgSpan = document.createElement("span");
@@ -1354,7 +1349,7 @@
 
   $("#checkpoint-select").addEventListener("change", () => {
     updateCheckpointBadges();
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const ckptName = $("#checkpoint-select").value || "";
     const obj = state.checkpoints.find((c) => c.name === ckptName);
     const ckptProf = analyzeCheckpointProfile(ckptName);
@@ -1364,15 +1359,106 @@
     const prevSampler = $("#sampler-select")?.value || "euler";
     const prevShift = $("#shift-input")?.value || "12/3";
     const prevCfg = $("#cfg-input")?.value || "1.0";
+    const prevQuant = $("#quant-select")?.value || "auto";
+    const prevVram = $("#vram-select")?.value || "auto";
+    const prevTextQuant = $("#text-quant-select")?.value || "auto";
+    const prevVaeDec = $("#vae-video-dec-select")?.value || "auto";
+    const prevSwiglu = $("#swiglu-quant-select")?.value || "auto";
     const hadPresetKnots = Boolean(state.activeKnots);
     const syncNotes = [];
 
     // 1. Always clear hidden preset-specific sigma knots so they don't clash with the new checkpoint
     state.activeKnots = "";
 
+    // 1B. Detect checkpoint precision (INT8 / BF16 vs NVFP4 / INT4) and auto-tune precision, LoRA mode & VRAM budget
+    const rawFmt = String(obj?.format || "").toUpperCase();
+    const lowCkpt = ckptName.toLowerCase();
+    const ckptPrec =
+      rawFmt === "BF16" || rawFmt === "FP16" || /bf16|fp16/.test(lowCkpt)
+        ? "bf16"
+        : rawFmt === "INT8" || rawFmt === "FP8" || /int8|fp8/.test(lowCkpt)
+          ? "int8"
+          : rawFmt === "NVFP4" || /nvfp4/.test(lowCkpt)
+            ? "nvfp4"
+            : rawFmt === "INT4" || rawFmt === "W4A4" || /int4|w4a4/.test(lowCkpt)
+              ? "int4"
+              : "auto";
+    const isFullHeavyPrec = ckptPrec === "int8" || ckptPrec === "bf16";
+    const gpuTotalGb = Number(
+      state.gpuVramTotalMb ? state.gpuVramTotalMb / 1024 : (state.downloadCatalog?.vram_total_gb || 0)
+    );
+
     const qSel = $("#quant-select");
     if (qSel) {
-      qSel.value = "auto";
+      const targetQuant =
+        ckptPrec === "int8"
+          ? "int8"
+          : ckptPrec === "bf16"
+            ? (gpuTotalGb > 0 && gpuTotalGb < 28 ? "auto" : "bf16")
+            : "auto";
+      if ([...qSel.options].some((o) => o.value === targetQuant)) {
+        qSel.value = targetQuant;
+      } else {
+        qSel.value = "auto";
+      }
+      if (isFullHeavyPrec) {
+        syncNotes.push(
+          isEn
+            ? `precision ${qSel.value === "auto" ? ckptPrec.toUpperCase() : "dit=" + qSel.value}`
+            : `ความแม่นยำ ${qSel.value === "auto" ? ckptPrec.toUpperCase() : "dit=" + qSel.value}`
+        );
+      }
+    }
+
+    // Reset explicit LoRA branch/fold overrides to auto so INT8/BF16 uses zero-overhead fold and 4-bit uses branch
+    let loraModeReset = false;
+    state.loraRows.forEach((r) => {
+      if (r && r.mode && r.mode !== "auto") {
+        r.mode = "auto";
+        loraModeReset = true;
+      }
+    });
+    if (loraModeReset && isFullHeavyPrec) {
+      syncNotes.push(isEn ? "LoRA mode → auto (fold)" : "โหมด LoRA → auto (fold เต็มสปีด)");
+    }
+
+    // Auto-tune VRAM ceiling & auxiliary quantizers when switching between heavy INT8/BF16 and lightweight 4-bit
+    const vramSel = $("#vram-select");
+    if (vramSel) {
+      if (ckptPrec === "int8") {
+        vramSel.value = state.systemSettings?.vram_limit || "auto";
+        delete vramSel.dataset.autoInt8Cap;
+      } else if (isFullHeavyPrec && ckptProf.modality !== "ideogram" && ckptProf.modality !== "image" && gpuTotalGb > 0 && gpuTotalGb <= 16.5) {
+        const safeCap = gpuTotalGb >= 15 ? "12gb" : gpuTotalGb >= 11 ? "8gb" : "6gb";
+        if (vramSel.value === "auto" && [...vramSel.options].some((o) => o.value === safeCap)) {
+          vramSel.value = safeCap;
+          syncNotes.push(isEn ? `VRAM cap ${safeCap.toUpperCase()} for ${ckptPrec.toUpperCase()}` : `ตั้งเพดาน VRAM ${safeCap.toUpperCase()} กันแรมเต็ม`);
+        }
+      } else if (!isFullHeavyPrec && vramSel.dataset.autoInt8Cap === "1") {
+        vramSel.value = "auto";
+      }
+      if (ckptPrec !== "int8" && isFullHeavyPrec && vramSel.value !== "auto" && prevVram === "auto") {
+        vramSel.dataset.autoInt8Cap = "1";
+      } else if (!isFullHeavyPrec) {
+        delete vramSel.dataset.autoInt8Cap;
+      }
+    }
+
+    const tqSel = $("#text-quant-select");
+    if (tqSel) {
+      if (ckptPrec === "int8" && [...tqSel.options].some((o) => o.value === "int8")) {
+        tqSel.value = "int8";
+      } else {
+        tqSel.value = "auto";
+      }
+    }
+    const vaeSel = $("#vae-video-dec-select");
+    if (vaeSel && vaeSel.value === "int4" && isFullHeavyPrec && (gpuTotalGb === 0 || gpuTotalGb >= 12)) {
+      vaeSel.value = "auto";
+    }
+    const swSel = $("#swiglu-quant-select");
+    if (swSel && swSel.value !== "auto") {
+      swSel.value = "auto";
     }
 
     // 2. Clear incompatible pi-H3 DWD preview adapter if user switched away from FL2VA/Hybrid video
@@ -1442,18 +1528,26 @@
     }
 
     // 4. Auto-pair / clean LoRAs & sync upscaler compatibility for the newly selected checkpoint
-    applySmartLoraPairingForCheckpoint({ silent: false });
+    //    For INT8 checkpoints: do NOT auto-pair any LoRA (let user add LoRAs manually) and apply official developer parameters,
+    //    EXCEPT curated INT8 recipes like Singularity Ref2VA v3 INT8 (LightX2V Turbo Fusion 8-Step + Realism).
     populateNativeUpscalerSelect();
-    if (ckptProf.modality === "ideogram" || ckptProf.modality === "image") {
-      const upSel = $("#native-upscaler-select");
-      if (ckptProf.modality === "ideogram") {
-        const bestUp = pickBestIdeogramUpscaler();
-        if (upSel) upSel.value = bestUp;
-        if (bestUp !== "off") {
-          syncNotes.push(isEn ? `enabled ${bestUp === "seedvr2:x2" ? "SeedVR2 3B ×2" : "SeedVR2 7B ×2"} smooth skin upscale` : "เปิด SeedVR2 ×2 เกลี่ยผิวเนียนให้อัตโนมัติ");
+    if (ckptProf.isInt8 && !ckptProf.isSingularityRef2vaV3Int8 && !ckptProf.isOfficialRef2vaInt8 && !ckptProf.isDenoMixRef2vaInt8 && !ckptProf.isFastH38StepInt8) {
+      state.loraRows = [];
+      applyOfficialDeveloperRightHandParams(ckptProf);
+      renderLoraRows();
+    } else {
+      applySmartLoraPairingForCheckpoint({ silent: false });
+      if (ckptProf.modality === "ideogram" || ckptProf.modality === "image") {
+        const upSel = $("#native-upscaler-select");
+        if (ckptProf.modality === "ideogram") {
+          const bestUp = pickBestIdeogramUpscaler();
+          if (upSel) upSel.value = bestUp;
+          if (bestUp !== "off") {
+            syncNotes.push(isEn ? `enabled ${bestUp === "seedvr2:x2" ? "SeedVR2 3B ×2" : "SeedVR2 7B ×2"} smooth skin upscale` : "เปิด SeedVR2 ×2 เกลี่ยผิวเนียนให้อัตโนมัติ");
+          }
+        } else if (upSel) {
+          upSel.value = "off";
         }
-      } else if (upSel) {
-        upSel.value = "off";
       }
     }
 
@@ -1463,10 +1557,35 @@
     const afterFilesSig = afterLoras.map((r) => r.file).join("|");
     const lorasChanged = prevFilesSig !== afterFilesSig;
 
-    if (lorasChanged || syncNotes.length > 0 || hadPresetKnots) {
+    if (ckptProf.isInt8 || lorasChanged || syncNotes.length > 0 || hadPresetKnots) {
       const activeSpeed = afterLoras.map((r) => analyzeLoraProfile(r.file)).find((lp) => lp.role === "speed");
       let summary = "";
-      if (ckptProf.kind === "ideogram_native") {
+      if ((ckptProf.isSingularityRef2vaV3Int8 || ckptProf.isOfficialRef2vaInt8) && activeSpeed) {
+        const recipeLabel = ckptProf.isOfficialRef2vaInt8 ? "MiniMax-H3 Ref2VA INT8" : "Singularity Ref2VA INT8";
+        const activeRel = afterLoras.map((r) => analyzeLoraProfile(r.file)).find((lp) => /realism/i.test(lp.name || ""));
+        const relNote = activeRel ? ` + ${activeRel.shortTitle} (0.5)` : "";
+        summary = isEn
+          ? `🔄 Auto-paired for ${recipeLabel}: ${activeSpeed.shortTitle}${relNote} (${activeSpeed.steps} Steps · ${activeSpeed.sampler} · Shift ${activeSpeed.shift || "12/3"} · CFG 1.0 · INT8)`
+          : `🔄 จับคู่แนะนำสำหรับ ${recipeLabel} แล้ว: ${activeSpeed.shortTitle}${relNote} (${activeSpeed.steps} Steps · ${activeSpeed.sampler} · Shift ${activeSpeed.shift || "12/3"} · CFG 1.0 · INT8)`;
+      } else if (ckptProf.isDenoMixRef2vaInt8 && activeSpeed) {
+        summary = isEn
+          ? `🔄 Auto-paired for DenoMix Ref2VA INT8: ${activeSpeed.shortTitle} (${activeSpeed.steps} Steps · ${activeSpeed.sampler} · Shift ${activeSpeed.shift || "12/3"} · CFG 1.0 · INT8)`
+          : `🔄 จับคู่แนะนำสำหรับ DenoMix Ref2VA INT8 แล้ว: ${activeSpeed.shortTitle} (${activeSpeed.steps} Steps · ${activeSpeed.sampler} · Shift ${activeSpeed.shift || "12/3"} · CFG 1.0 · INT8)`;
+      } else if (ckptProf.isFastH38StepInt8) {
+        const hasRelPeople = afterLoras.some((r) => /h3[_-]?realism[_-]?people/i.test(r.file || ""));
+        summary = hasRelPeople
+          ? isEn
+            ? `🔄 Auto-paired FastH3 8-Step INT8: No Speed LoRA + H3 Realism People (0.5) (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · Shift ${ckptProf.recShift} · CFG 1.0 · INT8)`
+            : `🔄 จับคู่แนะนำ FastH3 8-Step INT8: ไม่ต้องใส่ Speed LoRA + H3 Realism People (0.5) (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · Shift ${ckptProf.recShift} · CFG 1.0 · INT8)`
+          : isEn
+            ? `🔄 Synced FastH3 8-Step INT8 (Pure Base): Built-in 8 Steps · no Speed LoRA needed (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · Shift ${ckptProf.recShift} · CFG 1.0 · INT8)`
+            : `🔄 ซิงก์ FastH3 8-Step INT8 (Pure Base): 8 Steps ในตัว · ไม่ต้องใส่ Speed LoRA (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · Shift ${ckptProf.recShift} · CFG 1.0 · INT8)`;
+      } else if (ckptProf.isInt8) {
+        const cfgStr = Number(ckptProf.recCfg ?? 3.0).toFixed(1);
+        summary = isEn
+          ? `🔄 INT8 Official Standard (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · Shift ${ckptProf.recShift} · CFG ${cfgStr} · manual LoRA)`
+          : `🔄 โมเดล INT8: ตั้งค่ามาตรฐานผู้พัฒนาแล้ว (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · Shift ${ckptProf.recShift} · CFG ${cfgStr} · ไม่ใส่ LoRA อัตโนมัติ)`;
+      } else if (ckptProf.kind === "ideogram_native") {
         summary = isEn
           ? `🔄 Switched to Ideogram 4.6 (12 Steps${lorasChanged ? " · non-Ideogram LoRAs cleared" : ""})`
           : `🔄 ซิงก์โมเดล Ideogram 4.6 แล้ว (12 Steps${lorasChanged ? " · ถอด LoRA ต่างค่ายออกให้อัตโนมัติ" : ""})`;
@@ -1504,6 +1623,11 @@
               if ($("#sampler-select")) $("#sampler-select").value = prevSampler;
               if ($("#shift-input")) $("#shift-input").value = prevShift;
               if ($("#cfg-input")) $("#cfg-input").value = prevCfg;
+              if ($("#quant-select")) $("#quant-select").value = prevQuant;
+              if ($("#vram-select")) $("#vram-select").value = prevVram;
+              if ($("#text-quant-select")) $("#text-quant-select").value = prevTextQuant;
+              if ($("#vae-video-dec-select")) $("#vae-video-dec-select").value = prevVaeDec;
+              if ($("#swiglu-quant-select")) $("#swiglu-quant-select").value = prevSwiglu;
               renderLoraRows();
               scheduleSaveWorkspacePreferences();
             }
@@ -1523,15 +1647,21 @@
     const ckptName = String(ckptNameInput ?? $("#checkpoint-select")?.value ?? "").trim();
     const obj = state.checkpoints.find((c) => c.name === ckptName);
     const low = ckptName.toLowerCase();
+    const rawFmt = String(obj?.format || "").toUpperCase();
+    const isInt8 =
+      rawFmt === "INT8" ||
+      rawFmt === "FP8" ||
+      (/int8|fp8/.test(low) && !/nvfp4|int4|w4a4|w4a8/.test(low));
 
     if (!ckptName) {
-      return { name: "", kind: "unknown", modality: "ref2va", recSteps: 6, recSampler: "lcm", recShift: "12/3", recCfg: 1.0 };
+      return { name: "", kind: "unknown", modality: "ref2va", isInt8: false, recSteps: 6, recSampler: "lcm", recShift: "12/3", recCfg: 1.0 };
     }
-    if (obj?.family === "ideogram" || low.includes("ideogram")) {
+    if (obj?.family === "ideogram" || obj?.family === "ideogram4" || low.includes("ideogram")) {
       return {
         name: ckptName,
         kind: "ideogram_native",
         modality: "ideogram",
+        isInt8,
         recSteps: 12,
         recSampler: "euler",
         recShift: "3/3",
@@ -1543,6 +1673,7 @@
         name: ckptName,
         kind: "baked_distilled",
         modality: "viggle",
+        isInt8,
         recSteps: 6,
         recSampler: "euler",
         recShift: "12/3",
@@ -1553,13 +1684,27 @@
       (obj?.capabilities && !obj.capabilities.video && obj.capabilities.image) ||
       /h3[_-]?image|minimax[_-]h3[_-]image/.test(low);
     if (isImgOnly) {
+      const isDistilledPH3 = /(?:^|[_-])p[_-]h3[_-]image|4step|6step|8step|turbo|distill/.test(low);
+      if (!isDistilledPH3 && isInt8) {
+        return {
+          name: ckptName,
+          kind: "needs_speed_lora",
+          modality: "image",
+          isInt8: true,
+          recSteps: 20,
+          recSampler: "euler",
+          recShift: "3/3",
+          recCfg: 3.0,
+        };
+      }
       return {
         name: ckptName,
         kind: "baked_distilled",
         modality: "image",
+        isInt8,
         recSteps: 6,
         recSampler: "euler",
-        recShift: "3/3",
+        recShift: /(?:^|[_-])p[_-]h3[_-]image/.test(low) ? "1/1" : "3/3",
         recCfg: 1.0,
       };
     }
@@ -1589,6 +1734,8 @@
         name: ckptName,
         kind: "baked_distilled",
         modality,
+        isInt8,
+        isFastH38StepInt8: isInt8 && /fasth3|fast[_-]?h3|fastvideo/i.test(low),
         recSteps,
         recSampler,
         recShift: "12/3",
@@ -1596,16 +1743,81 @@
       };
     }
 
-    // Standard / Fine-tuned Base Video Checkpoint (e.g. Singularity v2, Singularity v3, DenoMix v3, Base Ref2VA/FL2VA, future H3 base merges)
+    // Standard / Fine-tuned Base Video Checkpoint (official MiniMax-H3 developer standard: 20 Steps · euler · Shift 12/3 · CFG 1.0)
+    const isSingularityRef2vaV3Int8 =
+      isInt8 &&
+      modality === "ref2va" &&
+      /singularity/i.test(low);
+    const isOfficialRef2vaInt8 =
+      isInt8 &&
+      modality === "ref2va" &&
+      /^minimax[_-]h3[_-]ref2va/i.test(low) &&
+      !/singularity|denomix|hybrid/i.test(low);
+    const isDenoMixRef2vaInt8 =
+      isInt8 &&
+      modality === "ref2va" &&
+      /denomix/i.test(low);
     return {
       name: ckptName,
       kind: "needs_speed_lora",
       modality,
-      recSteps: 22,
+      isInt8,
+      isSingularityRef2vaV3Int8,
+      isOfficialRef2vaInt8,
+      isDenoMixRef2vaInt8,
+      recSteps: 20,
       recSampler: "euler",
       recShift: "12/3",
-      recCfg: 3.0,
+      recCfg: 1.0,
     };
+  }
+
+  function applyOfficialDeveloperRightHandParams(ckptProfInput) {
+    const ckptProf = ckptProfInput || analyzeCheckpointProfile();
+    if (!ckptProf || !ckptProf.name) return;
+    setRenderStages(1, false);
+    if ($("#native-upscaler-select")) $("#native-upscaler-select").value = "off";
+    const audSel = $("#audio-mode-select");
+    if (audSel && !audSel.disabled) {
+      audSel.value = ckptProf.modality === "viggle" ? "forced" : "generate";
+      syncAudioLockVisibility();
+    }
+    setSpark(true);
+    if ($("#sampler-select")) {
+      const sel = $("#sampler-select");
+      if ([...sel.options].some((o) => o.value === ckptProf.recSampler)) {
+        sel.value = ckptProf.recSampler;
+      } else {
+        sel.value = "euler";
+      }
+    }
+    if ($("#steps-input")) $("#steps-input").value = String(ckptProf.recSteps || 20);
+    if ($("#shift-input")) $("#shift-input").value = ckptProf.recShift || "12/3";
+    if ($("#cfg-input")) $("#cfg-input").value = Number(ckptProf.recCfg ?? 3.0).toFixed(1);
+    if ($("#quant-select")) {
+      $("#quant-select").value = ckptProf.isInt8 ? "int8" : "auto";
+    }
+    if ($("#text-quant-select")) {
+      const tqSel = $("#text-quant-select");
+      tqSel.value = ckptProf.isInt8 && [...tqSel.options].some((o) => o.value === "int8") ? "int8" : "auto";
+    }
+    if ($("#vae-video-dec-select")) $("#vae-video-dec-select").value = "auto";
+    if ($("#ref-cache-select")) $("#ref-cache-select").value = "auto";
+    if ($("#step-cache-select")) $("#step-cache-select").value = "off";
+    if ($("#spectral-select")) $("#spectral-select").value = "off";
+    if ($("#vram-select")) {
+      $("#vram-select").value = state.systemSettings?.vram_limit || "auto";
+      delete $("#vram-select").dataset.autoInt8Cap;
+    }
+    if ($("#ram-budget-select")) $("#ram-budget-select").value = "auto";
+    if ($("#window-select")) $("#window-select").value = "auto";
+    if ($("#swiglu-quant-select")) $("#swiglu-quant-select").value = "auto";
+    if ($("#crf-input")) $("#crf-input").value = "16";
+    if ($("#pix-fmt-select")) $("#pix-fmt-select").value = "yuv420p";
+    if ($("#cuda-graph-select")) $("#cuda-graph-select").value = "off";
+    if ($("#video-codec-select")) $("#video-codec-select").value = "libx264";
+    if ($("#guidance-select")) $("#guidance-select").value = "linear";
+    if ($("#slg-input")) $("#slg-input").value = "off";
   }
 
   function analyzeLoraProfile(itemOrVal) {
@@ -1695,6 +1907,7 @@
       else if (steps === 4) rank = 30;
       else if (steps === 8) rank = 35;
       else if (steps === 3) rank = 38;
+      if (/comfyui|comfy/i.test(low)) rank -= 1;
 
       let shortTitle = baseName.replace(/\.safetensors$/i, "");
       if (/anyflow2/.test(low)) {
@@ -1703,6 +1916,8 @@
         shortTitle = modality === "fl2va" ? "Pika Flex FL2VA (6-Step)" : "Pika Flex Ref2VA (6-Step)";
       } else if (/pika.*4step/.test(low)) {
         shortTitle = modality === "fl2va" ? "Pika Turbo FL2VA (4-Step)" : "Pika Turbo Ref2VA (4-Step)";
+      } else if (/turbo[_-]?fusion.*8[_-]?step|lightx2v.*fusion/i.test(low)) {
+        shortTitle = "Turbo Fusion (8-Step)";
       }
 
       return {
@@ -1719,10 +1934,17 @@
       };
     }
 
+    let styleShortTitle = baseName.replace(/\.safetensors$/i, "");
+    if (/mmh3.*realism.*v2|realism.*mmh3.*v2/i.test(low)) {
+      styleShortTitle = "MMH3 Realism V2";
+    } else if (/h3[_-]?realism[_-]?people/i.test(low)) {
+      styleShortTitle = "H3 Realism People";
+    }
+
     return {
       value: item?.value || rawVal,
       name: baseName,
-      shortTitle: baseName.replace(/\.safetensors$/i, ""),
+      shortTitle: styleShortTitle,
       role: "style",
       modality,
     };
@@ -1750,7 +1972,7 @@
   function evaluateLoraCompatibility(itemOrVal, ckptProfInput) {
     const ckptProf = ckptProfInput || analyzeCheckpointProfile();
     const lp = analyzeLoraProfile(itemOrVal);
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
 
     if (lp.role === "dwd_adapter") {
       return {
@@ -1897,6 +2119,82 @@
     return matches;
   }
 
+  function findSingularityFusionLora() {
+    const patterns = [
+      /ref2v.*turbo[_-]?fusion.*8[_-]?step.*comfy/i,
+      /turbo[_-]?fusion.*8[_-]?step.*comfy|lightx2v.*fusion.*comfy/i,
+      /ref2v.*turbo[_-]?fusion.*8[_-]?step/i,
+      /turbo[_-]?fusion.*8[_-]?step|lightx2v.*fusion/i,
+    ];
+    for (const pat of patterns) {
+      for (const item of state.lorasCatalog) {
+        const name = item.name || "";
+        if (/\bcopy\b/i.test(name)) continue;
+        const arch = String(item.arch || "").toLowerCase();
+        if (["other_arch", "dwd_adapter", "upscaler_adapter", "ideogram"].includes(arch)) continue;
+        if (pat.test(name)) {
+          return { item, profile: analyzeLoraProfile(item) };
+        }
+      }
+    }
+    return null;
+  }
+
+  function findSingularityRealismLora() {
+    const patterns = [
+      { pat: /mmh3.*realism.*v2|realism.*mmh3.*v2/i, isExactMmh3V2: true },
+      { pat: /mmh3.*realism/i, isExactMmh3V2: false },
+      { pat: /h3[_-]?realism[_-]?people/i, isExactMmh3V2: false },
+    ];
+    for (const { pat, isExactMmh3V2 } of patterns) {
+      for (const item of state.lorasCatalog) {
+        const name = item.name || "";
+        if (/\bcopy\b/i.test(name)) continue;
+        const arch = String(item.arch || "").toLowerCase();
+        if (["other_arch", "dwd_adapter", "upscaler_adapter", "ideogram"].includes(arch)) continue;
+        if (pat.test(name)) {
+          return { item, profile: analyzeLoraProfile(item), isExactMmh3V2 };
+        }
+      }
+    }
+    return null;
+  }
+
+  function findH3RealismPeopleLora() {
+    for (const item of state.lorasCatalog) {
+      const name = item.name || "";
+      if (/\bcopy\b/i.test(name)) continue;
+      const arch = String(item.arch || "").toLowerCase();
+      if (["other_arch", "dwd_adapter", "upscaler_adapter", "ideogram"].includes(arch)) continue;
+      if (/h3[_-]?realism[_-]?people/i.test(name)) {
+        return { item, profile: analyzeLoraProfile(item) };
+      }
+    }
+    return null;
+  }
+
+  function findPikaFlexRef2vaLora() {
+    const patterns = [
+      /pika.*flex.*ref2v.*comfy/i,
+      /pika.*flex.*ref2v/i,
+      /pika.*ref2v.*comfy/i,
+      /pika.*ref2v/i,
+    ];
+    for (const pat of patterns) {
+      for (const item of state.lorasCatalog) {
+        const name = item.name || "";
+        if (/\bcopy\b/i.test(name)) continue;
+        if (/turbo|4[_-]?step|fl2v|t2va/i.test(name)) continue;
+        const arch = String(item.arch || "").toLowerCase();
+        if (["other_arch", "dwd_adapter", "upscaler_adapter", "ideogram"].includes(arch)) continue;
+        if (pat.test(name)) {
+          return { item, profile: analyzeLoraProfile(item) };
+        }
+      }
+    }
+    return null;
+  }
+
   function applySpeedLoraParams(lp, { logChange = false } = {}) {
     if (!lp || lp.role !== "speed") return;
     if ($("#steps-input")) $("#steps-input").value = String(lp.steps);
@@ -1948,6 +2246,29 @@
     }
 
     if (ckptProf.kind === "baked_distilled") {
+      if (ckptProf.isFastH38StepInt8) {
+        const hadRedundantSpeed = speedRows.length > 0 || activeRows.length !== styleRows.length;
+        if (!onlyIfEmptyOrMismatched) {
+          applyOfficialDeveloperRightHandParams(ckptProf);
+          const relPeople = findH3RealismPeopleLora();
+          state.loraRows = relPeople
+            ? [{ file: relPeople.item.value, strength: "0.5", mode: "auto" }]
+            : [];
+          if (!silent) {
+            const relNote = relPeople ? ` + ${relPeople.profile.shortTitle} (0.5)` : " (Pure Base)";
+            appendLogLine(
+              `✅ FastH3 8-Step INT8 มีความเร็วฝังในตัวอยู่แล้ว — ไม่ต้องใส่ Speed/Turbo LoRA${relNote} · ตั้งค่า Steps=${ckptProf.recSteps} · Sampler=${ckptProf.recSampler} · Shift=${ckptProf.recShift} · CFG=1.0 (dit=int8, text=int8)`
+            );
+          }
+        } else {
+          state.loraRows = styleRows;
+          if (hadRedundantSpeed) {
+            applyOfficialDeveloperRightHandParams(ckptProf);
+          }
+        }
+        renderLoraRows();
+        return;
+      }
       const hadRedundantSpeed = speedRows.length > 0 || activeRows.length !== styleRows.length;
       if (hadRedundantSpeed) {
         state.loraRows = styleRows;
@@ -1967,7 +2288,77 @@
       return;
     }
 
-    // ckptProf.kind === "needs_speed_lora"
+    // INT8 checkpoints: never auto-pair LoRA — EXCEPT curated Singularity / Official / DenoMix Ref2VA INT8 recipes
+    if (ckptProf.isInt8) {
+    if (ckptProf.isSingularityRef2vaV3Int8 || ckptProf.isOfficialRef2vaInt8) {
+        const fusion = findSingularityFusionLora();
+        const realism = ckptProf.isOfficialRef2vaInt8 ? findH3RealismPeopleLora() : findSingularityRealismLora();
+        const recipeLabel = ckptProf.isOfficialRef2vaInt8 ? "MiniMax-H3 Ref2VA INT8" : "Singularity Ref2VA INT8";
+        if (fusion) {
+          const compatSpeedRows = speedRows.filter((r) => isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+          if (onlyIfEmptyOrMismatched && activeRows.length > 0 && compatSpeedRows.length > 0) {
+            state.loraRows = [compatSpeedRows[0], ...styleRows];
+          } else {
+            applyOfficialDeveloperRightHandParams(ckptProf);
+            const nextRows = [{ file: fusion.item.value, strength: "1.0", mode: "auto" }];
+            if (realism) {
+              nextRows.push({ file: realism.item.value, strength: "0.5", mode: "auto" });
+            }
+            state.loraRows = nextRows;
+            applySpeedLoraParams(fusion.profile, { logChange: false });
+            if (!silent) {
+              const relTxt = realism ? ` + ${realism.profile.shortTitle} (0.5)` : "";
+              appendLogLine(
+                `⚡ จับคู่แนะนำสำหรับ ${recipeLabel}: ${fusion.profile.shortTitle}${relTxt} — ตั้งค่า Steps=${fusion.profile.steps} · Sampler=${fusion.profile.sampler} · Shift=${fusion.profile.shift} · CFG=1.0 (dit=int8, text=int8)`
+              );
+            }
+          }
+          renderLoraRows();
+          return;
+        }
+      }
+      if (ckptProf.isDenoMixRef2vaInt8) {
+        const picked = findPikaFlexRef2vaLora() || findSingularityFusionLora();
+        if (picked) {
+          const compatSpeedRows = speedRows.filter((r) => isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+          if (onlyIfEmptyOrMismatched && activeRows.length > 0 && compatSpeedRows.length > 0) {
+            state.loraRows = [compatSpeedRows[0], ...styleRows];
+          } else {
+            applyOfficialDeveloperRightHandParams(ckptProf);
+            state.loraRows = [{ file: picked.item.value, strength: "1.0", mode: "auto" }];
+            applySpeedLoraParams(picked.profile, { logChange: false });
+            if (!silent) {
+              appendLogLine(
+                `⚡ จับคู่แนะนำสำหรับ DenoMix Ref2VA INT8: ${picked.profile.shortTitle} — ตั้งค่า Steps=${picked.profile.steps} · Sampler=${picked.profile.sampler} · Shift=${picked.profile.shift} · CFG=1.0 (dit=int8, text=int8)`
+              );
+            }
+          }
+          renderLoraRows();
+          return;
+        }
+      }
+      const compatRows = activeRows.filter((r) => isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
+      if (ckptProf.kind === "ideogram_native" || ckptProf.kind === "baked_distilled") {
+        state.loraRows = styleRows;
+        applyOfficialDeveloperRightHandParams(ckptProf);
+        renderLoraRows();
+        return;
+      }
+      const userCompatSpeed = compatRows.filter((r) => analyzeLoraProfile(r.file).role === "speed");
+      if (!onlyIfEmptyOrMismatched) {
+        state.loraRows = [];
+        applyOfficialDeveloperRightHandParams(ckptProf);
+      } else {
+        state.loraRows = userCompatSpeed.length > 0 ? [userCompatSpeed[0], ...styleRows] : styleRows;
+        if (userCompatSpeed.length === 0) {
+          applyOfficialDeveloperRightHandParams(ckptProf);
+        }
+      }
+      renderLoraRows();
+      return;
+    }
+
+    // ckptProf.kind === "needs_speed_lora" (4-bit NVFP4 / INT4)
     const compatSpeedRows = speedRows.filter((r) => isLoraModalityCompatible(analyzeLoraProfile(r.file), ckptProf));
     if (compatSpeedRows.length === 1 && speedRows.length === 1) {
       // Already has exactly 1 compatible speed LoRA -> just sync its ideal steps/sampler if user switched checkpoints
@@ -1987,19 +2378,27 @@
       applySpeedLoraParams(best.profile, { logChange: !silent });
       renderLoraRows();
     } else {
-      // No compatible Speed LoRA installed on disk -> remove wrong-modality / foreign-arch LoRAs and warn clearly in banner
+      // No compatible Speed LoRA installed on disk -> remove wrong-modality / foreign-arch LoRAs and set full Base steps/CFG
       if (activeRows.length !== styleRows.length) {
         state.loraRows = styleRows;
+      }
+      if (!onlyIfEmptyOrMismatched) {
+        if ($("#steps-input")) $("#steps-input").value = "20";
+        if ($("#sampler-select")) $("#sampler-select").value = "euler";
+        if ($("#shift-input")) $("#shift-input").value = "12/3";
+        if ($("#cfg-input")) $("#cfg-input").value = "3.0";
       }
       renderLoraRows();
     }
   }
 
+  let isAutoFixingLoraMismatch = false;
+
   function updateLoraSmartBanner() {
     const banner = $("#lora-smart-banner");
     if (!banner) return;
 
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const ckptProf = analyzeCheckpointProfile();
     if (!ckptProf.name) {
       banner.hidden = true;
@@ -2170,6 +2569,48 @@
             },
           ]
         );
+      } else if (ckptProf.isFastH38StepInt8) {
+        const hasRelPeople = activeRows.some((r) => /h3[_-]?realism[_-]?people/i.test(r.file || ""));
+        if (hasRelPeople) {
+          addMsgAndActions(
+            "is-ok",
+            isEn
+              ? `✅ FastH3 8-Step INT8 (built-in 8 Steps · no Speed/Turbo LoRA needed) + H3 Realism People (0.5)`
+              : `✅ FastH3 8-Step INT8 (8 Steps ในตัว · ไม่ต้องใส่ Speed/Turbo LoRA) + H3 Realism People (0.5)`,
+            [
+              {
+                label: isEn ? "🧹 Switch to Pure Base (No LoRA)" : "🧹 ใช้ Pure Base (ถอด LoRA เสถียรสุด)",
+                isFix: false,
+                onClick: () => {
+                  state.loraRows = [];
+                  renderLoraRows();
+                  scheduleSaveWorkspacePreferences();
+                },
+              },
+            ]
+          );
+        } else {
+          const relCand = findH3RealismPeopleLora();
+          addMsgAndActions(
+            "is-ok",
+            isEn
+              ? `✅ FastH3 8-Step INT8 Pure Base (most stable · built-in ${ckptProf.recSteps} Steps · no Speed/Turbo LoRA needed).`
+              : `✅ FastH3 8-Step INT8 โหมด Pure Base (เสถียรสุด · ${ckptProf.recSteps} Steps ในตัว · ไม่ต้องใส่ Speed/Turbo LoRA)`,
+            relCand
+              ? [
+                  {
+                    label: isEn ? "✨ Add H3 Realism People (+0.5)" : "✨ เสริม H3 Realism People (+0.5)",
+                    isFix: false,
+                    onClick: () => {
+                      state.loraRows = [{ file: relCand.item.value, strength: "0.5", mode: "auto" }];
+                      renderLoraRows();
+                      scheduleSaveWorkspacePreferences();
+                    },
+                  },
+                ]
+              : []
+          );
+        }
       } else {
         addMsgAndActions(
           "is-ok",
@@ -2184,21 +2625,45 @@
     // ckptProf.kind === "needs_speed_lora"
     const recs = findRecommendedSpeedLoras(ckptProf);
     if (badModRows.length > 0) {
+      if (!isAutoFixingLoraMismatch && !ckptProf.isInt8) {
+        isAutoFixingLoraMismatch = true;
+        try {
+          applySmartLoraPairingForCheckpoint({ silent: false });
+          scheduleSaveWorkspacePreferences();
+        } finally {
+          isAutoFixingLoraMismatch = false;
+        }
+        return;
+      }
+      const dlTarget = effectiveTargetVideoModality(ckptProf) === "fl2va" ? "opt_fl2va_bundle" : "req_anyflow2_ref2va";
+      const modLbl = effectiveTargetVideoModality(ckptProf) === "fl2va" ? "FL2VA / T2V" : "Ref2VA";
       addMsgAndActions(
         "is-warn",
-        isEn
-          ? "⚠️ Selected LoRA belongs to a different mode (FL2VA vs Ref2VA) than this checkpoint."
-          : "⚠️ มี LoRA คนละสายกับโมเดลที่เลือก (เช่น เอา FL2VA มาใส่ Ref2VA)",
-        [
-          {
-            label: isEn ? "✨ Auto-Match Correct LoRA" : "✨ สลับเป็น LoRA ตรงรุ่นอัตโนมัติ",
-            isFix: true,
-            onClick: () => {
-              applySmartLoraPairingForCheckpoint({ silent: false });
-              scheduleSaveWorkspacePreferences();
-            },
-          },
-        ]
+        recs.length > 0
+          ? isEn
+            ? "⚠️ Selected LoRA belongs to a different mode (FL2VA vs Ref2VA) than this checkpoint."
+            : "⚠️ มี LoRA คนละสายกับโมเดลที่เลือก (เช่น เอา FL2VA มาใส่ Ref2VA)"
+          : isEn
+            ? `⚠️ No compatible ${modLbl} Speed LoRA found in your loras/ folder — download one for fast rendering.`
+            : `⚠️ ไม่พบไฟล์ Speed LoRA สำหรับ ${modLbl} ในโฟลเดอร์ loras/ กรุณาดาวน์โหลดเพิ่มเติม`,
+        recs.length > 0
+          ? [
+              {
+                label: isEn ? "✨ Auto-Match Correct LoRA" : "✨ สลับเป็น LoRA ตรงรุ่นอัตโนมัติ",
+                isFix: true,
+                onClick: () => {
+                  applySmartLoraPairingForCheckpoint({ silent: false });
+                  scheduleSaveWorkspacePreferences();
+                },
+              },
+            ]
+          : [
+              {
+                label: isEn ? `⬇ Download ${modLbl} LoRA` : `⬇ ดาวน์โหลด LoRA สำหรับ ${modLbl}`,
+                isFix: true,
+                onClick: () => openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: dlTarget }),
+              },
+            ]
       );
       return;
     }
@@ -2225,39 +2690,95 @@
 
     if (speedRows.length === 0) {
       const stepsNow = Number($("#steps-input")?.value) || 6;
-      if (stepsNow >= 12) {
-        const chips = [];
-        if (recs.length > 0) {
-          const best = recs[0].profile;
-          chips.push({
-            label: isEn ? `⚡ Switch to ${best.shortTitle}` : `⚡ สลับเป็น ${best.shortTitle}`,
-            isFix: false,
+      if (ckptProf.isInt8) {
+        const fusionCand = (ckptProf.isSingularityRef2vaV3Int8 || ckptProf.isOfficialRef2vaInt8) ? findSingularityFusionLora() : null;
+        const denoMixCand = ckptProf.isDenoMixRef2vaInt8 ? (findPikaFlexRef2vaLora() || findSingularityFusionLora()) : null;
+        const curatedCand = fusionCand || denoMixCand;
+        if (stepsNow >= 12) {
+          const int8Chips = curatedCand
+            ? [
+                {
+                  label: isEn
+                    ? `⚡ Auto-Pair ${curatedCand.profile.shortTitle}`
+                    : `⚡ จับคู่แนะนำ ${curatedCand.profile.shortTitle}`,
+                  isFix: false,
+                  onClick: () => {
+                    applySmartLoraPairingForCheckpoint({ silent: false });
+                    scheduleSaveWorkspacePreferences();
+                  },
+                },
+              ]
+            : [];
+          addMsgAndActions(
+            "is-ok",
+            isEn
+              ? `✅ INT8 Official Standard Mode (${stepsNow} Steps · ${ckptProf.recSampler} · CFG ${Number($("#cfg-input")?.value || ckptProf.recCfg).toFixed(1)}) — add LoRA manually via '+ Add LoRA' anytime.`
+              : `✅ โมเดล INT8 โหมดมาตรฐานผู้พัฒนา (${stepsNow} Steps · ${ckptProf.recSampler} · CFG ${Number($("#cfg-input")?.value || ckptProf.recCfg).toFixed(1)}) — ไม่จับคู่ LoRA อัตโนมัติ (กด '+ เพิ่ม LoRA' เองได้ตามต้องการ)`,
+            int8Chips
+          );
+        } else {
+          const int8WarnChips = [];
+          if (curatedCand) {
+            int8WarnChips.push({
+              label: isEn
+                ? `⚡ Auto-Pair ${curatedCand.profile.shortTitle}`
+                : `⚡ จับคู่แนะนำ ${curatedCand.profile.shortTitle}`,
+              isFix: true,
+              onClick: () => {
+                applySmartLoraPairingForCheckpoint({ silent: false });
+                scheduleSaveWorkspacePreferences();
+              },
+            });
+          }
+          int8WarnChips.push({
+            label: isEn ? `🎯 Reset Standard ${ckptProf.recSteps} Steps` : `🎯 คืนค่ามาตรฐาน ${ckptProf.recSteps} Steps`,
+            isFix: !curatedCand,
             onClick: () => {
-              applySmartLoraPairingForCheckpoint({ silent: false });
+              applyOfficialDeveloperRightHandParams(ckptProf);
+              updateLoraSmartBanner();
               scheduleSaveWorkspacePreferences();
             },
           });
+          addMsgAndActions(
+            "is-warn",
+            isEn
+              ? `⚠️ INT8 Base model without Speed LoRA uses ${ckptProf.recSteps} Steps · CFG ${Number(ckptProf.recCfg).toFixed(1)} (or add a Speed LoRA manually).`
+              : `⚠️ โมเดล INT8 Base แบบไม่ใส่ Speed LoRA ควรใช้ค่ามาตรฐาน ${ckptProf.recSteps} Steps · CFG ${Number(ckptProf.recCfg).toFixed(1)} (หรือกด '+ เพิ่ม LoRA' เอง)`,
+            int8WarnChips
+          );
         }
+        return;
+      }
+      const wantedMod = effectiveTargetVideoModality(ckptProf);
+      const modLbl = wantedMod === "fl2va" ? "FL2VA / T2V" : "Ref2VA";
+      const dlTarget = wantedMod === "fl2va" ? "opt_fl2va_bundle" : "req_anyflow2_ref2va";
+      if (recs.length === 0) {
+        addMsgAndActions(
+          "is-warn",
+          isEn
+            ? `⚠️ No ${modLbl} Speed LoRA found in your loras/ folder — download it for fast 4–6 step renders (or run Base ${stepsNow >= 12 ? stepsNow : 20} Steps · CFG 1.0).`
+            : `⚠️ ไม่พบ Speed LoRA สำหรับ ${modLbl} ในโฟลเดอร์ loras/ — กดดาวน์โหลดเพิ่มเพื่อให้เรนเดอร์เร็ว 4–6 สเต็ป (หรือใช้โหมด Base ${stepsNow >= 12 ? stepsNow : 20} Steps · CFG 1.0)`,
+          [
+            {
+              label: isEn ? `⬇ Download ${modLbl} LoRA` : `⬇ ดาวน์โหลด LoRA (${modLbl})`,
+              isFix: true,
+              onClick: () => openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: dlTarget }),
+            },
+          ]
+        );
+        return;
+      }
+      if (stepsNow >= 12) {
+        const best = recs[0].profile;
         addMsgAndActions(
           "is-info",
           isEn
             ? `ℹ️ High-Detail Base Mode (${stepsNow} Steps · running without Speed LoRA)`
             : `ℹ️ โหมด Base ละเอียดสูง (${stepsNow} Steps · รันโดยไม่ใช้ Speed LoRA)`,
-          chips
-        );
-        return;
-      }
-      if (recs.length > 0) {
-        const best = recs[0].profile;
-        addMsgAndActions(
-          "is-warn",
-          isEn
-            ? `⚠️ Base model without Speed LoRA needs 20–24 Steps (or pair ${best.shortTitle} for fast ${best.steps}-Step render).`
-            : `⚠️ โมเดล Base ยังไม่ได้ใส่ Speed LoRA (ถ้าไม่ใส่ต้องใช้ 20+ Steps · แนะนำจับคู่ ${best.shortTitle})`,
           [
             {
-              label: isEn ? `⚡ Auto-Pair ${best.shortTitle}` : `⚡ ใส่ ${best.shortTitle} อัตโนมัติ`,
-              isFix: true,
+              label: isEn ? `⚡ Switch to ${best.shortTitle}` : `⚡ สลับเป็น ${best.shortTitle}`,
+              isFix: false,
               onClick: () => {
                 applySmartLoraPairingForCheckpoint({ silent: false });
                 scheduleSaveWorkspacePreferences();
@@ -2265,22 +2786,25 @@
             },
           ]
         );
-      } else {
-        const dlTarget = effectiveTargetVideoModality(ckptProf) === "fl2va" ? "opt_fl2va_bundle" : "req_anyflow2_ref2va";
-        addMsgAndActions(
-          "is-warn",
-          isEn
-            ? "⚠️ No matching Speed LoRA found on disk for this Base model (download free or use 22 Steps · CFG 3.0)."
-            : "⚠️ ยังไม่มีไฟล์ Speed LoRA คู่กับโมเดลนี้ในเครื่อง (ดาวน์โหลดฟรี หรือตั้ง 22 Steps · CFG 3.0)",
-          [
-            {
-              label: isEn ? "⬇ Download Matching LoRA" : "⬇ ดาวน์โหลด LoRA คู่โมเดลนี้",
-              isFix: true,
-              onClick: () => openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: dlTarget }),
-            },
-          ]
-        );
+        return;
       }
+      const best = recs[0].profile;
+      addMsgAndActions(
+        "is-warn",
+        isEn
+          ? `⚠️ Base model without Speed LoRA needs 20–24 Steps (or pair ${best.shortTitle} for fast ${best.steps}-Step render).`
+          : `⚠️ โมเดล Base ยังไม่ได้ใส่ Speed LoRA (ถ้าไม่ใส่ต้องใช้ 20+ Steps · แนะนำจับคู่ ${best.shortTitle})`,
+        [
+          {
+            label: isEn ? `⚡ Auto-Pair ${best.shortTitle}` : `⚡ ใส่ ${best.shortTitle} อัตโนมัติ`,
+            isFix: true,
+            onClick: () => {
+              applySmartLoraPairingForCheckpoint({ silent: false });
+              scheduleSaveWorkspacePreferences();
+            },
+          },
+        ]
+      );
       return;
     }
 
@@ -2293,7 +2817,76 @@
           (/pika/.test(activeLp.name.toLowerCase()) && /anyflow2/.test(r.profile.name.toLowerCase())))
     );
     const chips = [];
-    if (altRec) {
+    if (ckptProf.isInt8) {
+      chips.push({
+        label: isEn
+          ? "🗣️ Max Thai Speech Clarity (Base 20 Steps · euler · CFG 1.0 · Spark ON)"
+          : "🗣️ พูดไทยชัดสุด (Base 20 Steps · euler · CFG 1.0 · Spark ON)",
+        isFix: false,
+        onClick: () => {
+          state.loraRows = state.loraRows.filter((r) => analyzeLoraProfile(r?.file || "").role !== "speed");
+          applyOfficialDeveloperRightHandParams(ckptProf);
+          if ($("#sampler-select")) $("#sampler-select").value = "euler";
+          if ($("#steps-input")) $("#steps-input").value = "20";
+          if ($("#shift-input")) $("#shift-input").value = "12/3";
+          if ($("#cfg-input")) $("#cfg-input").value = "1.0";
+          setSpark(true);
+          renderLoraRows();
+          appendLogLine(
+            `🗣️ สลับเป็นโหมดพูดไทยชัดสุด: ถอด Speed LoRA และตั้งค่า Base 20 Steps · euler · Shift 12/3 · CFG 1.0 · Spark ON`
+          );
+          scheduleSaveWorkspacePreferences();
+        },
+      });
+    }
+    if (ckptProf.isSingularityRef2vaV3Int8 || ckptProf.isOfficialRef2vaInt8) {
+      const hasRealismActive = activeRows.some((r) => /realism/i.test(r.file || ""));
+      if (hasRealismActive) {
+        chips.push({
+          label: isEn ? "🎨 Remove Realism (General)" : "🎨 ถอด Realism (งานทั่วไป)",
+          isFix: false,
+          onClick: () => {
+            state.loraRows = state.loraRows.filter((r) => !/realism/i.test(r?.file || ""));
+            renderLoraRows();
+            scheduleSaveWorkspacePreferences();
+          },
+        });
+      } else {
+        const rel = ckptProf.isOfficialRef2vaInt8 ? findH3RealismPeopleLora() : findSingularityRealismLora();
+        if (rel) {
+          chips.push({
+            label: ckptProf.isOfficialRef2vaInt8
+              ? isEn ? "✨ Add H3 Realism People (+0.5)" : "✨ เสริม H3 Realism People (+0.5)"
+              : isEn ? "✨ Add Skin Realism (+0.5)" : "✨ เสริม Realism ผิวคน (+0.5)",
+            isFix: false,
+            onClick: () => {
+              state.loraRows.push({ file: rel.item.value, strength: "0.5", mode: "auto" });
+              renderLoraRows();
+              scheduleSaveWorkspacePreferences();
+            },
+          });
+        }
+      }
+    }
+    if (ckptProf.isDenoMixRef2vaInt8) {
+      const lowAct = (activeLp.name || "").toLowerCase();
+      const isActivePika = /pika/i.test(lowAct);
+      const isActiveFusion = /turbo[_-]?fusion|lightx2v.*fusion/i.test(lowAct);
+      const target = isActivePika ? findSingularityFusionLora() : isActiveFusion ? findPikaFlexRef2vaLora() : null;
+      if (target) {
+        chips.push({
+          label: isEn ? `⇄ Switch to ${target.profile.shortTitle}` : `⇄ สลับเป็น ${target.profile.shortTitle}`,
+          isFix: false,
+          onClick: () => {
+            const styleOnly = activeRows.filter((r) => analyzeLoraProfile(r.file).role !== "speed");
+            state.loraRows = [{ file: target.item.value, strength: "1.0", mode: "auto" }, ...styleOnly];
+            applySpeedLoraParams(target.profile, { logChange: true });
+            renderLoraRows();
+            scheduleSaveWorkspacePreferences();
+          },
+        });
+      }
+    } else if (altRec) {
       chips.push({
         label: isEn ? `⇄ Switch to ${altRec.profile.shortTitle}` : `⇄ สลับเป็น ${altRec.profile.shortTitle}`,
         isFix: false,
@@ -2404,10 +2997,17 @@
     suppressPickerReopenUntil = performance.now() + 260;
     const targetIdx = activeLoraRowIdx;
     if (targetIdx >= 0 && state.loraRows[targetIdx]) {
+      const prevLp = analyzeLoraProfile(state.loraRows[targetIdx].file || "");
       state.loraRows[targetIdx].file = item.value;
       const lp = analyzeLoraProfile(item);
       if (lp.role === "speed") {
         applySpeedLoraParams(lp, { logChange: true });
+      } else if (
+        analyzeCheckpointProfile().isInt8 &&
+        prevLp.role === "speed" &&
+        !state.loraRows.some((r) => analyzeLoraProfile(r?.file || "").role === "speed")
+      ) {
+        applyOfficialDeveloperRightHandParams();
       }
       renderLoraRows();
       scheduleSaveWorkspacePreferences();
@@ -2469,7 +3069,7 @@
       highlightedLoraIdx = Math.min(Math.max(0, highlightedLoraIdx), filteredLoraItems.length - 1);
     }
 
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const incompatibleTotal = evaluated.filter((x) => x.compat.tier >= 3).length;
     let insertedMismatchDivider = false;
 
@@ -2666,8 +3266,126 @@
     ckptPickerTrigger?.focus();
   }
 
+  let ckptFmtFilter = (() => {
+    try {
+      const saved = localStorage.getItem("ckpt-fmt-filter") || "";
+      if (["rec", "int4", "int8", "all"].includes(saved)) return saved;
+    } catch {}
+    return "rec";
+  })();
+
+  function getCkptPrecisionBucket(item) {
+    const fmt = String(item?.format || "").toUpperCase();
+    const low = String(item?.name || "").toLowerCase();
+    if (fmt.includes("NVFP4") || low.includes("nvfp4")) return "nvfp4";
+    if (
+      fmt === "INT4" ||
+      fmt === "W4A4" ||
+      fmt === "W4A8" ||
+      /(?:^|[_.-])int4(?:[_.-]|$)|w4a8|w4a4/.test(low)
+    ) {
+      return "int4";
+    }
+    return "int8";
+  }
+
+  function isCkptExemptForActiveSpecialMode(item) {
+    if (!item) return false;
+    if (state.tab === "image" && state.imageEngine === "ideogram" && isIdeogramCheckpointObj(item)) {
+      return true;
+    }
+    if (Boolean($("#chk-remake-mode")?.checked) && /viggle|remake/i.test(item.name || "")) {
+      return true;
+    }
+    return false;
+  }
+
+  function getEffectiveCkptFmtFilter() {
+    const recFmt = typeof getRecommendedQuantFormat === "function" ? getRecommendedQuantFormat() : "int4";
+    if (ckptFmtFilter === "int4" && recFmt === "int4") return "rec";
+    return ["rec", "int4", "int8", "all"].includes(ckptFmtFilter) ? ckptFmtFilter : "rec";
+  }
+
+  function setCkptFmtFilter(nextKey) {
+    const valid = ["rec", "int4", "int8", "all"].includes(nextKey) ? nextKey : "rec";
+    ckptFmtFilter = valid;
+    try {
+      localStorage.setItem("ckpt-fmt-filter", valid);
+    } catch {}
+    highlightedCkptIdx = 0;
+    renderCkptPickerOptions(ckptPickerSearch?.value || "");
+    ckptPickerSearch?.focus();
+  }
+
+  function matchesCkptFmtFilter(item, effFilter) {
+    if (effFilter === "all" || isCkptExemptForActiveSpecialMode(item)) return true;
+    const bucket = getCkptPrecisionBucket(item);
+    const recFmt = typeof getRecommendedQuantFormat === "function" ? getRecommendedQuantFormat() : "int4";
+    if (effFilter === "rec") return bucket === recFmt;
+    if (effFilter === "int4") return bucket === "int4";
+    if (effFilter === "int8") return bucket === "int8";
+    return true;
+  }
+
+  function renderCkptFilterBar() {
+    const bar = $("#ckpt-filter-bar");
+    if (!bar) return;
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const recFmt = typeof getRecommendedQuantFormat === "function" ? getRecommendedQuantFormat() : "int4";
+    const eff = getEffectiveCkptFmtFilter();
+    const allItems = state.checkpoints || [];
+    const countFor = (k) => allItems.filter((c) => matchesCkptFmtFilter(c, k)).length;
+
+    const pills = [
+      {
+        key: "rec",
+        label: isEn ? `⚡ Recommended (${recFmt.toUpperCase()} ★)` : `⚡ แนะนำ (${recFmt.toUpperCase()} ★)`,
+        count: countFor("rec"),
+      },
+    ];
+    if (recFmt !== "int4") {
+      pills.push({
+        key: "int4",
+        label: "INT4",
+        count: countFor("int4"),
+      });
+    }
+    pills.push(
+      {
+        key: "int8",
+        label: isEn ? "Full INT8" : "INT8 ตัวเต็ม",
+        count: countFor("int8"),
+      },
+      {
+        key: "all",
+        label: isEn ? "All" : "ทั้งหมด",
+        count: allItems.length,
+      }
+    );
+
+    bar.textContent = "";
+    pills.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const active = eff === p.key;
+      btn.className = "ckpt-filter-pill" + (active ? " is-active" : "");
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      const lbl = document.createElement("span");
+      lbl.textContent = p.label;
+      const cnt = document.createElement("span");
+      cnt.className = "ckpt-filter-count mono";
+      cnt.textContent = String(p.count);
+      btn.append(lbl, cnt);
+      btn.addEventListener("click", () => setCkptFmtFilter(p.key));
+      bar.appendChild(btn);
+    });
+  }
+
   function renderCkptPickerOptions(queryStr) {
     if (!ckptPickerOptions) return;
+    renderCkptFilterBar();
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const effFilter = getEffectiveCkptFmtFilter();
     const tokens = (queryStr || "")
       .toLowerCase()
       .trim()
@@ -2675,26 +3393,110 @@
       .filter(Boolean);
 
     const curVal = $("#checkpoint-select").value || "";
-
-    filteredCkptItems = state.checkpoints.filter((c) => {
+    const matchesQuery = (c) => {
       if (!tokens.length) return true;
       const src = c.source === "tela" ? "tela" : "comfyui";
       const hay = `${c.name} ${c.format || ""} ${src} ${c.size_gb}gb`.toLowerCase();
       return tokens.every((tk) => hay.includes(tk));
-    });
+    };
+
+    filteredCkptItems = state.checkpoints.filter(
+      (c) => matchesCkptFmtFilter(c, effFilter) && matchesQuery(c)
+    );
 
     if (ckptPickerMatchCount) {
-      ckptPickerMatchCount.textContent = tokens.length
-        ? `${filteredCkptItems.length}/${state.checkpoints.length}`
-        : `${state.checkpoints.length}`;
+      ckptPickerMatchCount.textContent =
+        tokens.length || effFilter !== "all"
+          ? `${filteredCkptItems.length}/${state.checkpoints.length}`
+          : `${state.checkpoints.length}`;
     }
 
     ckptPickerOptions.innerHTML = "";
 
     if (filteredCkptItems.length === 0) {
+      const recFmt = typeof getRecommendedQuantFormat === "function" ? getRecommendedQuantFormat() : "int4";
+      if (!tokens.length && (effFilter === "rec" || effFilter === "int4") && state.checkpoints.length > 0) {
+        const targetLbl = effFilter === "int4" ? "INT4" : recFmt.toUpperCase();
+        const int8Cnt = state.checkpoints.filter((c) => getCkptPrecisionBucket(c) === "int8").length;
+        const card = document.createElement("div");
+        card.className = "ckpt-filter-empty-card";
+        const title = document.createElement("div");
+        title.innerHTML = isEn
+          ? `<strong>No ${targetLbl} models found on this PC yet</strong>`
+          : `<strong>ยังไม่มีโมเดล ${targetLbl} ความเร็วสูงในเครื่อง</strong>`;
+        const sub = document.createElement("div");
+        sub.className = "ckpt-filter-empty-sub";
+        sub.textContent = isEn
+          ? `Convert your existing INT8 checkpoints to ${targetLbl} for ~2× faster rendering and lower VRAM, or view installed models.`
+          : `แนะนำแปลงโมเดลต้นฉบับ INT8 เป็น ${targetLbl} เพื่อเรนเดอร์ไวขึ้น ~2× และประหยัด VRAM หรือสลับดูโมเดลที่มีในเครื่อง`;
+        const actions = document.createElement("div");
+        actions.className = "ckpt-filter-empty-actions";
+
+        const quantBtn = document.createElement("button");
+        quantBtn.type = "button";
+        quantBtn.className = "btn-add-emerald";
+        quantBtn.textContent = isEn ? "⚡ Open 4-Bit Auto-Converter" : "⚡ ไปหน้าแปลงโมเดล 4-Bit อัตโนมัติ";
+        quantBtn.addEventListener("click", () => {
+          closeCkptPicker();
+          if (typeof openSystemSettingsDialog === "function") {
+            openSystemSettingsDialog({ initialTab: "quant" });
+          }
+        });
+        actions.appendChild(quantBtn);
+
+        const showOtherBtn = document.createElement("button");
+        showOtherBtn.type = "button";
+        showOtherBtn.className = "mini-btn";
+        const fallbackKey = int8Cnt > 0 ? "int8" : "all";
+        const fallbackCnt = int8Cnt > 0 ? int8Cnt : state.checkpoints.length;
+        showOtherBtn.textContent = isEn
+          ? `Show installed models (${fallbackCnt})`
+          : int8Cnt > 0
+          ? `ดูโมเดล INT8 ที่มีในเครื่อง (${int8Cnt})`
+          : `ดูโมเดลทั้งหมด (${fallbackCnt})`;
+        showOtherBtn.addEventListener("click", () => setCkptFmtFilter(fallbackKey));
+        actions.appendChild(showOtherBtn);
+
+        card.append(title, sub, actions);
+        ckptPickerOptions.appendChild(card);
+        highlightedCkptIdx = -1;
+        return;
+      }
+
+      const allQueryMatches =
+        tokens.length && effFilter !== "all" ? state.checkpoints.filter(matchesQuery) : [];
+      if (allQueryMatches.length > 0) {
+        const card = document.createElement("div");
+        card.className = "ckpt-filter-empty-card";
+        const msg = document.createElement("div");
+        msg.textContent = isEn
+          ? `No match in this filter, but found ${allQueryMatches.length} matching model(s) in All.`
+          : `ไม่พบในตัวกรองนี้ แต่พบ ${allQueryMatches.length} โมเดลที่ตรงกับ "${queryStr.trim()}" ในหมวดทั้งหมด`;
+        const actions = document.createElement("div");
+        actions.className = "ckpt-filter-empty-actions";
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "mini-btn";
+        allBtn.textContent = isEn
+          ? `Show All (${allQueryMatches.length})`
+          : `สลับดูหมวดทั้งหมด (${allQueryMatches.length})`;
+        allBtn.addEventListener("click", () => setCkptFmtFilter("all"));
+        actions.appendChild(allBtn);
+        card.append(msg, actions);
+        ckptPickerOptions.appendChild(card);
+        highlightedCkptIdx = -1;
+        return;
+      }
+
       const empty = document.createElement("div");
       empty.className = "lora-picker-empty";
-      empty.textContent = `ไม่พบโมเดลหลักที่ตรงกับ "${queryStr.trim()}"`;
+      empty.textContent = tokens.length
+        ? isEn
+          ? `No checkpoints matching "${queryStr.trim()}"`
+          : `ไม่พบโมเดลหลักที่ตรงกับ "${queryStr.trim()}"`
+        : isEn
+        ? "No checkpoints in this category"
+        : "ยังไม่มีโมเดลในหมวดนี้";
       ckptPickerOptions.appendChild(empty);
       highlightedCkptIdx = -1;
       return;
@@ -2755,8 +3557,8 @@
     }
 
     const rect = ckptPickerTrigger.getBoundingClientRect();
-    const popW = Math.min(500, window.innerWidth - 24);
-    const estH = 330;
+    const popW = Math.min(540, window.innerWidth - 24);
+    const estH = 368;
     let left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
     let top = rect.bottom + 5;
     if (top + estH > window.innerHeight - 10 && rect.top > estH) {
@@ -2917,8 +3719,15 @@
       delBtn.title = "ลบ LoRA แถวนี้";
       delBtn.addEventListener("click", () => {
         closeLoraPicker();
+        const removedLp = analyzeLoraProfile(state.loraRows[idx]?.file || "");
         state.loraRows.splice(idx, 1);
+        const ckptProfNow = analyzeCheckpointProfile();
+        const hasRemainingSpeed = state.loraRows.some((r) => analyzeLoraProfile(r?.file || "").role === "speed");
+        if (ckptProfNow.isInt8 && removedLp.role === "speed" && !hasRemainingSpeed) {
+          applyOfficialDeveloperRightHandParams(ckptProfNow);
+        }
         renderLoraRows();
+        scheduleSaveWorkspacePreferences();
       });
 
       wrap.append(triggerBtn, strInp, delBtn);
@@ -2931,7 +3740,7 @@
     const ckptProf = analyzeCheckpointProfile();
     const activeFiles = new Set(state.loraRows.map((r) => r.file));
     let defFile = "";
-    if (ckptProf.kind === "needs_speed_lora") {
+    if (ckptProf.kind === "needs_speed_lora" && !ckptProf.isInt8) {
       const hasSpeedAlready = state.loraRows.some((r) => analyzeLoraProfile(r.file).role === "speed");
       if (!hasSpeedAlready) {
         const recs = findRecommendedSpeedLoras(ckptProf);
@@ -2946,7 +3755,7 @@
     }
     state.loraRows.push({ file: defFile, strength: "1.0", mode: "auto" });
     const addedLp = analyzeLoraProfile(defFile);
-    if (addedLp.role === "speed" && state.loraRows.filter((r) => analyzeLoraProfile(r.file).role === "speed").length === 1) {
+    if (!ckptProf.isInt8 && addedLp.role === "speed" && state.loraRows.filter((r) => analyzeLoraProfile(r.file).role === "speed").length === 1) {
       applySpeedLoraParams(addedLp, { logChange: false });
     }
     renderLoraRows();
@@ -2981,9 +3790,46 @@
 
   attachDialogClosedByFallback(systemSettingsDialog);
 
+  let returnToSimpleOnClose = isEmbedSettings;
+
+  let embedCloseTimer = null;
+  function notifyEmbedClosedIfIdle() {
+    if (!isEmbedSettings) return;
+    if (embedCloseTimer) clearTimeout(embedCloseTimer);
+    embedCloseTimer = setTimeout(() => {
+      embedCloseTimer = null;
+      if (document.querySelector("dialog[open]")) return;
+      try {
+        window.parent.postMessage(
+          {
+            type: "tela:embed-close",
+            mode: state.systemSettings.ui_layout_mode || "simple",
+            theme: currentRenderedScheme(),
+            lang: window.TelaI18n?.getLang ? window.TelaI18n.getLang() : document.documentElement.lang || "en",
+            fontScale: state.systemSettings.ui_font_scale || 1.0,
+          },
+          window.location.origin
+        );
+      } catch {}
+    }, 45);
+  }
+
+  if (isEmbedSettings) {
+    document.querySelectorAll("dialog").forEach((dlg) => {
+      dlg.addEventListener("close", notifyEmbedClosedIfIdle);
+    });
+  }
+
   if (systemSettingsDialog) {
     systemSettingsDialog.addEventListener("close", () => {
       systemSettingsDialog.returnValue = "";
+      if (isEmbedSettings) {
+        notifyEmbedClosedIfIdle();
+        return;
+      }
+      if (returnToSimpleOnClose && (state.systemSettings.ui_layout_mode || "simple") === "simple") {
+        window.location.href = "/simple";
+      }
     });
   }
 
@@ -3108,6 +3954,29 @@
     box.hidden = false;
   }
 
+  const AI_PROVIDER_GUIDE = {
+    gemini: {
+      text: "💡 มือใหม่แนะนำตัวนี้เลย: สมัครง่ายสุดด้วยบัญชี Google มีโควต้าฟรี ส่องรูปอ้างอิงและคิดบทภาษาไทยแม่นที่สุด",
+      linkText: "🔗 รับคีย์ฟรี (Google AI Studio) ↗",
+      linkUrl: "https://aistudio.google.com/apikey",
+    },
+    nvidia: {
+      text: "💡 ตัวสำรองยอดนิยม: ใช้ฟรีได้หลายโมเดล (Qwen / Nemotron / DeepSeek) เหมาะสลับมาใช้ตอนโควต้า Gemini เต็ม",
+      linkText: "🔑 รับคีย์ฟรี NVIDIA Build ↗",
+      linkUrl: "https://build.nvidia.com",
+    },
+    openrouter: {
+      text: "💡 เหมาะกับคนมีคีย์อยู่แล้ว: สลับใช้ได้ทั้งโมเดลฟรี (:free) และโมเดลพรีเมียมหลายค่าย (Claude / GPT / DeepSeek) ในคีย์เดียว",
+      linkText: "🔑 รับคีย์ OpenRouter ↗",
+      linkUrl: "https://openrouter.ai/keys",
+    },
+    ollama: {
+      text: "💡 ฟรี 100% ไม่ง้อเน็ต: ไม่จำกัดรอบและไม่ต้องใช้คีย์ เหมาะกับคนที่ติดตั้งโปรแกรม Ollama ไว้ในเครื่องแล้ว",
+      linkText: "🦙 ดาวน์โหลด Ollama ↗",
+      linkUrl: "https://ollama.com",
+    },
+  };
+
   function syncAiProviderPanelUI(prov, { applyDefaults = false, cfg = state.systemSettings } = {}) {
     const activeProv = ["gemini", "nvidia", "openrouter", "ollama"].includes(prov) ? prov : "gemini";
     const gemWrap = $("#sys-gemini-fields-wrap");
@@ -3117,6 +3986,15 @@
 
     const r = document.querySelector(`input[name="ai_provider"][value="${activeProv}"]`);
     if (r && !r.checked) r.checked = true;
+
+    const guideMeta = AI_PROVIDER_GUIDE[activeProv];
+    const guideText = $("#ai-provider-guide-text");
+    const guideLink = $("#ai-provider-guide-link");
+    if (guideMeta && guideText) guideText.textContent = guideMeta.text;
+    if (guideMeta && guideLink) {
+      guideLink.textContent = guideMeta.linkText;
+      guideLink.href = guideMeta.linkUrl;
+    }
 
     if (activeProv === "gemini") return;
 
@@ -3186,7 +4064,7 @@
 
     const sysBtn = $("#btn-system-settings");
     const sysDot = $("#sys-alert-dot");
-    const showAlert = Boolean(state.hasEngineUpdate || state.hasUiUpdate);
+    const showAlert = Boolean(state.hasUiUpdate);
     if (sysBtn) sysBtn.classList.remove("is-attention");
     if (sysDot) sysDot.hidden = !showAlert;
     const apiMenuBadge = $("#menu-badge-api-missing");
@@ -3218,39 +4096,59 @@
     if (notice) notice.hidden = true;
   }
 
+  function normalizeAppLang(raw, fallback = "en") {
+    const c = String(raw || "").trim().toLowerCase();
+    return c === "th" ? "th" : c === "en" ? "en" : fallback;
+  }
+
   function getEffectiveUiLanguage(cfg) {
     let savedLocal = "";
     try {
       savedLocal = localStorage.getItem("ui-lang") || "";
     } catch {}
-    if (savedLocal === "en" || savedLocal === "th") return savedLocal;
-    if (cfg?.ui_language === "en") return "en";
-    return window.TelaI18n?.getLang() === "en" ? "en" : "th";
+    const normLocal = normalizeAppLang(savedLocal, "");
+    if (normLocal) return normLocal;
+    const normCfg = normalizeAppLang(cfg?.ui_language, "");
+    if (normCfg) return normCfg;
+    return normalizeAppLang(window.TelaI18n?.getLang ? window.TelaI18n.getLang() : document.documentElement.lang, "en");
   }
+
+  function syncTopLangButton(lang) {
+    const norm = normalizeAppLang(lang, "en");
+    const lbl = $("#pro-lang-label");
+    if (lbl) lbl.textContent = norm === "th" ? "TH" : "EN";
+  }
+
+  function syncUiLayoutModeRadios() {}
 
   function syncUiLanguageRadios(lang) {
-    const norm = lang === "en" ? "en" : "th";
-    const rTh = $("#sys-lang-th");
-    const rEn = $("#sys-lang-en");
-    if (rTh) rTh.checked = norm === "th";
-    if (rEn) rEn.checked = norm === "en";
+    syncTopLangButton(lang);
   }
 
-  $$("#sys-lang-th, #sys-lang-en").forEach((radio) => {
-    radio.addEventListener("change", () => {
-      if (!radio.checked) return;
-      const nextLang = radio.value === "en" ? "en" : "th";
-      state.systemSettings.ui_language = nextLang;
-      window.TelaI18n?.setLang(nextLang);
-      fetch("/api/ui-prefs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ui_language: nextLang }),
-      }).catch(() => {});
-    });
+  syncTopLangButton(window.TelaI18n?.getLang ? window.TelaI18n.getLang() : document.documentElement.lang || "en");
+
+  $("#btn-lang-toggle")?.addEventListener("click", () => {
+    const curLang = normalizeAppLang(
+      window.TelaI18n?.getLang ? window.TelaI18n.getLang() : document.documentElement.lang,
+      "en"
+    );
+    const nextLang = curLang === "en" ? "th" : "en";
+    state.systemSettings.ui_language = nextLang;
+    try {
+      localStorage.setItem("ui-lang", nextLang);
+    } catch {}
+    if (window.TelaI18n?.setLang) window.TelaI18n.setLang(nextLang);
+    else document.documentElement.lang = nextLang;
+    syncUiLanguageRadios(nextLang);
+    fetch("/api/ui-prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ui_language: nextLang }),
+    }).catch(() => {});
   });
 
   window.addEventListener("tela:langchange", () => {
+    syncTopLangButton(window.TelaI18n?.getLang ? window.TelaI18n.getLang() : document.documentElement.lang || "en");
     updateLoraSmartBanner();
   });
 
@@ -3318,8 +4216,14 @@
   }
 
   $("#sys-font-scale-range")?.addEventListener("input", (e) => {
-    const pct = Number(e.target.value) || 100;
+    const pct = Number(e.target.value);
+    if (!Number.isFinite(pct) || pct < 75 || pct > 150) return;
     applyUiFontScale(pct / 100, { persistLocal: true, persistServer: true });
+  });
+
+  $("#sys-font-scale-range")?.addEventListener("change", (e) => {
+    const pct = Number(e.target.value);
+    applyUiFontScale((Number.isFinite(pct) ? pct : 100) / 100, { persistLocal: true, persistServer: true });
   });
 
   $("#btn-reset-font-scale")?.addEventListener("click", () => {
@@ -3409,7 +4313,7 @@
     const spec = String(specOverride ?? sel?.value ?? state.systemSettings.vram_limit ?? "auto").trim().toLowerCase();
     const totalMb = getDetectedGpuVramMb();
     const totalGb = totalMb > 0 ? (totalMb / 1024).toFixed(1) : "";
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
 
     if (!spec || spec === "auto") {
       pill.className = "lora-stat-pill is-ok mono";
@@ -3476,6 +4380,7 @@
 
     const activeLang = getEffectiveUiLanguage(cfg);
     syncUiLanguageRadios(activeLang);
+    syncUiLayoutModeRadios(cfg?.ui_layout_mode || "simple");
     applyUiFontScale(getEffectiveUiFontScale(cfg), { persistLocal: false, persistServer: false });
     applyHoverTipsPreference(getEffectiveShowHoverTips(cfg), { persistLocal: false, persistServer: false });
     syncHfTokenStatusUI(cfg);
@@ -3611,7 +4516,7 @@
     const bakeSel = $("#quant-bake-lora");
     if (!srcSel) return;
 
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const recFmt = getRecommendedQuantFormat();
     const gpuShort = getShortDetectedGpuName();
 
@@ -3880,7 +4785,7 @@
       executeQuantizeJob(pendingQuantPayload);
       return;
     }
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const srcEl = $("#quant-confirm-src");
     const fmtEl = $("#quant-confirm-fmt");
     const loraEl = $("#quant-confirm-lora");
@@ -3940,7 +4845,12 @@
 
     const targets = getUnconvertedQuantSources(recFmt);
     if (!targets.length) {
-      alert(`โมเดล INT8 ทั้งหมดในเครื่องถูกแปลงเป็น ${recFmt.toUpperCase()} ครบทุกไฟล์แล้วครับ`);
+      const isEn = window.TelaI18n?.getLang() !== "th";
+      alert(
+        isEn
+          ? `All INT8 models on this PC are already converted to ${recFmt.toUpperCase()}.`
+          : `โมเดล INT8 ทั้งหมดในเครื่องถูกแปลงเป็น ${recFmt.toUpperCase()} ครบทุกไฟล์แล้วครับ`
+      );
       return;
     }
     const jobs = targets.map((t) => ({
@@ -4042,6 +4952,11 @@
       missingApiNotice
     );
     populateSystemSettingsForm(state.systemSettings);
+    const activeSessionMode = isEmbedSettings
+      ? (state.systemSettings.ui_layout_mode === "pro" ? "pro" : "simple")
+      : (returnToSimpleOnClose ? "simple" : "pro");
+    state.systemSettings.ui_layout_mode = activeSessionMode;
+    syncUiLayoutModeRadios(activeSessionMode);
     populateQuantizerControls();
     const notice = $("#sys-gemini-missing-notice");
     if (notice) {
@@ -4187,6 +5102,11 @@
     openSystemSettingsDialog({ focusGeminiKey: !state.systemSettings.has_gemini_api_key });
   });
 
+  $("#btn-open-welcome-from-sys")?.addEventListener("click", () => {
+    systemSettingsDialog?.close("welcome");
+    openWelcomeSplashDialog({ forceOpen: true });
+  });
+
   $("#menu-item-welcome-wizard")?.addEventListener("click", () => {
     sysMenuPopover?.hidePopover?.();
     openWelcomeSplashDialog({ forceOpen: true });
@@ -4209,7 +5129,7 @@
 
   $("#menu-item-shutdown-server")?.addEventListener("click", async () => {
     sysMenuPopover?.hidePopover?.();
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const confirmMsg = state.wasRunning
       ? (isEn
           ? "A render is currently running. Stop the job, free GPU VRAM, and shut down Tela Studio Pro?"
@@ -4292,8 +5212,8 @@
 
   $("#btn-reset-sys-settings")?.addEventListener("click", () => {
     populateSystemSettingsForm(state.systemDefaults);
-    state.systemSettings.ui_language = "th";
-    window.TelaI18n?.setLang("th");
+    state.systemSettings.ui_language = "en";
+    window.TelaI18n?.setLang("en");
     applyUiFontScale(1.0, { persistLocal: true, persistServer: true });
     setSysFeedback("↺ คืนค่าเริ่มต้นในแบบฟอร์มแล้ว — กด 'บันทึกและสแกนโมเดลใหม่' เพื่อยืนยัน", false);
   });
@@ -4372,7 +5292,11 @@
         setGeminiTestResult(tData.message || "✓ ตรวจสอบ Google API Key ผ่านแล้ว!", "ok");
       }
 
-      const chosenLang = $("#sys-lang-en")?.checked ? "en" : "th";
+      const chosenLang = normalizeAppLang(
+        window.TelaI18n?.getLang ? window.TelaI18n.getLang() : document.documentElement.lang,
+        "en"
+      );
+      const chosenLayout = $("#sys-ui-mode-pro")?.checked ? "pro" : "simple";
       const payload = {
         comfy_models_dir: newComfyDir,
         tela_models_dir: $("#sys-tela-models-dir").value.trim(),
@@ -4392,6 +5316,7 @@
         openai_base_url: oaBaseUrl,
         openai_model: oaModel,
         ui_language: chosenLang,
+        ui_layout_mode: chosenLayout,
         ui_theme: state.systemSettings.ui_theme || "",
         ui_font_scale: state.systemSettings.ui_font_scale || 1.0,
         lora_dirs: syncedLoras,
@@ -4884,20 +5809,6 @@
     }
     syncViggleMissingBox();
 
-    const cnOn = Boolean($("#chk-controlnet-enabled")?.checked) && Boolean(state.controlGuide);
-    const cnPill = $("#controlnet-active-pill");
-    if (cnPill) {
-      if (cnOn) {
-        cnPill.textContent = "ControlNet ON";
-        cnPill.classList.add("is-active-pill");
-        cnPill.hidden = false;
-      } else {
-        cnPill.hidden = true;
-        cnPill.classList.remove("is-active-pill");
-      }
-    }
-    syncControlnetMissingBox();
-
     syncVideoToolUI();
   }
 
@@ -5243,73 +6154,20 @@
       );
     }
 
-    // ControlNet Structure Guide Slot (Pose / Depth / Canny video or image)
-    const cnGuideSlot = $("#slot-control-guide");
-    if (cnGuideSlot) {
-      cnGuideSlot.replaceWith(
-        (() => {
-          const el = buildDropSlotElement({
-            label: "🕹️ คลิป/ภาพไกด์โครงร่าง (Pose · Depth · Canny)",
-            tag: "--control",
-            accept: "video/*,image/*",
-            mediaType: state.controlGuide?.kind === "image" ? "image" : "video",
-            item: state.controlGuide,
-            onUpload: (up) => {
-              state.controlGuide = up;
-              const chk = $("#chk-controlnet-enabled");
-              if (chk && !chk.checked) {
-                chk.checked = true;
-              }
-              renderAllSlots();
-            },
-            onClear: () => {
-              state.controlGuide = null;
-              renderAllSlots();
-            },
-          });
-          el.id = "slot-control-guide";
-          return el;
-        })()
-      );
-    }
-
     updateInpaintAndVigglePills();
     if (typeof syncPresetNextStepGuideUI === "function") {
       syncPresetNextStepGuideUI();
     }
   }
 
-  $("#chk-controlnet-enabled")?.addEventListener("change", () => {
-    updateInpaintAndVigglePills();
-    if (typeof syncPresetNextStepGuideUI === "function") {
-      syncPresetNextStepGuideUI();
-    }
-  });
-
-  $("#btn-use-stage-control-guide")?.addEventListener("click", () => {
-    if (!state.currentOutputPath || !state.currentOutputUrl) {
-      alert("ยังไม่มีคลิปหรือภาพบนจอ Output Stage — กรุณาลากไฟล์ไกด์ลงในช่องด้านล่างครับ");
-      return;
-    }
-    const baseName = state.currentOutputPath.replace(/\\/g, "/").split("/").pop() || "stage_guide";
-    state.controlGuide = {
-      name: baseName,
-      path: state.currentOutputPath,
-      url: state.currentOutputUrl,
-      kind: state.currentOutputKind === "image" ? "image" : "video",
-    };
-    const chk = $("#chk-controlnet-enabled");
-    if (chk) chk.checked = true;
-    renderAllSlots();
-    appendLogLine(`📌 นำไฟล์บนจอ "${baseName}" มาตั้งเป็นไกด์โครงร่าง ControlNet เรียบร้อยแล้ว`);
-  });
-
   $("#btn-add-pic").addEventListener("click", () => {
     state.picSlots.push(null);
     state.picScopes.push("");
     renderAllSlots();
   });
-  $("#btn-add-vid").addEventListener("click", () => {
+  $("#btn-add-vid").addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     const vidGrp = $("#ref-vids-group");
     if (vidGrp && "open" in vidGrp && !vidGrp.open) {
       vidGrp.open = true;
@@ -5349,7 +6207,7 @@
   }
 
   function syncProDialogTexts() {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const titleEl = $("#pro-unlock-title");
     if (titleEl) {
       titleEl.textContent = isEn ? "🎁 Unlock Pro Features Free" : "🎁 ปลดล็อกฟีเจอร์ Pro ฟรีถาวร";
@@ -5386,7 +6244,7 @@
   }
 
   function syncProStep1GateUI() {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const card1 = $("#pro-step1-card");
     const badge1 = $("#pro-step1-badge");
     const codeInp = $("#pro-unlock-code-input");
@@ -5410,7 +6268,7 @@
 
   function syncProLockUI() {
     const locked = !state.proUnlocked;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     $$("[data-pro-lock-badge]").forEach((el) => {
       el.hidden = !locked;
       if (el.id === "btn-longtake-pro-pill") {
@@ -5451,7 +6309,7 @@
   function openProUnlockDialog(featureTh = "", featureEn = "", onUnlockedFn = null) {
     pendingProUnlockCallback = typeof onUnlockedFn === "function" ? onUnlockedFn : null;
     syncProDialogTexts();
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const ctxEl = $("#pro-unlock-context");
     if (ctxEl) {
       ctxEl.innerHTML = isEn
@@ -5505,7 +6363,7 @@
 
   $("#pro-unlock-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const inp = $("#pro-unlock-code-input");
     const subBtn = $("#btn-pro-submit");
     const fbEl = $("#pro-unlock-feedback");
@@ -5810,8 +6668,7 @@
       state.lastConvertedPrompt = outPrompt;
       setUndoThaiMode(true);
     }
-    ta.value = outPrompt;
-    ta.focus();
+    setPromptValueNoScroll(ta, outPrompt);
   });
 
   $("#btn-use-stage-canvas")?.addEventListener("click", () => {
@@ -6125,6 +6982,7 @@
       checkpoint: $("#checkpoint-select")?.value || "",
       snapback: $("#chk-ideogram-snapback")?.checked !== false,
       duration_s: state.durationS,
+      shot_count: Number($("#h3-shot-count-select")?.value || 0),
       num_pics: activePics.length,
       pic_paths: activePics.map((s) => s.path).filter(Boolean),
       num_vids: state.vidSlots.filter(Boolean).length,
@@ -6174,6 +7032,7 @@
       syncBatchModeUI({ syncCountFromPrompts: false });
     }
     syncConvertThaiButtonUI();
+    if (typeof syncLongTakeBeatGuideUI === "function") syncLongTakeBeatGuideUI();
   }
 
   function renderStoryboardShots() {
@@ -6299,11 +7158,439 @@
 
   $("#btn-insert-beat")?.addEventListener("click", () => {
     insertTagIntoPrompt("\n || \n");
+    syncLongTakeBeatGuideUI();
     appendLogLine("➕ แทรกตัวคั่นจังหวะ ' || ' แล้ว — พิมพ์บทพูดของช่วงถัดไปต่อจากเครื่องหมาย || ได้เลยครับ");
   });
 
+  // -------------------------------------------------------------------------
+  // Long-Take Beat Math, Smart Inline Banner, Badge & AI Auto-Split Helper
+  // -------------------------------------------------------------------------
+  const H3_WINDOW_OVERLAP = 22;
+  const H3_WINDOW_MIN = 141;
+  const H3_WINDOW_MAX = 362;
+  const STORYBOARD_DUR_OPTIONS = [3, 4, 5, 6, 8, 10, 12, 15];
+
+  function minWindowsForH3Frames(frames) {
+    const f = Math.max(5, Number(frames) || 5);
+    if (f <= H3_WINDOW_MAX) return 1;
+    const strideMax = H3_WINDOW_MAX - H3_WINDOW_OVERLAP; // 340 frames (~14.17s)
+    return 1 + Math.ceil((f - H3_WINDOW_MAX) / strideMax);
+  }
+
+  function computeWindowFramesForBeats(frames, beatCount) {
+    const f = Math.max(5, Number(frames) || 5);
+    const b = Math.max(1, Number(beatCount) || 1);
+    if (b <= 1) return f > H3_WINDOW_MAX ? H3_WINDOW_MAX : H3_WINDOW_MIN;
+    const rawW = (f + H3_WINDOW_OVERLAP * (b - 1)) / b;
+    const k = Math.ceil((rawW - 5) / 17);
+    let winF = Math.max(H3_WINDOW_MIN, Math.min(H3_WINDOW_MAX, 17 * k + 5));
+    if (f > H3_WINDOW_MIN && winF >= f) {
+      const kUnder = Math.max(8, Math.floor((f - 1 - 5) / 17));
+      winF = Math.max(H3_WINDOW_MIN, Math.min(H3_WINDOW_MAX, 17 * kUnder + 5));
+    }
+    return winF;
+  }
+
+  function countPromptBeats(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return 0;
+    return raw
+      .split(/\s*\|\|\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean).length;
+  }
+
+  function isLongTakeGuardApplicable() {
+    if (state.tab === "image" || state.storyboardEnabled) return false;
+    if (Number(state.durationS) <= 15) return false;
+    if (state.batchPromptMode !== "same") return false;
+    const videoToolMode = $("#video-tool-mode-select")?.value || "off";
+    if (videoToolMode !== "off") return false;
+    if (Boolean($("#chk-remake-mode")?.checked)) return false;
+    const winBlend = ($("#window-select")?.value || "auto").trim();
+    if (winBlend === "single") return false;
+    return true;
+  }
+
+  function buildBalancedStoryboardDurations(totalSec, shotCount) {
+    const n = Math.max(2, Math.min(12, Number(shotCount) || 4));
+    const perRaw = Math.max(3, Math.min(15, Number(totalSec || 30) / n));
+    let best = STORYBOARD_DUR_OPTIONS[0];
+    let bestDiff = Infinity;
+    for (const opt of STORYBOARD_DUR_OPTIONS) {
+      const d = Math.abs(opt - perRaw);
+      if (d < bestDiff) {
+        bestDiff = d;
+        best = opt;
+      }
+    }
+    return Array.from({ length: n }, () => best);
+  }
+
+  function insertLongTakeBeatTemplate() {
+    const ta = $("#prompt-textarea");
+    if (!ta) return;
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const frames = secondsToH3Frames(state.durationS);
+    const recBeats = Math.max(2, minWindowsForH3Frames(frames));
+    const perS = Math.max(5, Math.min(15, Math.round(state.durationS / recBeats)));
+    const lines = [];
+    for (let i = 1; i <= recBeats; i++) {
+      if (isEn) {
+        lines.push(
+          i === 1
+            ? `Beat 1 (~${perS}s, opening scene): Describe the opening setting, character action, camera movement, and dialogue...`
+            : i === recBeats
+              ? `Beat ${i} (~${perS}s, closing resolution): Describe how the scene wraps up continuously from Beat ${i - 1}...`
+              : `Beat ${i} (~${perS}s, continuing action): Describe the next event continuing directly from Beat ${i - 1}...`
+        );
+      } else {
+        lines.push(
+          i === 1
+            ? `ช่วงที่ 1 (~${perS} วิ · เปิดฉาก): บรรยายฉากเปิด ตัวละคร ท่าทาง มุมกล้อง และบทพูดช่วงแรก...`
+            : i === recBeats
+              ? `ช่วงที่ ${i} (~${perS} วิ · ปิดฉาก): บรรยายบทสรุปต่อเนื่องจากช่วงที่ ${i - 1} และมุมกล้องปิดท้าย...`
+              : `ช่วงที่ ${i} (~${perS} วิ · เหตุการณ์ต่อเนื่อง): บรรยายเหตุการณ์และบทพูดใหม่ที่ดำเนินต่อจากช่วงที่ ${i - 1}...`
+        );
+      }
+    }
+    const existing = ta.value.trim();
+    if (existing && countPromptBeats(existing) <= 1) {
+      lines[0] = existing;
+    }
+    ta.value = lines.join("\n || \n");
+    setUndoThaiMode(false);
+    syncLongTakeBeatGuideUI();
+    ta.focus();
+    appendLogLine(
+      isEn
+        ? `📝 Inserted ${recBeats}-beat template (${perS}s/beat) — customize each beat between '||' before converting/rendering.`
+        : `📝 ใส่โครงลองเทค ${recBeats} ช่วง (~${perS} วิ/ช่วง) เรียบร้อยแล้ว — แก้ไขเหตุการณ์แต่ละช่วงระหว่างเครื่องหมาย || แล้วกดแปลงหรือเรนเดอร์ได้เลยครับ`
+    );
+  }
+
+  async function runAutoSplitLongTakeFlow({ mode = "beats", autoCompileH3 = null } = {}) {
+    if (state.splittingLongTake) return false;
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const ta = $("#prompt-textarea");
+    const raw = (ta?.value || "").trim();
+    if (!raw) {
+      if (mode === "storyboard") {
+        const recN = Math.max(2, Math.min(8, Math.ceil(state.durationS / 15)));
+        const durs = buildBalancedStoryboardDurations(state.durationS, recN);
+        state.shots = durs.map((d) => ({ duration_s: d, chain: true, seed: "", prompt: "" }));
+        setStoryboardEnabled(true);
+        appendLogLine(
+          isEn
+            ? `🎬 Switched to Multi-Shot Storyboard (${recN} shots × ${durs[0]}s).`
+            : `🎬 สลับเป็นโหมดหลายช็อต (${recN} ช็อต × ${durs[0]}s) เรียบร้อยแล้ว พิมพ์รายละเอียดแต่ละช็อตได้เลยครับ`
+        );
+        return true;
+      }
+      insertLongTakeBeatTemplate();
+      return true;
+    }
+
+    const frames = secondsToH3Frames(state.durationS);
+    const recBeats =
+      mode === "storyboard"
+        ? Math.max(2, Math.min(8, Math.ceil(state.durationS / 15)))
+        : Math.max(2, minWindowsForH3Frames(frames));
+    const isAlreadyH3 = /subject_definitions:|detailed_description:|integrated_multimodal_description:/i.test(raw);
+    const shouldCompile = mode === "beats" ? (autoCompileH3 !== null ? Boolean(autoCompileH3) : isAlreadyH3) : false;
+
+    const btnConvert = $("#btn-convert-thai");
+    const origConvertText = btnConvert?.textContent || "";
+    state.splittingLongTake = true;
+    if (btnConvert) {
+      btnConvert.disabled = true;
+      btnConvert.textContent = isEn
+        ? `⏳ Splitting ${recBeats} beats...`
+        : shouldCompile
+          ? `⏳ AI แตก ${recBeats} ช่วง + แปลง H3...`
+          : `⏳ AI กำลังแตก ${recBeats} ช่วง...`;
+    }
+    syncLongTakeBeatGuideUI();
+
+    try {
+      const res = await fetch("/api/split-longtake-prompt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: raw,
+          thai_draft: state.savedThaiDraft || "",
+          target_beats: recBeats,
+          compile_h3: shouldCompile,
+          audio_mode: $("#audio-mode-select")?.value || "generate",
+          lang: isEn ? "en" : "th",
+          ...currentSlotCounts(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok || !Array.isArray(data.beats) || data.beats.length < 2) {
+        alert(data.error || (isEn ? "Could not split prompt into beats." : "ไม่สามารถแบ่งช่วงพร้อมต์ได้ครับ"));
+        return false;
+      }
+
+      if (mode === "storyboard") {
+        const durs = buildBalancedStoryboardDurations(state.durationS, data.beats.length);
+        state.shots = data.beats.map((bTxt, idx) => ({
+          duration_s: durs[idx] || 10,
+          chain: true,
+          seed: "",
+          prompt: bTxt,
+        }));
+        state.savedStoryboardThaiDrafts = null;
+        setUndoThaiMode(false);
+        setStoryboardEnabled(true);
+        appendLogLine(
+          isEn
+            ? `🎬 [${data.engine}] Split your story into ${state.shots.length} sequential Storyboard shots (~${durs[0]}s each). Review or convert to H3 before rendering.`
+            : `🎬 [${data.engine}] แตกเรื่องเป็นโหมดหลายช็อตครบ ${state.shots.length} ช็อตต่อเนื่อง (~${durs[0]} วิ/ช็อต) เรียบร้อยแล้ว ตรวจสอบแก้ไขหรือกด '✨ แปลงไทย → H3 Prompt' ได้เลยครับ`
+        );
+        if (data.note) appendLogLine(`💡 ${data.note}`);
+        return true;
+      }
+
+      if (ta) {
+        ta.value = data.prompt || data.beats.join("\n || \n");
+        ta.focus();
+      }
+      if (shouldCompile) {
+        state.savedThaiDraft = data.thai_prompt || data.beats.join("\n || \n");
+        state.lastConvertedPrompt = data.prompt || "";
+        setUndoThaiMode(true);
+      } else {
+        state.savedThaiDraft = "";
+        state.lastConvertedPrompt = "";
+        setUndoThaiMode(false);
+      }
+      appendLogLine(
+        isEn
+          ? `✨ [${data.engine}] Split ${state.durationS}s long-take into ${data.beat_count} chronological beats (~${data.per_beat_s}s/beat${shouldCompile ? ", H3-compiled & ready to render" : ""}).`
+          : `✨ [${data.engine}] แตกคลิปลองเทค ${state.durationS}s เป็น ${data.beat_count} ช่วงต่อเนื่อง (~${data.per_beat_s} วิ/ช่วง${shouldCompile ? " · แปลงเป็น H3 พร้อมกดเรนเดอร์แล้ว" : " · ตรวจแก้แต่ละช่วงแล้วกดแปลง H3 ได้เลย"})`
+      );
+      if (data.note) appendLogLine(`💡 ${data.note}`);
+      return true;
+    } catch (err) {
+      alert((isEn ? "Long-take split failed: " : "เกิดข้อผิดพลาดในการแบ่งช่วงลองเทค: ") + err.message);
+      return false;
+    } finally {
+      state.splittingLongTake = false;
+      if (btnConvert) {
+        btnConvert.disabled = false;
+        btnConvert.textContent = origConvertText;
+      }
+      syncGeminiKeyAlertUI();
+      syncLongTakeBeatGuideUI();
+    }
+  }
+
+  function syncLongTakeBeatGuideUI() {
+    const badge = $("#longtake-beat-badge");
+    const banner = $("#longtake-smart-banner");
+    const applicable = isLongTakeGuardApplicable();
+    if (!applicable) {
+      if (badge) badge.hidden = true;
+      if (banner) banner.hidden = true;
+      return;
+    }
+
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const durS = Number(state.durationS) || 20;
+    const frames = secondsToH3Frames(durS);
+    const recBeats = Math.max(2, minWindowsForH3Frames(frames));
+    const raw = ($("#prompt-textarea")?.value || "").trim();
+    const beatCount = countPromptBeats(raw);
+    const effWinF = computeWindowFramesForBeats(frames, Math.max(1, beatCount));
+    const secPerWin = (effWinF / 24).toFixed(1);
+
+    // 1) Compact real-time status badge next to "➕ คั่นจังหวะ ||"
+    if (badge) {
+      badge.hidden = false;
+      badge.classList.remove("is-warn", "is-info", "is-ok");
+      if (beatCount <= 1) {
+        badge.classList.add("is-warn");
+        badge.textContent = isEn
+          ? `⚠️ ${beatCount || 1} beat (loops @15s)`
+          : `⚠️ ${beatCount || 1} ช่วง (เสี่ยงวนลูป)`;
+      } else if (beatCount < recBeats) {
+        badge.classList.add("is-info");
+        badge.textContent = isEn
+          ? `⚡ ${beatCount}/${recBeats} beats (~${secPerWin}s)`
+          : `⚡ ${beatCount}/${recBeats} ช่วง (~${secPerWin} วิ)`;
+      } else {
+        badge.classList.add("is-ok");
+        badge.textContent = isEn
+          ? `✅ ${beatCount} beats (~${secPerWin}s)`
+          : `✅ ${beatCount} ช่วง (~${secPerWin} วิ/ช่วง)`;
+      }
+    }
+
+    // 2) Smart inline guidance banner above prompt textarea
+    if (!banner) return;
+    banner.hidden = false;
+    banner.classList.remove("is-warn", "is-info", "is-ok");
+    banner.textContent = "";
+
+    const msgEl = document.createElement("span");
+    msgEl.className = "lora-smart-msg";
+
+    const actionsEl = document.createElement("div");
+    actionsEl.className = "lora-smart-actions";
+
+    const busy = Boolean(state.splittingLongTake);
+    const makeChip = (label, cls, onClick) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `lora-smart-chip ${cls || ""}`.trim();
+      b.textContent = label;
+      b.disabled = busy;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+
+    if (beatCount <= 1) {
+      banner.classList.add("is-warn");
+      msgEl.textContent = isEn
+        ? `⚠️ Long-take ${durS}s renders in ~15s windows — a single prompt repeats the first 15s scene! Split into ${recBeats} beats with || or use Multi-Shot Storyboard.`
+        : `⚠️ คลิปลองเทค ${durS}s แบ่งเรนเดอร์ทีละ ~15 วิ — หากใส่พร้อมต์ชุดเดียวคลิปจะวนเล่นฉากแรกซ้ำ แนะนำแบ่ง ${recBeats} ช่วงด้วย || หรือใช้โหมดหลายช็อต`;
+      if (raw) {
+        actionsEl.append(
+          makeChip(
+            busy
+              ? (isEn ? "⏳ Splitting..." : "⏳ กำลังแตกช่วง...")
+              : (isEn ? `✨ AI Split into ${recBeats} Beats (||)` : `✨ ให้ AI แตกเป็น ${recBeats} ช่วง (||)`),
+            "is-primary",
+            () => runAutoSplitLongTakeFlow({ mode: "beats" })
+          ),
+          makeChip(
+            isEn ? "🎬 Split to Storyboard" : "🎬 แยกเป็นหลายช็อต",
+            "",
+            () => runAutoSplitLongTakeFlow({ mode: "storyboard" })
+          )
+        );
+      } else {
+        actionsEl.append(
+          makeChip(
+            isEn ? `📝 Insert ${recBeats}-Beat Template` : `📝 ใส่โครง ${recBeats} ช่วง (||)`,
+            "is-fix",
+            () => insertLongTakeBeatTemplate()
+          ),
+          makeChip(
+            isEn ? "🎬 Switch to Storyboard" : "🎬 สลับไปโหมดหลายช็อต",
+            "",
+            () => runAutoSplitLongTakeFlow({ mode: "storyboard" })
+          )
+        );
+      }
+    } else if (beatCount < recBeats) {
+      banner.classList.add("is-info");
+      msgEl.textContent = isEn
+        ? `ℹ Split into ${beatCount} beats (${durS}s recommends ≥${recBeats} beats so the final segment won't repeat).`
+        : `ℹ แบ่งแล้ว ${beatCount} ช่วง (ความยาว ${durS}s แนะนำอย่างน้อย ${recBeats} ช่วง เพื่อไม่ให้ช่วงท้ายเล่นซ้ำ)`;
+      actionsEl.append(
+        makeChip(isEn ? "➕ Add || Beat" : "➕ เพิ่มช่วง ||", "", () => {
+          insertTagIntoPrompt("\n || \n");
+          syncLongTakeBeatGuideUI();
+        }),
+        makeChip(
+          busy
+            ? (isEn ? "⏳ Expanding..." : "⏳ กำลังจัดช่วง...")
+            : (isEn ? `✨ AI Expand to ${recBeats} Beats` : `✨ ให้ AI จัดครบ ${recBeats} ช่วง`),
+          "is-primary",
+          () => runAutoSplitLongTakeFlow({ mode: "beats" })
+        )
+      );
+    } else {
+      banner.classList.add("is-ok");
+      msgEl.textContent = isEn
+        ? `✅ Ready for ${durS}s long-take: ${beatCount} beats (~${secPerWin}s/window · auto-matched windowing, no looping).`
+        : `✅ พร้อมเรนเดอร์ลองเทค ${durS}s: แบ่งแล้ว ${beatCount} ช่วง (~${secPerWin} วิ/ช่วง · จับคู่หน้าต่างอัตโนมัติไม่วนซ้ำ)`;
+    }
+
+    banner.append(msgEl);
+    if (actionsEl.childElementCount > 0) banner.append(actionsEl);
+  }
+
+  function showLongTakeWarningDialog() {
+    const dlg = $("#longtake-warn-dialog");
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const durS = Number(state.durationS) || 60;
+    const frames = secondsToH3Frames(durS);
+    const recBeats = Math.max(2, minWindowsForH3Frames(frames));
+    const perS = Math.max(6, Math.min(15, Math.round(durS / recBeats)));
+    const sbShots = Math.max(2, Math.min(8, Math.ceil(durS / 15)));
+    const sbDur = buildBalancedStoryboardDurations(durS, sbShots)[0];
+
+    const titleEl = $("#longtake-warn-title");
+    const descEl = $("#longtake-warn-desc");
+    const durEl = $("#longtake-warn-dur");
+    const stEl = $("#longtake-warn-status");
+    const recEl = $("#longtake-warn-rec");
+    const btnAuto = $("#btn-longtake-warn-autosplit");
+    const btnSb = $("#btn-longtake-warn-storyboard");
+    const btnIgnore = $("#btn-longtake-warn-ignore");
+    const btnCancel = $("#btn-longtake-warn-cancel");
+
+    if (titleEl) {
+      titleEl.textContent = isEn
+        ? "⚠️ Long-Take Prompt Has Only 1 Beat (May Loop Every 15s)"
+        : "⚠️ คลิปลองเทคยังไม่ได้แบ่งช่วง (เสี่ยงวนลูปทุก 15 วิ)";
+    }
+    if (descEl) {
+      descEl.textContent = isEn
+        ? `MiniMax H3 renders long clips in ~15s sliding windows. Because your prompt has no '||' beat separator, the same opening scene will be sent repeatedly to every window.`
+        : `โมเดล Minimax H3 เรนเดอร์คลิปยาวเป็นช่วงละ ~15 วินาที — ตอนนี้พร้อมต์ของคุณมีเพียงชุดเดียว (ไม่มีเครื่องหมาย || แบ่งช่วง) ระบบจะส่งคำสั่งเดิมซ้ำทุก 15 วิ ทำให้คลิปวนเล่นฉากแรกซ้ำไปเรื่อยๆ ครับ`;
+    }
+    if (durEl) {
+      durEl.textContent = isEn
+        ? `${durS}s (${frames} frames · ~${recBeats} windows)`
+        : `${durS} วินาที (${frames} เฟรม · ~${recBeats} ช่วง)`;
+    }
+    if (stEl) {
+      stEl.textContent = isEn
+        ? "1 single block (no || separator)"
+        : "1 ช่วง (ยังไม่มีตัวคั่น ||)";
+    }
+    if (recEl) {
+      recEl.textContent = isEn
+        ? `Auto-split into ${recBeats} chronological beats (~${perS}s each) or ${sbShots} Storyboard shots`
+        : `ให้ AI แตกเป็น ${recBeats} ช่วงต่อเนื่อง (~${perS} วิ/ช่วง) หรือแยกเป็น ${sbShots} ช็อต × ${sbDur}s`;
+    }
+    if (btnAuto) {
+      btnAuto.textContent = isEn
+        ? `✨ AI Split into ${recBeats} Beats (||)`
+        : `✨ ให้ AI แตก ${recBeats} ช่วง (||) ให้เลย`;
+    }
+    if (btnSb) {
+      btnSb.textContent = isEn
+        ? `🎬 Split to ${sbShots} Shots`
+        : `🎬 แยกเป็น ${sbShots} ช็อต`;
+    }
+    if (btnIgnore) {
+      btnIgnore.textContent = isEn ? "Render As-Is (Loop/Ambient)" : "เรนเดอร์ต่อแบบเดิม";
+    }
+    if (btnCancel) {
+      btnCancel.textContent = isEn ? "Edit Myself" : "แก้ไขเอง";
+    }
+
+    if (dlg && typeof dlg.showModal === "function") {
+      dlg.showModal();
+    } else {
+      const ok = confirm(
+        isEn
+          ? `Long-take ${durS}s has no '||' separator and may loop every 15s. Auto-split into ${recBeats} beats now?`
+          : `คลิปลองเทค ${durS}s ยังไม่ได้แบ่งช่วงด้วย || อาจทำให้วนลูปทุก 15 วิ — ให้ AI แตกเป็น ${recBeats} ช่วงอัตโนมัติเลยไหม?`
+      );
+      if (ok) {
+        runAutoSplitLongTakeFlow({ mode: "beats", autoCompileH3: true });
+      }
+    }
+  }
+
   function getActivePromptTargetNames() {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     if (isIdeogramActive()) {
       return {
         shortName: "Ideogram Prompt",
@@ -6337,7 +7624,7 @@
   function syncConvertThaiButtonUI() {
     const btn = $("#btn-convert-thai");
     if (!btn || btn.disabled) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const canUndo = Boolean(
       state.isUndoThaiMode &&
         (state.storyboardEnabled
@@ -6362,6 +7649,7 @@
   }
 
   async function runConvertThaiToH3Flow() {
+    setRandomGuideStage("idle");
     const btn = $("#btn-convert-thai");
     const loadingText = state.systemSettings.has_gemini_api_key
       ? "⏳ Gemini กำลังเขียน..."
@@ -6460,7 +7748,7 @@
           state.savedThaiDraft = raw;
           state.lastConvertedPrompt = joinedMulti;
           state.isUndoThaiMode = true;
-          ta.value = joinedMulti;
+          setPromptValueNoScroll(ta, joinedMulti);
           syncBatchModeUI();
           appendLogLine(`✨ [${engineLbl}] แปลงชุดพร้อมต์ครบทั้ง ${outPrompts.length} คลิปเรียบร้อยแล้ว`);
         } catch (err) {
@@ -6478,15 +7766,56 @@
     btn.textContent = loadingText;
     try {
       const segments = raw.split(/\s*\|\|\s*/).filter(Boolean);
+      // Beginner safeguard: if user chose Long-Take (>15s) and typed a single paragraph without ||,
+      // auto-split into chronological beats & compile all beats cleanly so the clip won't loop at 15s!
+      if (segments.length === 1 && isLongTakeGuardApplicable()) {
+        const frames = secondsToH3Frames(state.durationS);
+        const recBeats = Math.max(2, minWindowsForH3Frames(frames));
+        btn.textContent = `⏳ แบ่ง ${recBeats} ช่วง + แปลง H3...`;
+        const splitRes = await fetch("/api/split-longtake-prompt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: raw,
+            thai_draft: state.savedThaiDraft || "",
+            target_beats: recBeats,
+            compile_h3: true,
+            audio_mode: $("#audio-mode-select")?.value || "generate",
+            lang: window.TelaI18n?.getLang() === "th" ? "th" : "en",
+            ...currentSlotCounts(),
+          }),
+        });
+        const splitData = await splitRes.json();
+        if (splitData.ok && splitData.prompt) {
+          state.savedThaiDraft = splitData.thai_prompt || raw;
+          state.lastConvertedPrompt = splitData.prompt;
+          state.isUndoThaiMode = true;
+          setPromptValueNoScroll(ta, splitData.prompt);
+          appendLogLine(
+            `✨ [${splitData.engine}] แบ่งคลิปลองเทค ${state.durationS}s เป็น ${splitData.beat_count} ช่วงต่อเนื่อง (|| · ~${splitData.per_beat_s} วิ/ช่วง) + แปลงเป็น H3 Prompt อัตโนมัติแล้ว (ป้องกันคลิปวนลูป)`
+          );
+          if (splitData.note) appendLogLine(`💡 ${splitData.note}`);
+          return;
+        }
+      }
+
+      const perBeatDur =
+        segments.length > 1
+          ? Math.max(4, Math.min(15, Math.round(state.durationS / segments.length)))
+          : state.durationS;
       const outSegs = [];
       let skillSrc = "skills\\h3-prompt-writing";
       let engineLbl = "Offline H3 Builder";
       const notes = [];
-      for (const seg of segments) {
+      for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+        const seg = segments[sIdx];
+        if (segments.length > 1) {
+          btn.textContent = `⏳ แปลงช่วง ${sIdx + 1}/${segments.length}...`;
+        }
         const res = await fetch("/api/convert-prompt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: seg, ...currentSlotCounts() }),
+          body: JSON.stringify({ prompt: seg, ...currentSlotCounts(), duration_s: perBeatDur }),
         });
         const data = await res.json();
         if (!data.ok) {
@@ -6502,8 +7831,7 @@
       state.savedThaiDraft = raw;
       state.lastConvertedPrompt = joinedOut;
       state.isUndoThaiMode = true;
-      ta.value = joinedOut;
-      ta.focus();
+      setPromptValueNoScroll(ta, joinedOut);
       const targetNames = getActivePromptTargetNames();
       appendLogLine(
         `✨ [${engineLbl}] แปลงภาษาไทยเป็น ${targetNames.logName} เรียบร้อย (${outSegs.length > 1 ? outSegs.length + " ช่วงจังหวะ · " : ""}ใช้สกิลจาก ${skillSrc})`
@@ -6516,7 +7844,28 @@
     } finally {
       btn.disabled = false;
       syncGeminiKeyAlertUI();
+      syncLongTakeBeatGuideUI();
     }
+  }
+
+  function setPromptValueNoScroll(ta, val) {
+    if (!ta) return;
+    const winX = window.scrollX;
+    const winY = window.scrollY;
+    const colEl = ta.closest(".col");
+    const colTop = colEl ? colEl.scrollTop : 0;
+    ta.value = val;
+    ta.scrollTop = 0;
+    if (colEl) colEl.scrollTop = colTop;
+    if (window.scrollX !== winX || window.scrollY !== winY) {
+      window.scrollTo(winX, winY);
+    }
+    requestAnimationFrame(() => {
+      if (colEl) colEl.scrollTop = colTop;
+      if (window.scrollX !== winX || window.scrollY !== winY) {
+        window.scrollTo(winX, winY);
+      }
+    });
   }
 
   function restoreSavedThaiPrompt() {
@@ -6532,11 +7881,9 @@
     }
     if (state.savedThaiDraft) {
       const ta = $("#prompt-textarea");
-      if (ta) {
-        ta.value = state.savedThaiDraft;
-        ta.focus();
-      }
+      setPromptValueNoScroll(ta, state.savedThaiDraft);
       setUndoThaiMode(false);
+      syncLongTakeBeatGuideUI();
     }
   }
 
@@ -6555,6 +7902,7 @@
   });
 
   $("#prompt-textarea")?.addEventListener("input", () => {
+    syncLongTakeBeatGuideUI();
     if (!state.isUndoThaiMode) return;
     const val = ($("#prompt-textarea")?.value || "").trim();
     if (!val) {
@@ -6569,7 +7917,14 @@
     }
   });
 
-  window.addEventListener("tela:langchange", syncConvertThaiButtonUI);
+  window.addEventListener("tela:langchange", () => {
+    syncConvertThaiButtonUI();
+    syncLongTakeBeatGuideUI();
+  });
+
+  $("#window-select")?.addEventListener("change", () => syncLongTakeBeatGuideUI());
+  $("#video-tool-mode-select")?.addEventListener("change", () => syncLongTakeBeatGuideUI());
+  $("#chk-remake-mode")?.addEventListener("change", () => syncLongTakeBeatGuideUI());
 
   $("#btn-clear-prompt").addEventListener("click", () => {
     $("#prompt-textarea").value = "";
@@ -6578,6 +7933,7 @@
     state.lastGeneratedConceptKey = "";
     setUndoThaiMode(false);
     if (typeof syncBatchModeUI === "function") syncBatchModeUI();
+    syncLongTakeBeatGuideUI();
     $("#prompt-textarea").focus();
   });
 
@@ -6601,118 +7957,109 @@
         durationS: 8,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "มาโครกาแฟสแปลชระดับโฆษณา",
-        title_en: "Ultra-Macro Coffee Splash Ad",
-        th: "ภาพโฆษณาระดับไฮเอนด์ สโลว์โมชัน 120fps แก้วเอสเปรสโซ่คริสตัลวางบนหินอ่อนสีดำ เมล็ดกาแฟคั่วเข้มตกลงมากระทบผิวน้ำกาแฟร้อนจนกระเซ็นเป็นมงกุฎสีอำพันละเอียดยิบ ไอน้ำหอมกรุ่นลอยย้อนแสงริมไลท์สีทองอบอุ่น กล้องหมุนรอบแก้วช้าๆ แบบ Orbital ระยะมาโครชัดตื้นโบเก้ละมุน ปิดด้วยเสียงน้ำกระเซ็นใสๆ และเบสทุ้มนุ่มสไตล์โฆษณาทีวี",
-        en: "High-end commercial ultra-macro 120fps slow motion shot. Roasted espresso beans drop into a crystal glass of steaming crema resting on matte black marble, erupting into a sculpted golden-amber crown splash with fine swirling mist backlit by warm tungsten rim lighting. Smooth orbital camera push-in, razor-sharp liquid droplets, shallow depth of field, creamy bokeh, crisp splash foley and deep subtle bass swell.",
+        title_th: "บาริสต้าหนุ่มชาวไทยเทลาเต้อาร์ตแสงเช้า",
+        title_en: "Thai Barista Morning Latte Art",
+        th: "ภาพโฆษณาระดับไฮเอนด์ในคาเฟ่ไม้สักอบอุ่นย่านอารีย์ กรุงเทพฯ บาริสต้าหนุ่มชาวไทยวัย 26 ปีหน้าตาคมสันผิวโทนอุ่นแบบคนไทย สวมผ้ากันเปื้อนผ้าแคนวาสกำลังตั้งใจเทนมสดเป็นลายลาเต้อาร์ตลงในถ้วยเซรามิก ไอน้ำหอมกรุ่นลอยย้อนแสงแดดยามเช้าที่ส่องผ่านกระจกร้าน กล้องโคลสอัพเคลื่อนโค้งนุ่มนวลชัดตื้น เสียงรินกาแฟและบรรยากาศคาเฟ่ไทยแสนอบอุ่น ไม่มีบทพูด",
+        en: "High-end commercial shot inside a warm teakwood cafe in Ari, Bangkok. A handsome 26-year-old ethnic Thai male barista with warm natural Thai skin tone and neat dark hair wearing a canvas apron pours silky steamed milk into latte art in a handcrafted ceramic cup. Morning sunlight filters through glass windows illuminating delicate rising steam. Smooth arcing close-up camera, shallow depth of field, gentle coffee pour and cozy Thai cafe ambience, no dialogue.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "กรุงเทพฯ ไซเบอร์พังค์ปี 2099",
-        title_en: "Cyberpunk Bangkok Rain 2099",
-        th: "ช็อตภาพยนตร์สุดอลังการ กลางคืนฝนตกหนักในกรุงเทพฯ ปี 2099 กล้อง FPV บินต่ำโฉบผ่านป้ายโฮโลแกรมภาษาไทยสีชมพู–ฟ้าเรืองแสง เหนือถนนเปียกน้ำที่สะท้อนเงาไฟนีออนคมกริบ รถตุ๊กตุ๊กลอยฟ้าพุ่งเฉียดกล้องพ่นไอควันสีขาว หมอกฝนกระทบเลนส์ แสงอนามอร์ฟิกแฟลร์สมจริง เสียงฝนกระทบเหล็กและเสียงเครื่องยนต์ไซไฟทุ้มลึก",
-        en: "Epic cinematic aerial FPV shot of rainy Bangkok in 2099 at night. Camera swoops low past glowing cyan and magenta Thai holographic billboards over mirror-wet asphalt reflecting vivid neon lights. A sleek hovering tuk-tuk rockets past the lens trailing misty air vortices, raindrops streaking across anamorphic glass with subtle lens flares. Deep atmospheric rain, distant thunder, and futuristic turbine whoosh.",
-      },
-      {
-        durationS: 10,
-        preset: SHOWREEL_PRESETS.t2v,
-        preferVideo2K: true,
-        title_th: "มังกรลาวาตื่นกลางภูเขาไฟ",
-        title_en: "Volcanic Dragon Awakening",
-        th: "ฉากเปิดตัวระดับภาพยนตร์ฮอลลีวูด เถ้าถ่านและสะเก็ดไฟลอยว่อนกลางปล่องภูเขาไฟยามพลบค่ำ หินบะซอลต์สีดำแยกออกเผยให้เห็นดวงตาสีทองสว่างจ้า มังกรยักษ์เกล็ดหินภูเขาไฟที่มีแนวลาวาร้อนเรืองแสงใต้ผิวหนังค่อยๆ กางปีกมหึมาและคำรามขึ้นฟ้า กล้องเงยช้าๆ จากพื้นดินรับคลื่นความร้อนสั่นไหว เสียงคำรามสะเทือนปฐพีและเสียงไฟปะทุ",
-        en: "Hollywood blockbuster reveal shot inside a volcanic caldera at dusk. Glowing embers drift upward as cracked obsidian boulders shift apart to reveal fierce molten-gold eyes. A colossal dragon with volcanic-stone scales and glowing magma veins unfurls massive wings and lets out a sky-shaking roar. Low-angle slow tilt up through shimmering heat haze, dramatic chiaroscuro lighting, earth-rattling roar and crackling lava audio.",
+        title_th: "สตรีทฟู้ดเยาวราชยามค่ำคืนไฟนีออน",
+        title_en: "Yaowarat Bangkok Night Street Food",
+        th: "ช็อตภาพยนตร์สีสันจัดจ้านบนถนนเยาวราช กรุงเทพฯ ยามค่ำคืนที่เพิ่งหลังฝนตก พ่อครัวชาวไทยเชื้อสายจีนวัยกลางคนกำลังลวกบะหมี่และสะบัดกระทะไฟลุกท่วมหน้ารถเข็นสตรีทฟู้ด ไอน้ำและประกายไฟส่องสว่างตัดกับโบเก้ป้ายไฟภาษาไทยและจีนสีแดง–ทองที่สะท้อนพื้นถนนเปียก กล้องเคลื่อนติดตามนุ่มนวล เสียงกระทะเหล็กไฟลุกและบรรยากาศเยาวราชคึกคักสมจริง ไม่มีบทพูด",
+        en: "Vibrant cinematic street-food shot on rain-slicked Yaowarat Road in Bangkok at night. A skilled middle-aged Thai-Chinese male street chef in an apron tosses noodles over roaring wok flames at his roadside cart, billowing steam backlit by glowing red-and-gold Thai and Chinese neon signs reflected on wet asphalt. Smooth tracking shot, sizzling wok fire and lively Bangkok night-market ambience, no dialogue.",
       },
       {
         durationS: 8,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "โลกจิ๋วมีชีวิตในขวดโหลแก้ว",
-        title_en: "Miniature Living Terrarium World",
-        th: "ช็อตแฟนตาซีอบอุ่นน่าทึ่ง กล้องดันเข้าไปใกล้ขวดโหลแก้วเทอร์ราเรียมบนโต๊ะไม้เก่า ภายในมีป่าสนมอสสีเขียวมรกต น้ำตกจิ๋วไหลผ่านสะพานหินขนาดเท่าปลายนิ้ว รถไฟไอน้ำจิ๋วสีแดงกำลังวิ่งผ่านอุโมงค์พร้อมควันปุยเล็กๆ และบ้านไม้หลังน้อยเปิดไฟส้มอุ่น แสงแดดยามเช้าลอดกระจกเป็นลำสวย เสียงน้ำไหลแผ่วๆ และเสียงหวูดรถไฟจิ๋วใสกังวาน",
-        en: "Whimsical photorealistic macro shot pushing into a vintage glass terrarium on an oak desk. Inside lives a lush moss-carpeted miniature valley with a sparkling tiny waterfall, stone bridge, warm glowing cottage windows, and a miniature red steam train emerging from a tunnel puffing delicate vapor. Golden morning sunbeams refract through curved glass, tilt-shift realism, gentle brook sound and soft distant train whistle.",
+        title_th: "หญิงสาวชาวไทยเดินชมตลาดน้ำยามเช้า",
+        title_en: "Thai Woman at Morning Floating Market",
+        th: "ช็อตภาพยนตร์ท่องเที่ยวไทยแสนอบอุ่น หญิงสาวชาวไทยวัย 24 ปีใบหน้าสวยหวานแบบไทยแท้ สวมเสื้อผ้าฝ้ายสีครีมเดินถือตะกร้าผลไม้ไทยริมคลองตลาดน้ำอัมพวายามเช้า แสงแดดสีทองอ่อนสะท้อนผิวน้ำเป็นประกาย ด้านหลังมีแม่ค้าชาวไทยพายเรือไม้ขายผลไม้และดอกไม้สด กล้องเดินตามระยะกลางละมุนตา เสียงน้ำกระทบเรือไม้และเสียงนกยามเช้า ไม่มีบทพูด",
+        en: "Warm cinematic travel shot at Amphawa floating market in Thailand at golden dawn. A graceful 24-year-old ethnic Thai woman with natural Southeast-Asian features, dark hair, and a cream cotton blouse walks along the wooden canal walkway carrying a woven fruit basket as Thai boat vendors paddle wooden boats laden with tropical fruits behind her. Gentle tracking shot, sparkling canal reflections and serene water ambience, no dialogue.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "ซูเปอร์คาร์ดริฟต์อุโมงค์นีออน",
-        title_en: "Neon Tunnel Supercar Drift",
-        th: "ภาพยนตร์แอ็กชันไฮเปอร์คาร์สีดำด้านดริฟต์เข้าโค้งในอุโมงค์คอนกรีตเปียกน้ำที่เรียงด้วยเส้นไฟนีออนสีส้ม–น้ำเงิน กล้องแทร็กกิ้งต่ำเรี่ยพื้นตามติดล้อหลังที่ปั่นจนเกิดกลุ่มควันหนาและละอองน้ำกระจาย ไฟท้าย LED ลากเส้นแสงสีแดงคมกริบก่อนเร่งเครื่องพุ่งหายไปในแสงปลายอุโมงค์ เสียงยางบดพื้นและเสียงท่อคำรามกระหึ่มสมจริง",
-        en: "High-octane commercial action shot of a matte-black hypercar drifting sideways through a wet concrete tunnel lined with rhythmic amber and electric-blue neon light bars. Ultra-low rolling tracking shot beside the spinning rear wheel kicking up dense tire smoke and fine water spray. Crisp crimson LED tail trails streak as the car blasts toward the blinding exit. Raw tire screech and roaring V12 exhaust echo.",
-      },
-      {
-        durationS: 10,
-        preset: SHOWREEL_PRESETS.t2v,
-        preferVideo2K: true,
-        title_th: "เบอร์เกอร์กูร์เมต์ลุกไฟสโลว์โมชัน",
-        title_en: "Flaming Gourmet Burger Commercial",
-        th: "โฆษณาอาหารระดับมิชลิน สโลว์โมชันกลางอากาศ เหนือเตาถ่านสีแดงระอุ เปลวไฟทองโอบล้อมชิ้นเนื้อวากิวฉ่ำๆ ที่ลอยลงประกบชีสเชดดาร์ละลายยืด ขนมปังบริออชสีทอง ผักสดกรอบหยดน้ำเกาะ และเกลือทะเลที่โปรยลงมาต้องแสงไฟ กล้องหมุนโคจรช้าๆ โฟกัสคมกริบทุกพื้นผิวฉ่ำมัน เสียงย่างฉ่าๆ และไฟลุกพรึบสุดน่ากิน",
-        en: "Mouthwatering Michelin-grade food commercial in crisp slow motion over glowing charcoal. Golden flames kiss a juicy wagyu patty as layers assemble mid-air: glossy melted cheddar stretching smoothly, crisp lettuce dotted with water droplets, toasted brioche bun, and sparkling sea salt flakes catching dramatic backlighting. Smooth orbit camera, rich glistening highlights, sizzling grill and flame-sear foley.",
-      },
-      {
-        durationS: 10,
-        preset: SHOWREEL_PRESETS.t2v,
-        preferVideo2K: true,
-        title_th: "นักบินอวกาศเปิดตาดูโลกใต้น้ำต่างดาว",
-        title_en: "Alien Ocean Astronaut Reveal",
-        th: "ฉากไซไฟชวนขนลุก นักบินอวกาศยืนบนหน้าผาหินสีดำเหนือทะเลต่างดาวสีครามที่เรืองแสงไบโอลูมิเนสเซนซ์ ดวงจันทร์วงแหวนยักษ์สองดวงลอยเต็มฟ้าสีม่วงเข้ม ฝูงสิ่งมีชีวิตโปร่งแสงคล้ายปลากระเบนแหวกว่ายผ่านม่านหมอกเหนือผิวน้ำอย่างสง่างาม กล้องอ้อมจากด้านหลังมาจับเงาสะท้อนอลังการบนกระจกหมวกนักบิน เสียงลมเอเลียนและคลื่นทะเลลึกนุ่มนวล",
-        en: "Awe-inspiring sci-fi cinema shot of a lone astronaut standing on a dark basalt cliff overlooking a glowing bioluminescent alien ocean. Two colossal ringed moons fill the deep indigo twilight sky while translucent manta-like sky creatures glide gracefully across glowing mist above the waves. Sweeping crane shot arcs behind the astronaut to reveal the cosmos reflected in the gold visor. Ethereal ocean swell and deep ambient drone.",
+        title_th: "กรุงเทพฯ โลกอนาคตปี 2099 ริมเจ้าพระยา",
+        title_en: "Futuristic Bangkok 2099 Chao Phraya",
+        th: "ช็อตภาพยนตร์ไซไฟสุดอลังการ กรุงเทพฯ ปี 2099 ยามพลบค่ำหลังฝนตก กล้องบินต่ำเหนือถนนและริมแม่น้ำเจ้าพระยา ผ่านป้ายโฮโลแกรมภาษาไทยสีฟ้า–ทองเรืองแสงและรถตุ๊กตุ๊กไฟฟ้าดีไซน์ล้ำยุคที่แล่นโฉบผ่านหน้ากล้อง โดยมีเงาพระปรางค์วัดอรุณฯ ส่องแสงสีทองสง่างามอยู่ไกลๆ เสียงสายฝนเบาๆ และเสียงยานยนต์อนาคตทุ้มลึก ไม่มีบทพูด",
+        en: "Epic futuristic sci-fi aerial tracking shot of Bangkok in 2099 at rainy dusk along the Chao Phraya River. Camera glides past glowing Thai-script holographic signs and a sleek futuristic electric tuk-tuk cruising along mirror-wet streets, with the golden illuminated spire of Wat Arun standing majestically on the horizon. Atmospheric rain and deep futuristic turbine hum, no dialogue.",
       },
       {
         durationS: 8,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "ซามูไรประลองดาบกลางป่าไผ่",
-        title_en: "Samurai Bamboo Forest Duel",
-        th: "ช็อตศิลปะการต่อสู้ระดับมาสเตอร์พีซ แสงแดดยามเย็นส่องเฉียงเป็นลำผ่านป่าไผ่สูงเสียดฟ้า ซามูไรในชุดกิโมโนสีเข้มชักดาบคาตานะคมกริบตัดผ่านสายฝนและใบไผ่ที่ร่วงหล่น สโลว์โมชันเผยหยดน้ำแตกกระจายตามคมเหล็กสะท้อนแสงอาทิตย์สีทองก่อนเก็บดาบเข้าฝักเสียงดังกริ๊ก กล้องแพนด้านข้างเฉียบคม ดราม่าติกและนิ่งขรึม",
-        en: "Masterpiece martial arts cinema shot at golden hour inside a towering bamboo forest. Light shafts pierce drifting mist as a poised samurai unsheathes a razor-sharp katana in one fluid strike, slicing raindrops and falling bamboo leaves in crisp slow motion before snapping the blade cleanly back into its scabbard. Lateral dolly glide, warm amber rim light, rich dark shadows, crisp steel ring and rain hush.",
-      },
-      {
-        durationS: 6,
-        preset: SHOWREEL_PRESETS.t2v,
-        preferVideo2K: true,
-        title_th: "โฆษณาน้ำหอมคริสตัลระเบิดม่านน้ำ",
-        title_en: "Luxury Perfume Crystal Splash",
-        th: "โฆษณาสินค้าหรูสไตล์ปารีส ขวดน้ำหอมแก้วคริสตัลเจียระไนสีทองอำพันหมุนลอยตัวอย่างสง่างามเหนือผิวน้ำสีดำกระจก ม่านน้ำใสและกลีบดอกไม้สีขาวค่อยๆ ระเบิดกระจายรอบขวดแบบสโลว์โมชันต้องแสงสตูดิโอฟรุ้งละมุน เงาสะท้อนคมกริบระดับรีทัช กล้องซูมอินนุ่มนวล เสียงหยดน้ำแก้วกังวานใส",
-        en: "Ultra-luxury Parisian perfume film shot on glossy obsidian water. A faceted crystal bottle filled with amber liquid hovers gracefully as delicate ribbons of clear water and white jasmine petals burst outward in silky slow motion, illuminated by precision specular studio lighting and diamond caustic reflections. Gentle dolly-in, flawless glass refractions, resonant crystal chime and soft water shimmer.",
+        title_th: "โฆษณาต้มยำกุ้งหม้อดินระดับมิชลิน",
+        title_en: "Michelin-Grade Thai Tom Yum Kung Macro",
+        th: "ภาพโฆษณาอาหารไทยระดับพรีเมียม สโลว์โมชันโคลสอัพ ต้มยำกุ้งแม่น้ำตัวโตในหม้อดินเผาไทยกำลังเดือดปุดบนโต๊ะไม้สักเก่า เชฟชาวไทยบีบมะนาวสดและโรยใบมะกรูดซอยกับพริกขี้หนูสดลงบนน้ำซุปสีส้มเข้มมันกุ้ง ไอน้ำหอมกรุ่นลอยย้อนแสงธรรมชาติจากหน้าต่างบ้านไม้ไทย เสียงน้ำซุปเดือดเบาๆ ชวนหิวสุดๆ ไม่มีบทพูด",
+        en: "Mouthwatering Michelin-grade Thai food commercial in crisp macro slow motion. Giant river prawns simmer in rich aromatic orange Tom Yum broth inside a traditional Thai clay pot on weathered teakwood as a Thai chef's hand squeezes fresh lime drops and sprinkles kaffir lime leaves into rising golden backlit steam. Tactile simmering broth audio, no dialogue.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "พญานาคมรกตทะยานเหนือลำโขง",
-        title_en: "Emerald Naga Over Mekong River",
-        th: "ฉากมหากาพย์แฟนตาซีไทยระดับโลก คืนพระจันทร์เต็มดวงหมอกลอยเหนือแม่น้ำโขงเงียบสงบ ผิวน้ำเริ่มสั่นสะเทือนเกิดเกลียวคลื่นสีมรกตเรืองแสง ก่อนพญานาคราชลำตัวเกล็ดหยกทองอร่ามมหึมาจะพุ่งทะยานขึ้นจากสายน้ำ ม้วนตัวสง่างามผ่านม่านเมฆและละอองน้ำสีทองระยิบระยับ กล้องมุมต่ำเงยติดตามอย่างอลังการ เสียงน้ำระเบิดกระหึ่มและลมศักดิ์สิทธิ์",
-        en: "Monumental Thai mythic fantasy reveal over the moonlit Mekong River shrouded in silver mist. The calm dark river trembles with glowing emerald ripples before a colossal majestic Naga dragon with iridescent jade and burnished-gold scales surges skyward, coiling gracefully through luminous clouds and sparkling spray. Grand low-angle crane shot following the ascent, volumetric moonlight, surging water roar and resonant mystic wind.",
+        title_th: "นักเดินทางหนุ่มชาวไทยชมทะเลหมอกดอยภาคเหนือ",
+        title_en: "Thai Traveler Above Northern Sea of Mist",
+        th: "ช็อตภาพยนตร์ธรรมชาติสุดยิ่งใหญ่ ชายหนุ่มชาวไทยวัย 27 ปีสะพายเป้เดินขึ้นมายืนบนจุดชมวิวหน้าผาบนยอดดอยภาคเหนือของประเทศไทยยามรุ่งอรุณ เบื้องหน้าคือทะเลหมอกสีขาวหนานุ่มสุดลูกหูลูกตาที่ต้องแสงอาทิตย์แรกเป็นสีทองอมชมพู ลมพัดเส้นผมและเสื้อกันลมปลิวเบาๆ กล้องโดรนถอยเปิดมุมกว้างอลังการ เสียงลมบนยอดดอยสงบสดชื่น ไม่มีบทพูด",
+        en: "Breathtaking cinematic landscape reveal on a northern Thailand mountain peak at sunrise. A 27-year-old ethnic Thai male backpacker steps onto a grassy cliff viewpoint overlooking an endless glowing sea of morning mist bathed in coral-gold dawn light, cool breeze stirring his hair and windbreaker. Sweeping drone pullback, serene mountain wind ambience, no dialogue.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "แมววิเชียรมาศและแมวส้มอาบแดดริมหาดไทย",
+        title_en: "Ginger Cat Sunbathing on Thai Andaman Beach",
+        th: "ช็อตน่ารักสไตล์ภาพยนตร์โฆษณา แมวส้มอ้วนขนฟูใส่แว่นกันแดดนอนเอกเขนกอยู่บนเก้าอี้ผ้าใบชายหาดทะเลอันดามันของไทย น้ำทะเลสีฟ้าเทอร์ควอยซ์ใสแจ๋วและเรือหางยาวไม้ผูกริบบิ้นสีสดจอดลอยลำอยู่ไกลๆ ใต้เงาต้นมะพร้าวที่ลมพัดไหวเบาๆ กล้องแพนโคลสอัพละมุน เสียงคลื่นซัดหาดทรายขาวและลมทะเลผ่อนคลาย ไม่มีบทพูด",
+        en: "Charming 35mm cinema shot of a fluffy chubby ginger cat wearing tiny sunglasses lounging on a canvas beach chair along a crystal-clear turquoise Andaman beach in southern Thailand, with a traditional ribbon-adorned Thai long-tail boat bobbing gently offshore beneath swaying coconut palms. Gentle ocean waves and tropical breeze, no dialogue.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "เชฟราเมนไซเบอร์ในตรอกชินจูกุ",
-        title_en: "Cyber Ramen Chef in Shinjuku",
-        th: "บรรยากาศสตรีทฟู้ดอบอุ่นปนล้ำยุค ในร้านราเมนเล็กๆ ย่านชินจูกุที่เต็มไปด้วยไอน้ำและไฟโคมแดง เชฟหุ่นยนต์แขนกลโครเมียมขัดมันตักน้ำซุปทงคัตสึเดือดปุดลงชามเซรามิกอย่างประณีต วางหมูชาชูเบิร์นไฟและไข่ยางมะตูมเยิ้มๆ ก่อนสาดต้นหอมเขียวสดลงไปอย่างมีลีลา กล้องโคลสอัพตามจังหวะมือคมกริบ เสียงน้ำซุปเดือดและตะเกียบกระทบชาม",
-        en: "Cozy futuristic street-food cinema inside a steam-filled Shinjuku ramen alley glowing with red paper lanterns. A precision polished-chrome robotic chef ladles simmering golden tonkotsu broth into a handcrafted ceramic bowl, artfully placing torched chashu, glossy jammy egg, and a crisp cascade of scallions. Tactile close-up tracking camera, glistening steam and warm lantern bokeh, rich simmering broth and crisp utensil foley.",
+        title_th: "พญานาคมรกตทะยานเหนือลำน้ำโขงคืนเพ็ญ",
+        title_en: "Emerald Naga Rising Over Mekong River",
+        th: "ฉากมหากาพย์แฟนตาซีไทยระดับภาพยนตร์ คืนวันเพ็ญหมอกเงินลอยเหนือแม่น้ำโขงริมฝั่งไทยอย่างเงียบสงบ ผิวน้ำสั่นสะเทือนเกิดเกลียวคลื่นสีมรกตเรืองแสง ก่อนพญานาคราชเกล็ดหยกสลับทองอร่ามมหึมาจะพุ่งทะยานขึ้นจากสายน้ำ ม้วนตัวสง่างามผ่านม่านเมฆและละอองน้ำสีทองระยิบระยับ กล้องมุมต่ำเงยติดตามอย่างทรงพลัง เสียงน้ำแตกกระจายและลมศักดิ์สิทธิ์ ไม่มีบทพูด",
+        en: "Monumental Thai mythic fantasy cinema over the moonlit Mekong River along the Thai riverbank. Glowing emerald ripples part the misty water before a majestic Thai Naga serpent with iridescent jade and burnished-gold scales surges skyward through sparkling spray and silver clouds. Grand low-angle crane shot, roaring water and mystical wind, no dialogue.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "ช่างฝีมือหญิงชาวไทยทอผ้าไหมกลางเรือนไม้",
+        title_en: "Thai Silk Weaver in Traditional Teak House",
+        th: "ช็อตสารคดีศิลปะไทยสุดประณีต หญิงสาวชาวไทยในชุดพื้นเมืองร่วมสมัยนั่งทอผ้าไหมไทยสีทองสลับครามบนกี่ไม้โบราณใต้ถุนเรือนไม้สักไทย แสงแดดยามบ่ายส่องเฉียงผ่านระแนงไม้เห็นฝุ่นละอองลอยบางๆ และประกายเส้นไหมเงางามทุกเส้น กล้องดอลลีเข้าโคลสอัพมือและใบหน้าเปี่ยมสมาธิ เสียงกระสวยไม้กระทบเส้นไหมเป็นจังหวะสงบงาม ไม่มีบทพูด",
+        en: "Artisanal documentary cinema shot beneath a traditional Thai teakwood house. A young ethnic Thai woman artisan weaves shimmering gold-and-indigo Thai silk on a heritage wooden handloom as warm afternoon sunbeams slant through timber slats across gleaming silk threads. Smooth dolly-in close-up, rhythmic wooden shuttle clack and peaceful courtyard breeze, no dialogue.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "4 ฤดูกาลในหนึ่งช็อตวันเทค",
-        title_en: "Four Seasons Seamless One-Take",
-        th: "ช็อตงานศิลป์สะกดสายตา ต้นซากุระใหญ่โดดเดี่ยวกลางเนินเขาหญ้าเขียว กล้องพุชอินตรงช้าๆ ต่อเนื่องแบบวันเทค ขณะฤดูกาลเปลี่ยนผ่านอย่างไร้รอยต่อ จากใบไม้ผลิดอกซากุระสีชมพูปลิวว่อน → ฤดูร้อนแดดจ้าและทุ่งหญ้าเขียวขจี → ฤดูใบไม้ร่วงสีแดงส้มร่วงโปรย → จบลงที่ฤดูหนาวหิมะขาวโพลนยามพลบค่ำไฟดาวสว่างเต็มฟ้า",
-        en: "Mesmerizing seamless one-take artistic time-lapse pushing steadily toward a solitary majestic cherry tree atop a rolling hill. Seasons morph fluidly around the same locked perspective: swirling pink spring blossoms bloom into vibrant emerald summer sunlight, ignite into crimson autumn leaves swirling across the wind, and settle into serene snowy twilight beneath a blazing Milky Way sky. Hypnotic ambient wind and chime swell.",
+        title_th: "หนุ่มนักมวยไทยซ้อมเตะเป้าในค่ายมวยยามเย็น",
+        title_en: "Thai Muay Thai Fighter Golden-Hour Training",
+        th: "ช็อตภาพยนตร์กีฬาสุดทรงพลัง นักมวยหนุ่มชาวไทยรูปร่างสมส่วนพันผ้าพันมือสีแดงกำลังซ้อมเตะกระสอบทรายในค่ายมวยไทยกลางแจ้งยามพระอาทิตย์ตก แสงสีทองส่องย้อนหยดเหงื่อและฝุ่นชอล์กที่ฟุ้งกระจายกลางอากาศในจังหวะสโลว์โมชันคมกริบ กล้องเคลื่อนรอบตัวมุมต่ำดุดัน เสียงแข้งกระทบกระสอบทรายหนักแน่นและเสียงหายใจสมจริง ไม่มีบทพูด",
+        en: "Dynamic sports cinema shot inside an open-air Muay Thai gym in Thailand at golden sunset. An athletic young ethnic Thai male Muay Thai fighter wearing red hand wraps unleashes a powerful roundhouse kick into a heavy bag, sending backlit sweat droplets and fine chalk dust bursting through warm amber sunbeams. Low-angle orbital tracking shot, heavy impact thud and focused breathing, no dialogue.",
       },
       {
-        durationS: 10,
+        durationS: 8,
         preset: SHOWREEL_PRESETS.t2v,
         preferVideo2K: true,
-        title_th: "วาร์ปความเร็วแสงสู่ดาวมรกต",
-        title_en: "Hyperdrive Jump to Emerald Planet",
-        th: "มุมมองจากในห้องนักบินยานอวกาศ ดวงดาวนับพันยืดออกเป็นอุโมงค์แสงความเร็วเหนือแสงสีฟ้า–รุ้งพุ่งผ่านหน้าต่างกระจกอย่างดุเดือด ก่อนยานจะทะลุวาร์ปออกมาหยุดนิ่งท่ามกลางความเงียบสงบ เผยให้เห็นดาวเคราะห์วงแหวนสีมรกตขนาดมหึมาสว่างตระการตาอยู่ตรงหน้า เสียงวาร์ปทุ้มลึกตัดเข้าความเวิ้งว้างอวกาศ",
-        en: "Cinematic cockpit POV as thousands of stars stretch into a blazing cyan-and-iridescent hyperdrive tunnel racing past the canopy glass with subtle camera shake, before snapping out of warp into breathtaking silence facing a colossal glowing emerald ringed planet.",
+        title_th: "หญิงสาวชาวไทยนั่งรถไฟชมทุ่งนาสีทองยามเย็น",
+        title_en: "Thai Woman on Scenic Train Past Golden Rice Fields",
+        th: "ช็อตภาพยนตร์ฟีลกู๊ดอบอุ่นหัวใจ หญิงสาวชาวไทยวัยรุ่นนั่งริมหน้าต่างรถไฟไทยเปิดรับลมธรรมชาติ มองออกไปเห็นทุ่งนาข้าวสีเขียวทองและทิวตาลในชนบทไทยยามอาทิตย์อัสดง ลมอ่อนพัดปอยผมสีดำขลับปลิวเบาๆ แสงแดดอุ่นอาบใบหน้าที่เปื้อนรอยยิ้มผ่อนคลาย กล้องโคลสอัพด้านข้างละมุนสไตล์ฟิล์ม 35mm เสียงล้อรถไฟแล่นตามรางเป็นจังหวะสบายใจ ไม่มีบทพูด",
+        en: "Nostalgic 35mm feel-good cinema shot aboard a classic Thai open-window train at golden hour. A young ethnic Thai woman rests peacefully by the breezy window gazing across glowing green-and-gold Thai rice paddies and sugar palms at sunset, soft wind lifting strands of dark hair across her relaxed smiling face. Rhythmic train track clatter and warm evening wind, no dialogue.",
+      },
+      {
+        durationS: 8,
+        preset: SHOWREEL_PRESETS.t2v,
+        preferVideo2K: true,
+        title_th: "โฆษณาชาไทยเย็นรินใส่น้ำแข็งสโลว์โมชัน",
+        title_en: "Thai Iced Milk Tea Slow-Motion Commercial",
+        th: "ภาพโฆษณาเครื่องดื่มระดับสตูดิโอพรีเมียม สโลว์โมชัน 120fps ชาไทยสีส้มเข้มหอมกรุ่นถูกรินลงในแก้วใสที่เต็มไปด้วยน้ำแข็งก้อนใสสะอาด ก่อนตามด้วยนมสดสีขาวข้นที่ไหลวนผสมกันเป็นลวดลายหินอ่อนสีส้ม–ครีมสุดน่าดื่ม บนเคาน์เตอร์ไม้ร้านชาไทยสมัยใหม่ แสงแบ็คไลท์ขับหยดน้ำข้างแก้วคมกริบ เสียงน้ำแข็งกระทบแก้วและเสียงรินเครื่องดื่มสดชื่น ไม่มีบทพูด",
+        en: "Refreshing commercial macro slow-motion shot on a sunlit modern Thai cafe counter. Rich amber-orange Thai tea pours over crystal-clear ice cubes in a tall glass, followed by velvety white milk swirling into mesmerizing cream-and-amber marble ribbons with condensation beads glistening on the glass. Crisp ice clink and liquid pour foley, no dialogue.",
       },
     ],
     ref2va: [
@@ -6720,196 +8067,232 @@
         durationS: 8,
         preset: SHOWREEL_PRESETS.ref2va_2k,
         preferVideo2K: true,
-        title_th: "พระเอกหนังแอ็กชันกลางสายฝน",
-        title_en: "Action Hero Rain Monologue",
-        th: "ตัวละครจากรูป 1 ยืนนิ่งกลางถนนในเมืองยามค่ำคืนที่ฝนตกหนัก แสงไฟนีออนสีน้ำเงินและไฟหน้ารถด้านหลังส่องตัดขอบผมและหยดน้ำบนแก้ม กล้องดอลลีซูมอินช้าๆ สไตล์หนังฟอร์มยักษ์ ตัวละครสบตากล้องอย่างมุ่งมั่นแล้วพูดด้วยน้ำเสียงนิ่งทรงพลังว่า \"บางครั้ง… แค่ก้าวเดียวที่เรากล้า ก็เปลี่ยนทุกอย่างได้แล้ว\" เสียงฝนตกหนักและดนตรีออร์เคสตร้าต่ำๆ เพิ่มความขนลุก",
-        en: "Blockbuster cinema close-up. The character from Picture 1 stands motionless in heavy night rain as cool cyan neon and distant headlights carve crisp rim light across wet hair and raindrops on their cheek. Slow tense dolly-in; locking eyes with the lens, the character speaks with calm commanding intensity: \"Sometimes... one bold step changes everything.\" Heavy rain ambience and deep brooding orchestral underscore.",
-      },
-      {
-        durationS: 8,
-        preset: SHOWREEL_PRESETS.ref2va_2k,
-        preferVideo2K: true,
-        title_th: "โฆษณากาแฟพรีเมียมแสงเช้า",
-        title_en: "Luxury Morning Cafe Commercial",
-        th: "ตัวละครจากรูป 1 นั่งริมหน้าต่างร้านกาแฟมินิมอลยามเช้า แสงแดดสีทองลอดผ้าม่านบางๆ ส่องกระทบถ้วยลาเต้อาร์ตที่มีไอน้ำลอยกรุ่น กล้องแพนโค้งนุ่มนวลชัดตื้น ตัวละครยกแก้วขึ้นยิ้มอบอุ่นให้กล้องแล้วพูดอย่างเป็นธรรมชาติว่า \"เช้าที่ดี ไม่ต้องรีบครับ… แค่เริ่มจากแก้วที่ใช่\" เสียงแก้วกระทบจานรองเบาๆ และบรรยากาศคาเฟ่แสนสบาย",
-        en: "Warm luxury lifestyle commercial in a sunlit minimalist cafe. The character from Picture 1 sits by a tall window as golden morning rays illuminate delicate steam rising from a latte cup. Smooth arcing camera with creamy bokeh; raising the cup with a genuine warm smile, the character speaks naturally: \"A good morning doesn't need to rush... just start with the right cup.\" Subtle ceramic clink and airy cafe ambience.",
+        title_th: "ชายหนุ่มชาวไทยจิบกาแฟแสงเช้าย่านอารีย์",
+        title_en: "Thai Man Morning Cafe Monologue",
+        th: "ชายหนุ่มชาวไทยวัย 27 ปีหน้าตาอบอุ่นเป็นธรรมชาติ สวมเสื้อเชิ้ตลินินสีขาวสะอาดนั่งริมหน้าต่างร้านกาแฟมินิมอลในกรุงเทพฯ ยามเช้า แสงแดดสีทองลอดผ้าม่านโปร่งส่องกระทบถ้วยลาเต้อาร์ตที่มีไอน้ำลอยกรุ่น กล้องแพนโค้งนุ่มนวลชัดตื้น ชายหนุ่มชาวไทยยกแก้วขึ้นยิ้มอบอุ่นให้กล้องแล้วพูดภาษาไทยชัดเจนว่า \"เช้าที่ดี ไม่ต้องรีบครับ แค่เริ่มจากกาแฟแก้วที่ใช่\" เสียงแก้วกระทบจานรองเบาๆ และบรรยากาศคาเฟ่ไทยแสนสบาย",
+        en: "Warm lifestyle commercial inside a sunlit Bangkok cafe. A friendly 27-year-old ethnic Thai man in a clean white linen shirt sits beside a window as golden morning rays illuminate delicate steam rising from a ceramic latte cup. Smooth arcing close-up; smiling warmly at the lens, he speaks clearly in Thai: \"เช้าที่ดี ไม่ต้องรีบครับ แค่เริ่มจากกาแฟแก้วที่ใช่\" Subtle porcelain clink and cozy cafe ambience.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.ref2va_2k,
         preferVideo2K: true,
-        title_th: "ผู้ประกาศข่าวสดโลกอนาคต",
-        title_en: "Cyberpunk Breaking News Anchor",
-        th: "ตัวละครจากรูป 1 รับบทผู้ประกาศข่าวภาคสนามยืนถือไมค์กลางดาดฟ้าเมืองอนาคตที่ฝนปรอย ด้านหลังมียานบินและป้ายโฮโลแกรมเคลื่อนไหวตลอดเวลา แสงสีฟ้า–ส้มตัดหน้าคมชัด กล้องมือถือขยับน้อยๆ แบบรายงานข่าวสด ตัวละครมองกล้องอย่างตื่นเต้นและพูดฉับไวว่า \"ด่วนที่สุดครับตอนนี้! ทั้งเมืองกำลังจับตาเทคโนโลยีใหม่ ที่จะเปลี่ยนโลกของเราไปตลอดกาล\" เสียงลมบนตึกสูงและจังหวะข่าวไซไฟ",
-        en: "Crisp futuristic live broadcast report on a high-rise rooftop at night. The character from Picture 1 holds a sleek glowing mic amidst light drizzle as flying traffic and massive holographic signs pulse in bokeh behind them. Subtle handheld news-cam energy; looking urgently into the lens, they deliver: \"Breaking live right now! The entire city is watching the tech leap that changes everything.\" Rooftop wind and modern synth news pulse.",
+        title_th: "หญิงสาวชาวไทยพาเที่ยวตลาดน้ำยามเช้า",
+        title_en: "Thai Woman Floating Market Travel Vlog",
+        th: "หญิงสาวชาวไทยวัย 25 ปีใบหน้าสวยสดใสแบบคนไทย สวมเสื้อผ้าฝ้ายร่วมสมัยเดินผ่านริมคลองตลาดน้ำในประเทศไทยยามเช้า แสงแดดสีทองอ่อนสะท้อนผิวน้ำและเรือไม้ขายผลไม้ไทยด้านหลัง กล้องเคลื่อนติดตามนุ่มนวล หญิงสาวชาวไทยหันมายิ้มหวานให้กล้องแล้วพูดอย่างเป็นกันเองว่า \"ยินดีต้อนรับสู่ตลาดน้ำบ้านเรานะคะ เช้านี้อากาศดีและของกินน่าอร่อยทุกอย่างเลยค่ะ\" เสียงน้ำในคลองและบรรยากาศตลาดเช้าสมจริง",
+        en: "Bright travel cinema shot at a traditional Thai floating market at dawn. A cheerful 25-year-old ethnic Thai woman in a modern woven cotton top walks beside the sunlit canal with wooden fruit boats behind her. Smooth tracking camera; turning with a radiant smile toward the lens, she speaks naturally in Thai: \"ยินดีต้อนรับสู่ตลาดน้ำบ้านเรานะคะ เช้านี้อากาศดีและของกินน่าอร่อยทุกอย่างเลยค่ะ\" Gentle canal water and morning market ambience.",
       },
       {
         durationS: 10,
-        preset: SHOWREEL_PRESETS.ref2va_2k,
-        preferVideo2K: true,
-        title_th: "เชฟมิชลินโชว์ไฟกระทะร้อน",
-        title_en: "Michelin Chef Fire Show",
-        th: "ตัวละครจากรูป 1 สวมชุดเชฟหรูยืนหน้าครัวเปิดไฟสลัว จังหวะสะบัดกระทะเหล็กร้อนจัดจนเปลวไฟสีส้มทองลุกท่วมอย่างสวยงามส่องสะท้อนใบหน้าคมกริบในสโลว์โมชันสั้นๆ ก่อนยิ้มอย่างภูมิใจหันมาพูดกับกล้องว่า \"เคล็ดลับไม่ได้อยู่ที่วัตถุดิบแพง… แต่อยู่ที่จังหวะไฟแค่สามวินาทีนี้แหละครับ\" เสียงไฟลุกพรึบและเสียงกระทะเหล็กสมจริงสุดๆ",
-        en: "Dramatic open-kitchen chef showcase. The character from Picture 1 in crisp chef attire tosses a blazing hot steel pan, sending a towering golden fireball across the frame that illuminates their determined expression in a brief crisp slow-mo flare. Smiling confidently into the lens, they say: \"The secret isn't expensive ingredients... it's nailing this exact three-second flame.\" Thunderous wok whoosh and sharp sizzle.",
-      },
-      {
-        durationS: 10,
-        preset: SHOWREEL_PRESETS.ref2va_2k,
-        preferVideo2K: true,
-        title_th: "กัปตันยานอวกาศประกาศออกตัว",
-        title_en: "Starship Captain Launch Briefing",
-        th: "ตัวละครจากรูป 1 สวมชุดนักบินอวกาศรายละเอียดสูงนั่งบนเก้าอี้กัปตันในสะพานเดินเรือยานไฮเทค หน้าจอกระจกโปร่งแสงแสดงแผนที่ดาวฤกษ์และเส้นทางวาร์ปเรืองแสงสีฟ้า นอกหน้าต่างเห็นโลกสีครามโค้งสวย กล้องซูมอินทรงพลัง ตัวละครสบตากล้องอย่างสุขุมแล้วพูดว่า \"ลูกเรือทุกคน เตรียมพร้อมนะครับ… อีกห้าวินาที เราจะก้าวข้ามขอบจักรวาลไปด้วยกัน\" เสียงสัญญาณระบบยานทุ้มลึก",
-        en: "Epic cinematic sci-fi bridge sequence. The character from Picture 1 in a detailed flight suit sits in the captain's chair framed by glowing translucent star-map HUDs, with Earth's curved blue horizon outside the viewport. Heroic slow push-in; locking eyes with calm authority, they announce: \"All crew, brace for jump... in five seconds, we cross the edge of the known universe.\" Deep turbine hum and crisp cockpit chimes.",
-      },
-      {
-        durationS: 8,
         preset: SHOWREEL_PRESETS.ref2va_reels,
         preferVideo2K: true,
-        title_th: "ครีเอเตอร์สายเทคเปิดคลิปจี๊ดๆ",
-        title_en: "Viral Tech Creator RGB Hook",
-        th: "ตัวละครจากรูป 1 นั่งในสตูดิโอครีเอเตอร์สุดล้ำ ไฟริมไลท์สีม่วง–ฟ้าตัดฉากหลังมินิมอลคมกริบ กล้องโคลสอัพเด้งจังหวะเร็วแบบไวรัล Reels ตัวละครโน้มตัวเข้าหากล้องอย่างกระตือรือร้น ยิ้มขี้เล่นแล้วพูดว่า \"หยุดเลื่อนก่อนครับ! คลิปนี้สร้างจาก AI ในเครื่องผมเอง ลองดูความเนียนสิ\" เสียงสวูชนุ่มๆ และบรรยากาศสตูดิโอใสชัด",
-        en: "Punchy viral creator hook in a sleek dark studio with vibrant cyan and violet rim lighting. The character from Picture 1 leans eagerly toward the close-up lens with crisp eye contact, beaming with excitement as they say: \"Wait—stop scrolling! This entire clip was generated locally by AI on my own PC. Look at that detail!\" Crisp studio vocal tone and subtle modern whoosh.",
+        title_th: "ครีเอเตอร์หนุ่มชาวไทยเปิดคลิปรีวิวสายเทค",
+        title_en: "Thai Tech Creator Studio Hook",
+        th: "ครีเอเตอร์ชายหนุ่มชาวไทยวัย 26 ปีหน้าตาคมสันทันสมัย นั่งหน้าไมค์ในห้องสตูดิโอครีเอเตอร์ที่กรุงเทพฯ ไฟริมไลท์สีฟ้า–ส้มตัดฉากหลังคมกริบ กล้องโคลสอัพจังหวะกระชับสไตล์ Reels ชายหนุ่มชาวไทยโน้มตัวเข้าหากล้องด้วยแววตาตื่นเต้น ยิ้มมั่นใจแล้วพูดชัดเจนว่า \"หยุดเลื่อนก่อนครับ คลิปนี้สร้างจากเอไอในเครื่องผมเอง ลองดูความเนียนสิครับ\" เสียงพูดใสคมชัดระดับห้องอัด",
+        en: "Punchy creator hook inside a modern Bangkok studio with cyan and warm-amber rim light. An energetic 26-year-old ethnic Thai male tech creator leans toward the close-up lens with bright eye contact, smiling confidently as he speaks clearly in Thai: \"หยุดเลื่อนก่อนครับ คลิปนี้สร้างจากเอไอในเครื่องผมเอง ลองดูความเนียนสิครับ\" Crisp broadcast vocal tone.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.ref2va_2k,
         preferVideo2K: true,
-        title_th: "นักสำรวจเจอวิหารทองกลางป่า",
-        title_en: "Ancient Temple Explorer Discovery",
-        th: "ตัวละครจากรูป 1 สวมชุดนักผจญภัยถือคบเพลิงเดินแหวกเถาวัลย์เข้ามาในโถงวิหารโบราณขนาดยักษ์กลางป่าลึก ลำแสงแดดส่องทะลุเพดานหินลงมากระทบฝุ่นละอองที่ลอยระยิบและประติมากรรมทองคำด้านหลัง กล้องถอยรับภาพใหญ่ ตัวละครหันมาพูดอย่างตื่นตะลึงว่า \"ในที่สุดก็เจอสักที… แผนที่เมื่อพันปีก่อนไม่ได้โกหกเราจริงๆ\" เสียงนกป่าก้องในโถงหิน",
-        en: "Grand adventure cinema shot. Holding a flickering warm torch, the character from Picture 1 steps past hanging jungle vines into a colossal forgotten stone temple as sunbeams pierce dust motes to reveal gilded ancient carvings behind them. Sweeping pullback camera; wide-eyed with wonder, they whisper: \"We finally found it... the thousand-year-old map wasn't a myth after all.\" Cavernous echo and gentle jungle birds.",
-      },
-      {
-        durationS: 6,
-        preset: SHOWREEL_PRESETS.ref2va_2k,
-        preferVideo2K: true,
-        title_th: "พอดแคสต์คุณภาพ Netflix แสงนุ่ม",
-        title_en: "Netflix-Style Podcast Studio",
-        th: "ตัวละครจากรูป 1 นั่งหน้าไมค์พอดแคสต์คอนเดนเซอร์ระดับสตูดิโอ ในห้องไม้โทนอุ่นตัดไฟแบ็คไลท์สีอำพัน โบเก้ฉากหลังละลายเนียนสไตล์สารคดี Netflix ตัวละครยิ้มเล็กน้อยอย่างเข้าใจ พยักหน้าเบาๆ แล้วพูดด้วยน้ำเสียงอบอุ่นชัดเจนว่า \"เชื่อไหมครับ ว่าทุกความสำเร็จใหญ่ เริ่มจากวันที่เรายังไม่พร้อมทั้งนั้น\" เสียงพูดใสสะอาดระดับห้องอัด",
-        en: "Intimate Netflix-documentary podcast close-up. The character from Picture 1 sits beside a broadcast condenser mic in a warm wood-paneled studio with soft amber backlighting and creamy bokeh. With a thoughtful slight smile and subtle nod, they speak warmly: \"Believe it or not, every big breakthrough starts on a day you didn't feel ready yet.\" Crystal-clear studio vocal proximity.",
+        title_th: "เชฟหนุ่มชาวไทยโชว์ไฟกระทะร้านอาหารไทย",
+        title_en: "Thai Chef Flaming Wok Showcase",
+        th: "เชฟชายหนุ่มชาวไทยวัย 30 ปีในชุดเชฟสีดำสะอาดยืนหน้าครัวเปิดของร้านอาหารไทยร่วมสมัยในกรุงเทพฯ สะบัดกระทะเหล็กร้อนจัดจนเปลวไฟสีส้มทองลุกสว่างสวยงาม ก่อนยิ้มอย่างภูมิใจหันมาสบตากล้องแล้วพูดอย่างชัดเจนว่า \"เคล็ดลับความหอมไม่ได้อยู่ที่วัตถุดิบแพง แต่อยู่ที่จังหวะไฟแค่สามวินาทีนี้แหละครับ\" เสียงไฟลุกพรึบและเสียงกระทะเหล็กสมจริง",
+        en: "Dramatic open-kitchen showcase inside a contemporary Thai restaurant in Bangkok. A skilled 30-year-old ethnic Thai male chef tosses a blazing steel wok sending a golden flame flare upward, then turns proudly to the camera speaking clearly in Thai: \"เคล็ดลับความหอมไม่ได้อยู่ที่วัตถุดิบแพง แต่อยู่ที่จังหวะไฟแค่สามวินาทีนี้แหละครับ\" Crisp wok sizzle and flame whoosh.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.ref2va_2k,
         preferVideo2K: true,
-        title_th: "ซุปตาร์เดินพรมแดงแฟลชรัว",
-        title_en: "Red Carpet Star Flashbulbs",
-        th: "ตัวละครจากรูป 1 ในชุดราตรี/สูทหรูระดับโลกก้าวเดินช้าๆ บนพรมแดงยามค่ำคืน ท่ามกลางแสงแฟลชกล้องถ่ายรูปที่กระพริบระยับและเสียงปรบมือรอบทิศ กล้องตามติดระยะกลางแบบสโลว์โมชันอ่อนๆ ตัวละครหยุดหมุนตัวหันมาสบตากล้องอย่างมีเสน่ห์ ส่งยิ้มมั่นใจแล้วพูดว่า \"ขอบคุณทุกคนมากๆ นะครับ… คืนนี้เป็นคืนที่ผมจะไม่มีวันลืมเลย\" เสียงชัตเตอร์รัวและเสียงเฮจากฝูงชน",
-        en: "Glamorous awards-night red carpet entrance. Dressed in bespoke evening couture, the character from Picture 1 glides along the velvet carpet amidst sparkling paparazzi flashbulbs and blurred cheering crowds. Subtle silky slow-motion tracking shot; pausing to lock eyes with a charismatic smile, they say: \"Thank you all so much... tonight is a moment I'll never forget.\" Crisp camera shutter bursts and warm crowd applause.",
+        title_th: "หญิงสาวชาวไทยจิบโกโก้ร้อนวันฝนตกในกรุงเทพฯ",
+        title_en: "Thai Woman Cozy Rainy Bangkok Cafe",
+        th: "หญิงสาวชาวไทยวัย 25 ปีผมดำยาวสลวย สวมคาร์ดิแกนไหมพรมสีเอิร์ธโทนนั่งถือแก้วโกโก้ร้อนริมกระจกร้านกาแฟอบอุ่นในกรุงเทพฯ ที่มีหยดฝนเกาะด้านนอกและเห็นแสงไฟรถเบลอเป็นโบเก้สวยงาม มองกล้องยิ้มละมุนและเริ่มพูดทันทีว่า \"วันที่ฝนตกหนักแบบนี้ แค่ได้นั่งพักจิบโกโก้อุ่นๆ ก็มีความสุขแล้วค่ะ\" เสียงฝนกระทบกระจกเบาๆ",
+        en: "Cozy close-up inside a warm rain-streaked Bangkok cafe. A gentle 25-year-old ethnic Thai woman with long dark hair in an earth-tone knit cardigan holds a steaming mug of cocoa beside blurred street-light bokeh outside, turning softly to the camera to say in Thai: \"วันที่ฝนตกหนักแบบนี้ แค่ได้นั่งพักจิบโกโก้อุ่นๆ ก็มีความสุขแล้วค่ะ\" Soft rain tapping on glass.",
       },
       {
         durationS: 10,
         preset: SHOWREEL_PRESETS.ref2va_2k,
         preferVideo2K: true,
-        title_th: "นักมายากลบนเวทีแสงสีทอง",
-        title_en: "Stage Magician Golden Spotlight",
-        th: "ตัวละครจากรูป 1 ยืนกลางเวทีโรงละครหรูใต้ลำแสงสปอตไลต์สีทองดวงเดียวที่ส่องทะลุควันบางๆ ยกมือสะบัดเบาๆ ให้ไพ่สีทองลอยหมุนวนกลางอากาศรอบตัวก่อนหายวับเป็นละอองแสงระยิบระยับ กล้องโคลสอัพเผยแววตาลึกลับมีเสน่ห์ ตัวละครยิ้มมุมปากแล้วพูดว่า \"จำไว้นะครับ… สิ่งที่ตาคุณเห็น อาจเป็นแค่ครึ่งเดียวของความจริงเท่านั้น\" เสียงดนตรีแจ๊สลึกลับและเสียงไพ่สะบัดคมชัด",
-        en: "Enchanting grand theater stage close-up under a solitary golden spotlight cutting through delicate haze. The character from Picture 1 waves effortlessly as shimmering gilded playing cards orbit gracefully in mid-air before dissolving into sparkling dust. Leaning in with a charming enigmatic smile, they speak: \"Remember... what your eyes see is only half the truth.\" Crisp card flutter, magical chime, and velvet brass sting.",
+        title_th: "นักข่าวสาวชาวไทยรายงานสดริมถนนกรุงเทพฯ",
+        title_en: "Thai TV Reporter Live Bangkok Broadcast",
+        th: "ผู้ประกาศข่าวภาคสนามหญิงสาวชาวไทยวัย 28 ปีในชุดสูททำงานสุภาพ ยืนถือไมโครโฟนรายงานสดบนสกายวอล์กใจกลางกรุงเทพฯ ยามค่ำคืน ด้านหลังเป็นแสงไฟตึกระฟ้าและรถไฟฟ้าแล่นผ่าน กล้องขยับเล็กน้อยแบบถ่ายทอดสด เธอมองกล้องอย่างมั่นใจและพูดฉับไวชัดเจนว่า \"สวัสดีค่ะคุณผู้ชม ตอนนี้บรรยากาศใจกลางกรุงเทพฯ คึกคักมาก เต็มไปด้วยสีสันตลอดทั้งคืนเลยค่ะ\" เสียงบรรยากาศเมืองยามค่ำคืนสมจริง",
+        en: "Crisp live television report on a brightly lit Bangkok skywalk at night with BTS train lights and skyscraper bokeh behind. A poised 28-year-old ethnic Thai female news reporter in a smart blazer holds a broadcast microphone, looking directly into the lens and speaking briskly in Thai: \"สวัสดีค่ะคุณผู้ชม ตอนนี้บรรยากาศใจกลางกรุงเทพฯ คึกคักมาก เต็มไปด้วยสีสันตลอดทั้งคืนเลยค่ะ\" Subtle city night ambience.",
       },
       {
-        durationS: 8,
+        durationS: 10,
         preset: SHOWREEL_PRESETS.ref2va_2k,
         preferVideo2K: true,
-        title_th: "บทสนทนาอบอุ่นในร้านกาแฟฝนตก",
-        title_en: "Cozy Rainy Cafe Monologue",
-        th: "ตัวละครจากรูป 1 นั่งถือแก้วโกโก้ร้อนมีไอน้ำจางๆ ริมกระจกร้านกาแฟอบอุ่นแสงไฟส้มนุ่มที่มีหยดฝนเกาะด้านนอก ค่อยๆ หันมายิ้มสบายใจให้กล้องแล้วพูดว่า \"บางทีวันที่ฝนตกหนัก ก็ไม่ได้แย่เลยนะครับ… มันเหมือนโลกกำลังชวนให้เราหยุดพักหายใจ\" เสียงฝนกระทบกระจกเบาๆ",
-        en: "Cozy cinematic close-up inside a warm rain-streaked cafe. Holding a steaming mug of cocoa under soft amber pendant light, the character from Picture 1 turns warmly to the camera with a gentle smile: \"Sometimes a heavy rainy day isn't so bad... it's the world gently reminding us to slow down and breathe.\" Soft window rain and warm room tone.",
+        title_th: "หนุ่มนักธุรกิจชาวไทยให้ข้อคิดในพอดแคสต์",
+        title_en: "Thai Entrepreneur Podcast Studio Insight",
+        th: "ชายหนุ่มชาวไทยวัย 32 ปีบุคลิกอบอุ่นน่าเชื่อถือ สวมเสื้อเชิ้ตสีกรมท่านั่งหน้าไมค์พอดแคสต์คอนเดนเซอร์ในห้องสตูดิโอไม้โทนอุ่นสไตล์สารคดี โบเก้ฉากหลังละลายเนียน เขายิ้มเล็กน้อยพยักหน้าเบาๆ แล้วพูดด้วยน้ำเสียงทุ้มชัดว่า \"ทุกความสำเร็จใหญ่ ล้วนเริ่มจากก้าวเล็กๆ ในวันที่เรากล้าลงมือทำครับ\" เสียงพูดใสสะอาดระดับห้องอัด",
+        en: "Intimate documentary-style podcast close-up. A poised 32-year-old ethnic Thai male speaker in a navy button-down shirt sits beside a broadcast condenser mic in a warm wood-paneled studio, nodding gently with a warm smile as he says clearly in Thai: \"ทุกความสำเร็จใหญ่ ล้วนเริ่มจากก้าวเล็กๆ ในวันที่เรากล้าลงมือทำครับ\" Crystal-clear studio vocal proximity.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "พระเอกหนุ่มชาวไทยพูดฉากดราม่ากลางสายฝน",
+        title_en: "Thai Drama Lead Rainy Bangkok Monologue",
+        th: "ฉากภาพยนตร์ดราม่าไทยคุณภาพสูง ชายหนุ่มชาวไทยวัย 28 ปีหน้าตาคมเข้มยืนเปียกฝนอยู่ริมถนนในกรุงเทพฯ ยามค่ำคืน แสงไฟนีออนร้านค้าภาษาไทยและไฟหน้ารถด้านหลังส่องตัดขอบผมและหยดน้ำบนใบหน้า กล้องดอลลีซูมอินช้าๆ เขาสบตากล้องด้วยแววตามุ่งมั่นแล้วพูดเสียงนิ่งทรงพลังว่า \"ต่อให้ทางข้างหน้าจะยากแค่ไหน ผมก็จะไม่ยอมแพ้เด็ดขาดครับ\" เสียงฝนตกหนักสมจริง",
+        en: "Cinematic Thai drama close-up on a rain-drenched Bangkok street at night with glowing Thai storefront signs in soft bokeh. A determined 28-year-old ethnic Thai man stands in heavy rain as streetlights carve rim light along wet dark hair, locking eyes with the lens to speak with quiet intensity in Thai: \"ต่อให้ทางข้างหน้าจะยากแค่ไหน ผมก็จะไม่ยอมแพ้เด็ดขาดครับ\" Heavy night rain ambience.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "แม่ค้าสาวชาวไทยชวนชิมขนมครกโบราณร้อนๆ",
+        title_en: "Thai Dessert Vendor Khanom Krok Welcome",
+        th: "บรรยากาศตลาดนัดยามเย็นในเมืองไทยแสนอบอุ่น แม่ค้าหญิงสาวชาวไทยวัย 26 ปียิ้มแย้มแจ่มใสสวมผ้ากันเปื้อนยืนแคะขนมครกกะทิร้อนๆ จากเตาดินเผาที่มีไอหอมลอยกรุ่น แสงไฟสีส้มอุ่นส่องใบหน้าเป็นธรรมชาติ เธอหันมายิ้มกว้างให้กล้องแล้วพูดอย่างอารมณ์ดีว่า \"ขนมครกกะทิสดร้อนๆ เพิ่งขึ้นจากเตาเลยค่ะ ลองชิมสักคู่ไหมคะ\" เสียงฉ่าเบาๆ จากเตาและบรรยากาศตลาดไทยคึกคัก",
+        en: "Warm golden evening scene at a lively Thai neighborhood market. A cheerful 26-year-old ethnic Thai female dessert vendor in a clean apron lifts crispy golden coconut-milk Khanom Krok pancakes from a steaming clay griddle, beaming warmly at the camera as she says in Thai: \"ขนมครกกะทิสดร้อนๆ เพิ่งขึ้นจากเตาเลยค่ะ ลองชิมสักคู่ไหมคะ\" Gentle griddle sizzle and friendly Thai market ambience.",
+      },
+      {
+        durationS: 12,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "สองเพื่อนสนิทชาวไทยคุยกันในคาเฟ่ยามฝนปรอย",
+        title_en: "Two Thai Friends Chatting in Rainy Bangkok Cafe",
+        th: "เพื่อนสนิทชายหญิงชาวไทยวัยรุ่นสองคนนั่งคุยกันริมหน้าต่างร้านกาแฟอบอุ่นในกรุงเทพฯ ที่มีหยดฝนเกาะกระจก แสงไฟส้มนุ่มนวล ชายหนุ่มชาวไทยยกแก้วลาเต้ขึ้นถามยิ้มๆ ว่า \"ตกลงทริปเชียงใหม่อาทิตย์หน้า พร้อมยังครับ\" หญิงสาวชาวไทยหัวเราะเบาๆ แล้วตอบกลับอย่างสดใสว่า \"พร้อมตั้งแต่วันนี้แล้วค่ะ เก็บกระเป๋ารอเลย\" กล้องแพนรับสีหน้าสองคนอย่างเป็นธรรมชาติ เสียงฝนกระทบกระจกและบรรยากาศคาเฟ่ไทยสมจริง",
+        en: "Two young ethnic Thai friends in their mid-20s chatting beside a rain-streaked window inside a warm amber Bangkok cafe. Lifting a latte cup with a smile, the young Thai man asks in Thai: \"ตกลงทริปเชียงใหม่อาทิตย์หน้า พร้อมยังครับ\" The young Thai woman laughs lightly and replies in Thai: \"พร้อมตั้งแต่วันนี้แล้วค่ะ เก็บกระเป๋ารอเลย\" Natural cinematic two-shot with gentle window rain.",
+      },
+      {
+        durationS: 12,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "พ่อค้าผัดไทยเยาวราชคุยกับลูกค้าสาวชาวไทย",
+        title_en: "Yaowarat Thai-Chinese Street-Food Banter",
+        th: "บรรยากาศถนนเยาวราช กรุงเทพฯ ยามค่ำคืนท่ามกลางป้ายไฟนีออนภาษาไทยและจีนคึกคัก พ่อค้าชาวไทยเชื้อสายจีนวัยกลางคนสวมผ้ากันเปื้อนสะบัดกระทะผัดไทยไฟลุก หันมายิ้มถามลูกค้าหญิงสาวชาวไทยที่ยืนรอว่า \"วันนี้พิเศษกุ้งตัวใหญ่เลยนะหนู เอาเผ็ดไหม\" ลูกค้าสาวชาวไทยยิ้มกว้างตอบกลับอย่างสดใสว่า \"เอาเผ็ดกลางค่ะ หอมมากเลย\" เสียงกระทะเหล็ก เสียงไฟ และเสียงผู้คนในเยาวราชสมจริง",
+        en: "Vibrant Yaowarat Road night-market scene in Bangkok bathed in glowing Thai and Chinese neon signs. A cheerful middle-aged Thai-Chinese street-food vendor in an apron tossing flaming Pad Thai asks a smiling young ethnic Thai woman customer in Thai: \"วันนี้พิเศษกุ้งตัวใหญ่เลยนะหนู เอาเผ็ดไหม\" She beams back in Thai: \"เอาเผ็ดกลางค่ะ หอมมากเลย\" Lively wok sizzle and Bangkok street ambience.",
+      },
+      {
+        durationS: 12,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "พอดแคสต์ 2 พิธีกรชาวไทยคุยเปิดใจ",
+        title_en: "Two Thai Hosts Studio Podcast Dialogue",
+        th: "สตูดิโอพอดแคสต์แสงอุ่นระดับมืออาชีพในกรุงเทพฯ มีพิธีกรชายชาวไทยและแขกรับเชิญหญิงชาวไทยนั่งคุยกันหน้าไมค์คอนเดนเซอร์ พิธีกรชายชาวไทยถามด้วยน้ำเสียงเป็นกันเองว่า \"อะไรคือจุดเปลี่ยนที่ทำให้กล้าเริ่มทำโปรเจกต์นี้ครับ\" แขกรับเชิญหญิงชาวไทยยิ้มอ่อนแล้วตอบชัดเจนว่า \"วันที่เลิกกลัวว่าจะไม่สมบูรณ์แบบ แล้วลองลงมือทำจริงๆ ค่ะ\" เสียงพูดใสคมชัดระดับห้องอัด",
+        en: "Warm-lit professional Bangkok podcast studio with two ethnic Thai hosts across broadcast condenser mics. The Thai male host asks warmly in Thai: \"อะไรคือจุดเปลี่ยนที่ทำให้กล้าเริ่มทำโปรเจกต์นี้ครับ\" The Thai female guest smiles thoughtfully and replies in Thai: \"วันที่เลิกกลัวว่าจะไม่สมบูรณ์แบบ แล้วลองลงมือทำจริงๆ ค่ะ\" Crystal-clear studio vocals.",
+      },
+      {
+        durationS: 12,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "คู่รักชาวไทยคุยกันบนสะพานไม้ริมทะเลตอนเย็น",
+        title_en: "Thai Couple Sunset Pier Conversation",
+        th: "คู่รักหนุ่มสาวชาวไทยยืนรับลมทะเลบนสะพานไม้ริมหาดภาคใต้ของประเทศไทยยามพระอาทิตย์ตกดิน แสงสีทองอบอุ่นส่องริมผม กล้องเคลื่อนช้าๆ แบบภาพยนตร์โรแมนติก ชายหนุ่มชาวไทยหันมามองแล้วยิ้มถามเบาๆ ว่า \"วิวทะเลวันนี้สวยไหมครับ\" หญิงสาวชาวไทยยิ้มเขินตอบอย่างอบอุ่นว่า \"สวยมากเลยค่ะ อยากหยุดเวลาไว้ตรงนี้จัง\" เสียงคลื่นทะเลกระทบเสาสะพานนุ่มนวล",
+        en: "Romantic golden-hour shot of a young ethnic Thai couple standing on a weathered wooden pier along a tranquil southern Thai coast. Slow cinematic glide; the young Thai man turns to her asking softly in Thai: \"วิวทะเลวันนี้สวยไหมครับ\" The young Thai woman smiles warmly replying in Thai: \"สวยมากเลยค่ะ อยากหยุดเวลาไว้ตรงนี้จัง\" Gentle ocean breeze and soft tide.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "สองนักสืบชาวไทยคุยกันกลางสายฝนในกรุงเทพฯ",
+        title_en: "Two Thai Detectives Rainy Bangkok Night Dialogue",
+        th: "ฉากหนังอาชญากรรมไทยสไตล์นีโอนัวร์ นักสืบชายชาวไทยสองคนในชุดแจ็คเก็ตเข้มยืนกางร่มคุยกันริมถนนในกรุงเทพฯ ยามค่ำคืนที่ฝนตกหนัก แสงไฟนีออนและป้ายร้านภาษาไทยสะท้อนถนนเปียก นักสืบชาวไทยคนแรกพูดเสียงนิ่งจริงจังว่า \"เบาะแสทั้งหมดชี้ไปที่โกดังท่าเรือคืนนี้ครับ\" คู่หูชาวไทยพยักหน้าตอบด้วยน้ำเสียงหนักแน่นว่า \"งั้นอย่ารอช้า รีบไปกันเลย\" เสียงฝนตกหนักสมจริง",
+        en: "Neo-noir Thai crime thriller two-shot of two ethnic Thai male detectives under umbrellas on a drenched neon-lit Bangkok street at night with glowing Thai shop signs. The lead Thai detective speaks calmly in Thai: \"เบาะแสทั้งหมดชี้ไปที่โกดังท่าเรือคืนนี้ครับ\" His Thai partner nods firmly replying in Thai: \"งั้นอย่ารอช้า รีบไปกันเลย\" Heavy city rain ambience.",
+      },
+      {
+        durationS: 10,
+        preset: SHOWREEL_PRESETS.ref2va_2k,
+        preferVideo2K: true,
+        title_th: "บาริสต้าสาวชาวไทยเสิร์ฟกาแฟให้ลูกค้าหนุ่มชาวไทย",
+        title_en: "Thai Barista Serving Coffee to Customer",
+        th: "ภายในร้านกาแฟไม้โทนอบอุ่นในเชียงใหม่ยามเช้า บาริสต้าหญิงสาวชาวไทยยิ้มสดใสวางแก้วอเมริกาโน่ส้มเย็นลงบนเคาน์เตอร์ไม้แล้วพูดกับลูกค้าอย่างสุภาพว่า \"อเมริกาโน่ส้มสดจากสวนเชียงใหม่ได้แล้วค่ะ\" ลูกค้าชายหนุ่มชาวไทยรับแก้วแล้วยิ้มตอบอย่างประทับใจว่า \"ขอบคุณครับ กลิ่นส้มหอมสดชื่นมากเลย\" เสียงบรรยากาศร้านกาแฟยามเช้าผ่อนคลาย",
+        en: "Inside a sunlit wooden specialty cafe in Chiang Mai, Thailand. A cheerful young ethnic Thai female barista places an iced orange Americano onto the timber counter and says politely in Thai: \"อเมริกาโน่ส้มสดจากสวนเชียงใหม่ได้แล้วค่ะ\" A smiling young ethnic Thai male customer picks up the glass and replies warmly in Thai: \"ขอบคุณครับ กลิ่นส้มหอมสดชื่นมากเลย\" Cozy morning cafe room tone.",
       },
     ],
     storyboard: [
       {
-        title_th: "หนังสั้น: ราเมนเที่ยงคืนโตเกียว 2099",
-        title_en: "Short Film: Tokyo Midnight Ramen 2099",
+        title_th: "หนังสั้นไทย: บะหมี่ร้อนคืนฝนตกที่เยาวราช",
+        title_en: "Thai Short Film: Rainy Midnight Noodles in Yaowarat",
         shots: [
           {
             duration_s: 3,
             chain: false,
-            th: "ช็อตมุมกว้างฝนตกหนักกลางตรอกไซเบอร์พังค์โตเกียว ป้ายโฮโลแกรมสีส้ม–ฟ้าสะท้อนแอ่งน้ำบนถนนเปียก กล้องดันเข้าไปหาร้านราเมนโคมแดงอบอุ่นที่ไอน้ำลอยออกมาด้านหน้า",
-            en: "Wide establishing shot of a rainy cyberpunk Tokyo alley at night. Vivid amber and cyan holographic signs shimmer on wet puddles as the camera pushes toward a cozy red-lantern ramen stall pouring warm steam into the street.",
+            th: "ช็อตมุมกว้างฝนตกปรอยๆ บนถนนเยาวราช กรุงเทพฯ ยามค่ำคืน ป้ายไฟภาษาไทยและจีนสีแดง–ทองสะท้อนแอ่งน้ำบนถนนเปียก กล้องดันเข้าไปหาร้านบะหมี่ริมทางอบอุ่นที่มีไอน้ำลอยกรุ่น",
+            en: "Wide establishing shot of rain-slicked Yaowarat Road in Bangkok at night. Glowing red-and-gold Thai and Chinese neon signs shimmer on wet asphalt as the camera pushes toward a warm roadside noodle cart pouring fragrant steam.",
           },
           {
             duration_s: 3,
             chain: true,
-            th: "ช็อตโคลสอัพในร้าน เชฟราเมนตักน้ำซุปสีทองเดือดปุดลงชามเซรามิก วางหมูชาชูเบิร์นไฟและไข่ยางมะตูมเยิ้มๆ ไอน้ำลอยย้อนแสงโคมสีอุ่นสวยคมกริบ",
-            en: "Tactile close-up inside the stall as the ramen master ladles bubbling golden broth into a handcrafted ceramic bowl, topping it with torched chashu and a glossy jammy egg backlit by warm glowing steam.",
+            th: "ช็อตโคลสอัพพ่อค้าชาวไทยเชื้อสายจีนวัยกลางคนตักน้ำซุปสีทองร้อนๆ ลงชามบะหมี่เกี๊ยวหมูแดง ไอน้ำลอยย้อนแสงไฟโคมสีอุ่นคมกริบ",
+            en: "Tactile close-up as a middle-aged Thai-Chinese male noodle vendor ladles simmering golden broth over egg noodles and roast pork in a ceramic bowl backlit by warm glowing steam.",
           },
           {
             duration_s: 4,
             chain: true,
-            th: "ตัวละครจากรูป 1 นั่งหน้าเคาน์เตอร์สูดกลิ่นหอมอย่างมีความสุข หันมายิ้มให้กล้องแล้วพูดว่า \"ชามนี้แหละครับ… คุ้มค่าที่ฝ่าฝนมาทั้งคืน\" เสียงฝนซ่าด้านนอกคลอเบาๆ",
-            en: "Medium close-up: the character from Picture 1 sits at the counter savoring the rising aroma, smiles warmly toward the camera, and says: \"This bowl right here... totally worth riding through the rain all night.\" Gentle rain patter outside.",
+            th: "ชายหนุ่มชาวไทยวัยทำงานนั่งหน้าเคาน์เตอร์สูดกลิ่นหอมอย่างมีความสุข หันมายิ้มให้กล้องแล้วพูดว่า \"ชามนี้แหละครับ คุ้มค่าที่ฝ่าฝนมาทั้งคืน\" เสียงฝนซ่าด้านนอกคลอเบาๆ",
+            en: "Medium close-up of a young ethnic Thai office worker seated at the cart savoring the aroma, smiling warmly at the camera to say in Thai: \"ชามนี้แหละครับ คุ้มค่าที่ฝ่าฝนมาทั้งคืน\" Gentle rain patter outside.",
           },
         ],
       },
       {
-        title_th: "หนังสั้น: ก้าวแรกสู่วงโคจรของนักบินอวกาศ",
-        title_en: "Short Film: First Step Into Orbit",
+        title_th: "โฆษณาไทย: กาแฟดอยเหนือสู่แก้วโปรดยามเช้า",
+        title_en: "Thai Commercial: Northern Highland Bean to Morning Cup",
         shots: [
           {
             duration_s: 3,
             chain: false,
-            th: "ตัวละครจากรูป 1 สวมชุดนักบินอวกาศสีขาวยืนกลางทางเดินฐานปล่อยจรวดยามรุ่งอรุณ ไฟเตือนสีส้มกระพริบสะท้อนหมวกกระจก กล้องติดตามจากด้านหลังสู่มุมฮีโร่สุดเท่",
-            en: "Heroic low-angle tracking shot at dawn along a launch gantry. The character from Picture 1 in a crisp white spacesuit walks toward the towering rocket as pulsing amber warning lights glint off the helmet visor.",
+            th: "ช็อตมุมกว้างไร่กาแฟบนดอยภาคเหนือของไทยยามรุ่งอรุณ ทะเลหมอกสีทองลอยคลอไหล่เขา เกษตรกรชาวไทยกำลังเก็บเมล็ดกาแฟสุกสีแดงสดจากต้นอย่างพิถีพิถัน",
+            en: "Sunlit dawn shot across a lush highland coffee plantation in northern Thailand above morning mist as an ethnic Thai farmer carefully hand-picks ripe crimson coffee cherries.",
           },
           {
             duration_s: 3,
             chain: true,
-            th: "ช็อตภายนอกจรวดยักษ์จุดระเบิดเครื่องยนต์ กลุ่มควันขาวและเปลวไฟสีทองมหึมาพุ่งกระแทกฐานปล่อย สั่นสะเทือนระดับฮอลลีวูดก่อนยานทะยานขึ้นฟ้า",
-            en: "Colossal exterior shot as rocket thrusters ignite in a blinding roar of molten-gold flame and thunderous white steam plumes engulfing the launchpad before lifting powerfully skyward.",
+            th: "ช็อตโคลสอัพในคาเฟ่กรุงเทพฯ เอสเปรสโซ่สีอำพันไหลเป็นสายครีมม่าเนียนหนาจากหัวชงลงแก้วเซรามิกไทย ไอน้ำหอมกรุ่นลอยฟุ้งย้อนแสงแดดเช้า",
+            en: "Silky macro close-up inside a Bangkok specialty cafe as golden espresso crema streams into a Thai celadon ceramic cup with backlit steam curling upward.",
           },
           {
             duration_s: 4,
             chain: true,
-            th: "ตัดกลับเข้ามาในห้องนักบินที่เงียบสงบ ไร้น้ำหนัก ดวงจันทร์และโลกสีครามส่องแสงเต็มหน้าต่าง ตัวละครจากรูป 1 ยิ้มน้ำตาคลออย่างภูมิใจแล้วพูดว่า \"แม่ครับ… ผมเห็นดาวชัดมากเลย\"",
-            en: "Serene zero-gravity cockpit close-up framed by Earth's glowing blue curve through the window. Tears of pride gleaming in their eyes, the character from Picture 1 smiles softly: \"We made it... the view up here is unreal.\"",
+            th: "หญิงสาวชาวไทยวัย 25 ปียกแก้วกาแฟจิบเบาๆ ริมหน้าต่างคาเฟ่แสงแดดอุ่น แล้วหันมายิ้มสดใสพูดว่า \"หอมกาแฟไทยแท้ เติมพลังให้เช้าวันใหม่ได้ดีจริงๆ ค่ะ\"",
+            en: "Sunlit cafe medium close-up of a smiling 25-year-old ethnic Thai woman sipping coffee by the window, turning warmly to the camera to say in Thai: \"หอมกาแฟไทยแท้ เติมพลังให้เช้าวันใหม่ได้ดีจริงๆ ค่ะ\"",
           },
         ],
       },
       {
-        title_th: "โฆษณา: เมล็ดกาแฟสู่แก้วในฝัน",
-        title_en: "Commercial: Bean-to-Cup Dream Coffee",
+        title_th: "หนังสั้นไทย: ความลับแห่งปราสาทหินโบราณ",
+        title_en: "Thai Short Film: Secret of the Ancient Sanctuary",
         shots: [
           {
             duration_s: 3,
             chain: false,
-            th: "ช็อตมาโครสโลว์โมชัน เมล็ดกาแฟคั่วเข้มร่วงลงบนพื้นหินอ่อนสีดำกลางแสงสตูดิโอริมไลท์สีทอง ผิวเมล็ดเงางามคมกริบ",
-            en: "Ultra-macro slow-motion shot of dark roasted coffee beans tumbling gracefully across matte black marble under warm golden studio rim lighting, sharp glossy textures.",
+            th: "ช็อตโดรนมุมกว้างเหนือป่าหมอกยามเช้าในเมืองไทย ลำแสงอาทิตย์สีทองส่องกระทบยอดปราสาทศิลาแลงโบราณที่ซ่อนตัวกลางหุบเขาสงบขรึม",
+            en: "Sweeping dawn drone shot over misty emerald forest in Thailand as golden sunbeams illuminate an ancient weathered laterite stone sanctuary hidden in a quiet valley.",
           },
           {
             duration_s: 3,
             chain: true,
-            th: "ช็อตโคลสอัพเอสเปรสโซ่สีอำพันไหลเป็นสายครีมม่าเนียนหนาจากหัวชงลงแก้วคริสตัลใส ไอน้ำหอมกรุ่นลอยฟุ้งย้อนแสงแดดเช้า",
-            en: "Silky close-up of velvety golden espresso crema streaming from a gleaming portafilter into a clear crystal cup with backlit steam curling elegantly upward.",
+            th: "ช็อตโคลสอัพนักโบราณคดีหนุ่มชาวไทยถือไฟฉายส่องลวดลายสลักหินโบราณและจารึกเก่าแก่กลางโถงศิลา ท่ามกลางฝุ่นละอองที่ลอยต้องลำแสงแดด",
+            en: "Dramatic close-up of a young ethnic Thai male archaeologist shining a warm beam across intricate ancient stone carvings inside the sunlit chamber.",
           },
           {
             duration_s: 4,
             chain: true,
-            th: "ตัวละครจากรูป 1 ยกแก้วกาแฟจิบเบาๆ ริมหน้าต่างคาเฟ่แสงแดดอุ่น แล้วหันมายิ้มสดใสพูดว่า \"เติมพลังให้วันดีๆ ด้วยแก้วที่คุณรักนะครับ\"",
-            en: "Sunlit cafe medium shot: the character from Picture 1 takes a joyful sip by the window, turning warmly to the camera to say: \"Fuel your best day with the cup you truly love.\"",
+            th: "นักโบราณคดีหนุ่มชาวไทยเงยหน้าขึ้นด้วยแววตาตื่นเต้นประทับใจ หันมามองกล้องแล้วพูดว่า \"หลักฐานชิ้นนี้ ยืนยันตำนานพันปีของบ้านเราได้จริงๆ ครับ\"",
+            en: "Close-up of the young ethnic Thai archaeologist looking up in awe toward the lens and speaking clearly in Thai: \"หลักฐานชิ้นนี้ ยืนยันตำนานพันปีของบ้านเราได้จริงๆ ครับ\"",
           },
         ],
       },
       {
-        title_th: "หนังสั้น: สมบัติลับในวิหารโบราณ",
-        title_en: "Short Film: Secret of the Lost Temple",
+        title_th: "วล็อกท่องเที่ยวไทย: เสน่ห์ทะเลอันดามันยามเย็น",
+        title_en: "Thai Travel Vlog: Andaman Sunset Long-Tail Boat",
         shots: [
           {
             duration_s: 3,
             chain: false,
-            th: "ช็อตโดรนมุมกว้างเหนือป่ารกชัฏยามหมอกเช้า ลำแสงอาทิตย์สีทองส่องลงยอดวิหารหินโบราณที่ซ่อนตัวกลางหุบเขาลึกอย่างลึกลับ",
-            en: "Sweeping dawn drone reveal soaring over misty emerald jungle canopy toward a hidden moss-draped ancient stone temple glowing in golden sun shafts.",
+            th: "ช็อตมุมกว้างเรือหางยาวไม้ผูกผ้าสีสดแล่นแหวกน้ำทะเลสีมรกตใสสะอาดมุ่งหน้าสู่เขาหินปูนกลางอ่าวกระบี่ ยามบ่ายแดดสวย",
+            en: "Vibrant wide aerial tracking shot of a traditional Thai wooden long-tail boat adorned with colorful ribbons gliding across emerald-turquoise waters toward towering limestone karsts in Krabi, Thailand.",
           },
           {
             duration_s: 3,
             chain: true,
-            th: "ช็อตโคลสอัพมือถือคบเพลิงเดินเข้าไปใกล้แท่นหินกลางโถง เผยวัตถุโบราณทองคำสลักลายเรืองแสงอ่อนๆ ท่ามกลางฝุ่นละอองที่ลอยต้องแสง",
-            en: "Dramatic torchlit close-up approaching a carved stone altar inside the dim chamber, revealing an intricate golden relic softly gleaming amidst floating dust motes.",
+            th: "ช็อตโคลสอัพคลื่นน้ำทะเลสีทองกระทบหาดทรายขาวละเอียดยามพระอาทิตย์กำลังลับขอบฟ้า ท้องฟ้าไล่เฉดสีส้มอมชมพูสุดโรแมนติก",
+            en: "Low-angle golden-hour close-up of gentle waves washing across powdery white sand as a coral-amber sunset paints the Andaman horizon.",
           },
           {
             duration_s: 4,
             chain: true,
-            th: "ตัวละครจากรูป 1 ก้มมองวัตถุโบราณด้วยแววตาตื่นเต้นแล้วเงยหน้ามองกล้องพูดอย่างตื่นตะลึงว่า \"ตำนานนี้… มีอยู่จริงครับ!\"",
-            en: "Close-up of the character from Picture 1 illuminated by flickering warm gold light, eyes widening with awe before looking up at the lens: \"The legend... it's actually real!\"",
+            th: "หญิงสาวชาวไทยในชุดเดรสพลิ้วสีขาวยืนรับลมทะเลริมหาด หันมายิ้มสดใสให้กล้องแล้วพูดว่า \"ทะเลไทยตอนพระอาทิตย์ตก สวยกี่ครั้งก็ไม่เคยเบื่อเลยค่ะ\"",
+            en: "Golden-hour medium close-up of a radiant young ethnic Thai woman in a breezy white sundress along the Thai shoreline, smiling warmly at the lens to say in Thai: \"ทะเลไทยตอนพระอาทิตย์ตก สวยกี่ครั้งก็ไม่เคยเบื่อเลยค่ะ\"",
           },
         ],
       },
@@ -6917,82 +8300,82 @@
     image_h3: [
       {
         preset: SHOWREEL_PRESETS.image_h3_916,
-        title_th: "พอร์ตเทรตแสงทองระดับนิตยสาร Vogue",
-        title_en: "Editorial Golden-Hour Portrait",
-        th: "ภาพถ่ายพอร์ตเทรตแฟชั่นระดับนิตยสาร Vogue เลนส์ 85mm f/1.4 ตัวละครจากรูป 1 ในชุดลินินสีครีมเรียบหรูยืนริมระเบียงหินเก่าในอิตาลียามเย็น แสงแดดสีทองลอดผมพลิ้วไหวเป็นประกายริมไลท์ รูขุมขนและผิวพรรณสมจริงระดับ 16.8 MP โบเก้ทะเลสีครามนุ่มละลายด้านหลัง สีฟิล์ม Kodak Portra 400",
-        en: "Ultra-photorealistic Vogue editorial portrait shot on 85mm f/1.4 lens. The character from Picture 1 wears minimalist cream linen standing on a weathered limestone terrace along the Amalfi Coast at golden hour, luminous sunset rim light dancing through wind-swept hair, natural skin micro-texture, dreamy ocean bokeh, subtle Kodak Portra 400 film grain.",
+        title_th: "พอร์ตเทรตหญิงสาวชาวไทยริมเจ้าพระยาแสงทอง",
+        title_en: "Thai Woman Golden-Hour Chao Phraya Portrait",
+        th: "ภาพถ่ายพอร์ตเทรตแฟชั่นระดับนิตยสาร เลนส์ 85mm f/1.4 หญิงสาวชาวไทยวัย 24 ปีใบหน้าสวยคมหวานเป็นธรรมชาติผิวโทนอุ่นสุขภาพดี สวมชุดผ้าลินินร่วมสมัยสีครีมยืนริมระเบียงแม่น้ำเจ้าพระยายามพระอาทิตย์ตก แสงสีทองลอดเส้นผมดำสลวยเป็นประกายริมไลท์ ด้านหลังเห็นโบเก้พระปรางค์วัดอรุณฯ สีทองนุ่มละมุน ผิวพรรณและรายละเอียดคมชัดสมจริง",
+        en: "Editorial 85mm f/1.4 portrait photograph of a graceful 24-year-old ethnic Thai woman with warm healthy Thai skin tone and flowing dark hair wearing minimalist cream linen on a riverside terrace along the Chao Phraya River in Bangkok at golden hour, with soft golden bokeh of Wat Arun glowing across the water behind her, natural unretouched skin texture.",
       },
       {
         preset: SHOWREEL_PRESETS.image_h3_916,
-        title_th: "สตรีทซามูไรฝนตกไฟนีออน",
-        title_en: "Rainy Neon Street Photography",
-        th: "ภาพถ่ายสตรีทอาร์ตสุดดราม่าติก กลางคืนฝนตกหนักในตรอกญี่ปุ่นเก่า ผสานไฟนีออนสีแดง–ฟ้าสะท้อนพื้นหินเปียกน้ำใสราวกระจก หญิงสาวถือร่มใสยืนใต้ป้ายโคมไฟแดงมีละอองฝนเกาะบนร่มคมชัดทุกรายละเอียด องค์ประกอบภาพยนตร์อนามอร์ฟิก แสงเงาจัดจ้านคมกริบ",
-        en: "Dramatic nocturnal Tokyo street photograph during heavy rain. A stylish woman holding a clear umbrella pauses beneath glowing red paper lanterns and vivid cyan neon reflected sharply across mirror-wet cobblestones. Individual raindrops sparkle on clear vinyl, rich cinematic contrast, anamorphic depth and razor-sharp micro-detail.",
+        title_th: "สตรีทพอร์ตเทรตเยาวราชคืนฝนตกไฟนีออน",
+        title_en: "Rainy Yaowarat Neon Street Portrait",
+        th: "ภาพถ่ายสตรีทอาร์ตสุดดราม่าติกในคืนฝนตกบนถนนเยาวราช กรุงเทพฯ หญิงสาวชาวไทยวัยรุ่นถือร่มใสยืนใต้แสงไฟนีออนป้ายร้านภาษาไทยและโคมแดงที่สะท้อนพื้นถนนเปียกน้ำราวกระจก หยดน้ำฝนบนร่มใสคมชัดทุกรายละเอียด เลนส์ 50mm f/1.2 โทนสีภาพยนตร์ไทยร่วมสมัย",
+        en: "Cinematic nocturnal Bangkok street portrait on rain-slicked Yaowarat Road shot on 50mm f/1.2. A stylish young ethnic Thai woman holding a clear umbrella pauses beneath glowing red-and-cyan Thai neon shop signs reflected across wet asphalt, crisp raindrops sparkling on clear vinyl.",
       },
       {
         preset: SHOWREEL_PRESETS.image_h3_169,
-        title_th: "มาโครนาฬิกาหรูสไตล์สวิส",
-        title_en: "Luxury Swiss Watch Macro",
-        th: "ภาพถ่ายสตูดิโอระดับไฮเอนด์ นาฬิกาข้อมือกลไกสวิสหน้าปัดเปลือยเห็นเฟืองทองคำและทับทิมแดงละเอียดทุกชิ้น วางเฉียงบนหินสเลตสีดำเปียกน้ำมีหยดน้ำใสเกาะขอบตัวเรือนไทเทเนียม แสงสปอตไลต์นุ่มขับประกายโลหะขัดเงาและกระจกแซฟไฟร์ไร้แสงสะท้อนกวนสายตา",
-        en: "Ultra-crisp luxury studio macro photograph of a skeletonized Swiss mechanical timepiece resting on wet dark slate. Intricate brushed-gold gears, tiny jewel bearings, blued steel hands, and crystal-clear water beads gleam under precision softbox lighting with dramatic reflections on brushed titanium.",
+        title_th: "สำรับอาหารไทยต้มยำกุ้งหม้อดินระดับนิตยสาร",
+        title_en: "Editorial Thai Tom Yum Kung Feast",
+        th: "ภาพถ่ายอาหารไทยระดับนิตยสารกูร์เมต์ ต้มยำกุ้งแม่น้ำตัวใหญ่ในหม้อดินเผาไทยวางบนโต๊ะไม้สักเก่า มีไอน้ำหอมกรุ่นลอยบางๆ ล้อมด้วยเครื่องสมุนไพรไทยสด มะนาว พริกขี้หนู และตะไคร้ แสงธรรมชาติส่องเฉียงจากหน้าต่างเรือนไม้ไทยขับสีส้มมันกุ้งชวนรับประทาน",
+        en: "Gourmet editorial food photograph of authentic Thai river-prawn Tom Yum Kung served in a rustic earthenware clay pot on weathered teakwood alongside fresh lemongrass, lime wedges, and Thai chilies, warm side window sunlight illuminating delicate rising steam.",
       },
       {
         preset: SHOWREEL_PRESETS.image_h3_169,
-        title_th: "วิลล่ากระจกลอยฟ้าเหนือทะเลเมฆ",
-        title_en: "Glass Villa Above Cloud Sea",
-        th: "ภาพถ่ายสถาปัตยกรรมสุดล้ำระดับ Architectural Digest วิลล่ากระจกและไม้ซีดาร์ดีไซน์โมเดิร์นตั้งอยู่ริมหน้าผาสูงเหนือทะเลเมฆยามพระอาทิตย์ตก แสงไฟอินทีเรียร์สีส้มอุ่นสว่างนวลตัดกับท้องฟ้าสีม่วง–พีช สระว่ายน้ำอินฟินิตี้สะท้อนเงาเมฆและดวงดาวแรกของค่ำคืน",
-        en: "Architectural Digest twilight masterpiece of a cantilevered modern glass-and-cedar cliffside villa floating above a vast glowing sea of clouds. Warm amber interior lighting contrasts exquisitely with pastel-peach and violet dusk skies reflected across a glassy infinity pool.",
+        title_th: "รีสอร์ตไม้สักโมเดิร์นเหนือทะเลหมอกเชียงใหม่",
+        title_en: "Modern Thai Teak Villa Above Chiang Mai Mist",
+        th: "ภาพถ่ายสถาปัตยกรรมไทยร่วมสมัยระดับโลก วิลล่าไม้สักและกระจกดีไซน์โปร่งหรูตั้งอยู่ริมไหล่เขาในเชียงใหม่เหนือทะเลหมอกยามรุ่งอรุณ แสงไฟสีส้มอุ่นภายในบ้านตัดกับท้องฟ้าสีพีช–ม่วงอ่อน สระว่ายน้ำไร้ขอบสะท้อนเงาภูเขาและสายหมอกอย่างสงบงาม",
+        en: "Architectural Digest twilight photograph of a contemporary Thai teakwood-and-glass cliffside villa in Chiang Mai floating above a tranquil sea of morning mountain mist, warm interior lantern glow reflected across a serene infinity pool.",
       },
       {
         preset: SHOWREEL_PRESETS.image_h3_169,
-        title_th: "มาโครน้ำผึ้งทองหยดลงขนมปังอุ่น",
-        title_en: "Golden Honey Drizzle Food Macro",
-        th: "ภาพถ่ายอาหารระดับสตูดิโอคอมเมอร์เชียล น้ำผึ้งสีอำพันใสบริสุทธิ์กำลังไหลเป็นสายเกลียวเนียนเงาจากไม้น้ำผึ้งลงบนครัวซองต์อบใหม่กรอบเป็นชั้นๆ ที่มีไออุ่นจางๆ และผงน้ำตาลไอซิ่งโปรยบางๆ แสงแบ็คไลท์สีทองขับให้น้ำผึ้งเรืองแสงชวนน้ำลายสอ",
-        en: "Commercial gourmet food macro shot capturing glistening amber honey twisting down from a wooden dipper onto a flaky freshly baked croissant dusted lightly with powdered sugar. Warm backlit sunbeams ignite glowing translucent liquid highlights against a soft dark cafe background.",
+        title_th: "ขนมไทยมงคลและข้าวเหนียวมะม่วงจัดจานหรู",
+        title_en: "Artisanal Thai Mango Sticky Rice Studio Shot",
+        th: "ภาพถ่ายอาหารหวานไทยระดับสตูดิโอไฟน์ไดนิ่ง ข้าวเหนียวมูนอัญชันราดน้ำกะทิสดข้นมันเงาวางคู่กับมะม่วงน้ำดอกไม้สีทองสุกฉ่ำบนจานศิลาดลสีเขียวมรกต โรยถั่วทองคั่วกรอบ แสงแบ็คไลท์สีทองอบอุ่นขับเนื้อสัมผัสฉ่ำวาวน่ากินทุกอณู",
+        en: "Fine-dining studio food macro photograph of authentic Thai mango sticky rice—ripe golden Nam Dok Mai mango beside butterfly-pea sticky rice drizzled with glossy coconut cream and toasted mung beans on an emerald Thai celadon plate under warm golden backlighting.",
       },
       {
         preset: SHOWREEL_PRESETS.image_h3_169,
-        title_th: "เกาะแฟนตาซีน้ำตกทะลุเมฆ",
-        title_en: "Floating Sky Island Waterfall",
-        th: "ภาพคอนเซปต์อาร์ตภาพยนตร์ระดับมหากาพย์ เกาะลอยฟ้าปกคลุมด้วยป่าสนมรกตและวิหารหินโบราณลอยอยู่เหนือทะเลเมฆยามเช้า น้ำตกสายยักษ์ไหลดิ่งลงมาจากขอบผาหายเข้าไปในสายหมอกสีทอง ฟีลแสงอาทิตย์ส่องทะลุเป็นลำและฝูงนกขาวบินตัดฉากหน้าให้ความรู้สึกใหญ่โตอลังการ",
-        en: "Breathtaking cinematic matte-painting realism of a colossal floating island crowned with emerald pine forests and mossy ancient ruins soaring above sunlit morning clouds. Thunderous silver waterfalls plunge off sheer cliffs into glowing mist as tiny white birds soar across dramatic volumetric sunbeams.",
+        title_th: "วัดไทยโบราณกลางสายหมอกและแสงทองยามเช้า",
+        title_en: "Ancient Thai Temple in Golden Morning Mist",
+        th: "ภาพถ่ายแลนด์สเคปเมืองไทยสุดอลังการ เจดีย์และอุโบสถวัดไทยโบราณศิลปะสุโขทัยตั้งตระหง่านท่ามกลางสระบัวและสายหมอกบางๆ ยามรุ่งอรุณ ลำแสงอาทิตย์สีทองส่องทะลุต้นโพธิ์ใหญ่สะท้อนผิวน้ำสงบนิ่ง งดงามเหนือกาลเวลา",
+        en: "Majestic fine-art landscape photograph of a historic Sukhothai-style Thai temple and lotus pond shrouded in delicate morning mist as golden sunbeams pierce ancient Bodhi trees and reflect across glass-calm water.",
       },
     ],
     image_ideogram: [
       {
         preset: SHOWREEL_PRESETS.image_ideo_916,
-        title_th: "โปสเตอร์ภาพยนตร์ไซไฟสุดเท่",
-        title_en: "Sci-Fi Movie Poster Typography",
-        th: "โปสเตอร์ภาพยนตร์ไซไฟฟอร์มยักษ์แนวตั้ง องค์ประกอบนักบินอวกาศยืนหันหลังมองดาวเคราะห์วงแหวนสีทองยักษ์และยานอวกาศลอยในสายฝนดาวตก ด้านล่างจัดวางตัวอักษรไตเติลเมทัลลิกคมกริบเขียนว่า \"HORIZON 2099\" และคำโปรยเล็กๆ ด้านบนว่า \"BEYOND THE LAST STAR\" ดีไซน์ระดับโรงภาพยนตร์ IMAX",
-        en: "Epic IMAX sci-fi theatrical movie poster featuring a lone astronaut standing before a luminous golden ringed planet and drifting starships in atmospheric mist. Crisp metallic embossed title typography at bottom reading \"HORIZON 2099\" with sleek spaced tagline above reading \"BEYOND THE LAST STAR\", balanced cinematic negative space.",
+        title_th: "โปสเตอร์ท่องเที่ยววัดอรุณฯ กรุงเทพฯ สไตล์วินเทจ",
+        title_en: "Vintage Bangkok Wat Arun Travel Poster",
+        th: "โปสเตอร์ท่องเที่ยวประเทศไทยสไตล์กราฟิกวินเทจสีสันอบอุ่น ภาพพระปรางค์วัดอรุณฯ ริมแม่น้ำเจ้าพระยายามอาทิตย์อัสดงสีทอง–ส้มพีช มีเรือหางยาวไม้แล่นผ่านผิวน้ำ ด้านบนจัดวางตัวอักษรคมกริบว่า \"BANGKOK\" และด้านล่างว่า \"THAILAND\" โดยไม่มีข้อความอื่นปะปนในฉากหลัง",
+        en: "Collector-grade vintage travel poster illustration of Wat Arun along the Chao Phraya River in Bangkok at golden coral sunset with a traditional Thai long-tail boat gliding past. Crisp bold header typography across the top reading \"BANGKOK\" and clean subtitle at bottom reading \"THAILAND\", with no other extra text in the background.",
       },
       {
         preset: SHOWREEL_PRESETS.image_ideo_169,
-        title_th: "ป้ายนีออนคาเฟ่มินิมอลสุดชิค",
-        title_en: "Neon Minimalist Cafe Sign",
-        th: "ภาพถ่ายหน้าร้านกาแฟสุดชิคสไตล์ญี่ปุ่น–มินิมอลยามพลบค่ำ ป้ายไฟนีออนดัดสีส้มอุ่นติดบนผนังคอนกรีตดิบเขียนคมกริบว่า \"NIGHT BREW\" พร้อมข้อความเล็กใต้ป้ายว่า \"OPEN 24 HOURS\" กระจกใสเผยให้เห็นบาริสต้าและแสงไฟอบอุ่นด้านใน โบเก้ถนนเปียกฝนสวยละมุน",
-        en: "Editorial twilight photograph of a stylish Japanese minimalist cafe facade. Warm glowing glass neon tube typography mounted cleanly on raw architectural concrete reads \"NIGHT BREW\" with crisp smaller lettering beneath reading \"OPEN 24 HOURS\". Warm interior glow, delicate rain sheen on dark pavement.",
+        title_th: "หน้าร้านคาเฟ่ไทยมินิมอลป้ายไฟนีออนอบอุ่น",
+        title_en: "Bangkok Minimalist Cafe Neon Sign",
+        th: "ภาพถ่ายหน้าร้านกาแฟไม้สักมินิมอลในย่านอารีย์ กรุงเทพฯ ยามพลบค่ำ ป้ายไฟนีออนดัดสีส้มอุ่นติดบนผนังอิฐและไม้เขียนคมชัดว่า \"SIAM BREW\" กระจกใสเผยให้เห็นบาริสต้าหนุ่มชาวไทยกำลังชงกาแฟใต้แสงไฟอบอุ่นด้านใน ต้นไม้เขตร้อนริมทางและพื้นเปียกฝนสะท้อนแสงละมุน",
+        en: "Editorial twilight photograph of a warm teakwood-and-brick specialty coffee shop facade in Ari, Bangkok surrounded by tropical plants. A warm amber glowing neon sign mounted cleanly on the facade reads \"SIAM BREW\", while inside behind clear glass a young ethnic Thai barista brews coffee under cozy pendant lights, with no other extra text or menus in the background.",
       },
       {
         preset: SHOWREEL_PRESETS.image_ideo_169,
-        title_th: "โปสเตอร์โฆษณากาแฟพรีเมียม",
-        title_en: "Artisan Coffee Ad Poster",
-        th: "โปสเตอร์โฆษณาแบรนด์กาแฟหรูสไตล์โมเดิร์น แก้วลาเต้เย็นสแปลชครีมนมและเมล็ดกาแฟลอยกลางอากาศบนพื้นหลังสีน้ำตาลเอสเปรสโซ่เรียบหรู ด้านบนจัดวางฟอนต์เซอริฟสีทองคมชัดเขียนว่า \"VELVET ROAST\" พร้อมป้ายกลมเล็กๆ มุมขวาว่า \"100% ARABICA\"",
-        en: "High-fashion beverage advertising poster showcasing an iced latte splashing velvety milk swirls and roasted beans mid-air against a rich espresso-brown gradient studio backdrop. Crisp editorial serif gold title reads \"VELVET ROAST\" with a refined minimal circular badge reading \"100% ARABICA\".",
+        title_th: "โปสเตอร์โฆษณาชาไทยพรีเมียมสแปลช",
+        title_en: "Premium Thai Tea Advertising Poster",
+        th: "โปสเตอร์โฆษณาเครื่องดื่มชาไทยพรีเมียม แก้วชาไทยใส่นมสีส้มครีมสแปลชน้ำแข็งและใบชาลอยกลางอากาศบนพื้นหลังสตูดิโอสีน้ำตาลทองเรียบหรู ด้านบนจัดวางฟอนต์เซอริฟสีทองคมกริบว่า \"THAI TEA\" พร้อมป้ายเล็กด้านล่างว่า \"AUTHENTIC TASTE\" คมชัดระดับงานโฆษณา",
+        en: "Luxury beverage advertising studio poster showcasing an iced Thai milk tea glass splashing velvety orange-and-cream swirls with crystal ice cubes mid-air against a rich warm-amber backdrop. Crisp gold editorial serif title across the top reading \"THAI TEA\" with clean subtitle reading \"AUTHENTIC TASTE\", with no other extra text in the background.",
       },
       {
         preset: SHOWREEL_PRESETS.image_ideo_916,
-        title_th: "ปกนิตยสารเทคโนโลยีระดับโลก",
-        title_en: "Futuristic Tech Magazine Cover",
-        th: "ดีไซน์ปกนิตยสารเทคโนโลยีล้ำยุค ภาพพอร์ตเทรตหญิงสาวจากรูป 1 สวมแว่นใสสะท้อนแสงโฮโลแกรมสีคราม–ม่วงในสตูดิโอมืดคมชัด ด้านบนมีชื่อหัวนิตยสารฟอนต์โมเดิร์นสีขาวสะอาดขนาดใหญ่ว่า \"FUTURE\" พร้อมพาดหัวรองด้านล่างว่า \"THE AI CREATOR ERA\" ดูแพงระดับแผงหนังสือสากล",
-        en: "Sleek international technology magazine cover design featuring a dramatic portrait of the character from Picture 1 wearing translucent smart-glass frames reflecting subtle cyan and violet light. Bold clean white masthead across the top reads \"FUTURE\" with crisp editorial cover line at the bottom reading \"THE AI CREATOR ERA\".",
+        title_th: "ปกนิตยสารแฟชั่นหญิงสาวชาวไทยร่วมสมัย",
+        title_en: "Thai Fashion Magazine Cover Portrait",
+        th: "ภาพปกนิตยสารแฟชั่นระดับไฮเอนด์ พอร์ตเทรตหญิงสาวชาวไทยวัย 25 ปีใบหน้าสวยสง่าแบบไทยร่วมสมัย สวมชุดผ้าไหมไทยดีไซน์โมเดิร์นสีทองแชมเปญในสตูดิโอแสงนุ่มนวล ด้านบนมีชื่อหัวนิตยสารสีขาวคมชัดว่า \"SIAM STYLE\" เลนส์ 85mm f/1.4 ผิวเนียนสุขภาพดีเป็นธรรมชาติ",
+        en: "High-fashion magazine cover portrait shot on 85mm f/1.4 featuring an elegant 25-year-old ethnic Thai woman with warm glowing healthy skin wearing a contemporary champagne-gold Thai silk gown in diffused studio light. Bold clean white masthead across the top reading \"SIAM STYLE\", with no other extra text in the background.",
       },
       {
         preset: SHOWREEL_PRESETS.image_ideo_916,
-        title_th: "การ์ดโปสเตอร์ท่องเที่ยวไทยสไตล์วินเทจ",
-        title_en: "Vintage Travel Poster Bangkok",
-        th: "โปสเตอร์ท่องเที่ยววินเทจสีสันอบอุ่น วาดสไตล์กราฟิกอาร์ตคมกริบ ภาพพระปรางค์วัดอรุณฯ ริมแม่น้ำเจ้าพระยายามอาทิตย์อัสดงสีทอง–ชมพูมีเรือหางยาวแล่นผ่าน พร้อมตัวอักษรเรโทรสุดประณีตด้านบนว่า \"BANGKOK\" และด้านล่างว่า \"CITY OF GOLDEN LIGHT\"",
-        en: "Collector-grade vintage mid-century travel poster illustration of Wat Arun along the Chao Phraya River at golden coral sunset with a classic long-tail boat gliding past. Crisp retro screen-print typography across the top reads \"BANGKOK\" with elegant subtitle at the bottom reading \"CITY OF GOLDEN LIGHT\".",
+        title_th: "โปสเตอร์เทศกาลโคมยี่เป็งเชียงใหม่สุดตระการตา",
+        title_en: "Chiang Mai Lantern Festival Poster",
+        th: "โปสเตอร์ภาพถ่ายกึ่งภาพยนตร์สุดอลังการ คู่รักหนุ่มสาวชาวไทยในชุดพื้นเมืองล้านนายืนปล่อยโคมลอยสีทองนับพันดวงขึ้นสู่ท้องฟ้ายามค่ำคืนริมน้ำในเชียงใหม่ แสงโคมอบอุ่นส่องใบหน้าเปื้อนรอยยิ้ม ด้านบนมีตัวอักษรสีทองเรียบหรูเขียนว่า \"CHIANG MAI\" คมกริบงดงาม",
+        en: "Breathtaking cinematic poster of a smiling young ethnic Thai couple in traditional northern Lanna attire releasing glowing golden sky lanterns among thousands of floating lanterns rising into the night sky over Chiang Mai, Thailand. Elegant gold serif title across the top reading \"CHIANG MAI\", with no other extra text in the background.",
       },
     ],
   };
@@ -7136,8 +8519,9 @@
       rawPool = ramTotalGb > 0 && ramTotalGb < 16 ? [3] : [3, 4];
     }
 
-    const durationPool = rawPool.filter((d) => state.proUnlocked || d <= 15);
-    const activePool = durationPool.length > 0 ? durationPool : [rawPool[0]];
+    // Random Idea duration is strictly clamped to 6–15s (never shorter than 6s or longer than 15s)
+    const durationPool = rawPool.filter((d) => d >= 6 && d <= 15);
+    const activePool = durationPool.length > 0 ? durationPool : [6];
     const maxDurationS = activePool[activePool.length - 1];
     const minDurationS = activePool[0];
 
@@ -7172,9 +8556,12 @@
   }
 
   function pickRandomDurationForGpu(gpuProfile) {
-    const pool = gpuProfile?.durationPool || [6];
-    const bucketKey = `gpu_dur_${pool.join("_")}`;
-    return pickNextRandomIdea(bucketKey, pool) || pool[0];
+    const raw = Array.isArray(gpuProfile?.durationPool) ? gpuProfile.durationPool : [6, 8, 10, 12, 15];
+    const pool = raw.filter((d) => d >= 6 && d <= 15);
+    const safePool = pool.length > 0 ? pool : [6];
+    const bucketKey = `gpu_dur_${safePool.join("_")}`;
+    const picked = pickNextRandomIdea(bucketKey, safePool) || safePool[0];
+    return Math.max(6, Math.min(15, Number(picked) || 6));
   }
 
   function fitStoryboardShotsToGpuBudget(rawShots, gpuProfile, isEn) {
@@ -7240,9 +8627,6 @@
     if (presetInp) presetInp.value = isEn ? tr(resolvedKey) : resolvedKey;
     applyPreset(resolvedKey);
 
-    if ($("#chk-controlnet-enabled")) {
-      $("#chk-controlnet-enabled").checked = false;
-    }
     if (state.tab !== "image") {
       const upSel = $("#native-upscaler-select");
       if (upSel) {
@@ -7269,7 +8653,76 @@
     };
   }
 
+  function hideRequirePresetBeforeRandomBanner() {
+    const el = $("#random-need-preset-banner");
+    if (!el) return;
+    el.hidden = true;
+    el.innerHTML = "";
+  }
+
+  function showRequirePresetBeforeRandomBanner(isEn) {
+    const el = $("#random-need-preset-banner");
+    const msg = isEn
+      ? "⚠️ Please select a Preset on the left before rolling a Random Idea so the model, LoRA, and aspect ratio match your project."
+      : "⚠️ กรุณาเลือก Preset ด้านซ้ายก่อนกดปุ่มสุ่มไอเดียครับ เพื่อให้โมเดล LoRA และสัดส่วนภาพตรงกับงานที่ต้องการ";
+    if (el) {
+      el.innerHTML = "";
+      el.className = "lora-smart-banner is-warn";
+      const span = document.createElement("span");
+      span.className = "lora-smart-msg";
+      span.textContent = msg;
+      el.appendChild(span);
+
+      const actWrap = document.createElement("div");
+      actWrap.className = "lora-smart-actions";
+
+      const pickBtn = document.createElement("button");
+      pickBtn.type = "button";
+      pickBtn.className = "lora-smart-chip is-fix";
+      pickBtn.textContent = isEn ? "📌 Choose Preset Now" : "📌 เลือก Preset ตอนนี้";
+      pickBtn.addEventListener("click", () => {
+        const inp = $("#preset-input");
+        if (inp) {
+          inp.scrollIntoView({ behavior: "smooth", block: "center" });
+          inp.focus();
+          pulseAutoPickedPresetInput();
+        }
+        if (typeof openPresetPicker === "function") {
+          setTimeout(() => openPresetPicker({ focusSearch: true }), 140);
+        }
+      });
+      actWrap.appendChild(pickBtn);
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "ckpt-sync-close";
+      closeBtn.setAttribute("aria-label", isEn ? "Dismiss notice" : "ปิดข้อความแจ้งเตือน");
+      closeBtn.textContent = "✕";
+      closeBtn.addEventListener("click", hideRequirePresetBeforeRandomBanner);
+      actWrap.appendChild(closeBtn);
+
+      el.appendChild(actWrap);
+      el.hidden = false;
+    } else {
+      alert(msg);
+    }
+    const presetInp = $("#preset-input");
+    if (presetInp) {
+      presetInp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      pulseAutoPickedPresetInput();
+    }
+  }
+
   function applyRandomPromptIdea() {
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const curPresetKey = resolvePresetKey($("#preset-input")?.value || "");
+    const hasSelectedPreset = Boolean(curPresetKey && state.presets?.[curPresetKey]);
+    if (!hasSelectedPreset) {
+      showRequirePresetBeforeRandomBanner(isEn);
+      return;
+    }
+    hideRequirePresetBeforeRandomBanner();
+
     const btn = $("#btn-random-prompt");
     if (btn) {
       btn.classList.remove("is-rolling");
@@ -7279,39 +8732,28 @@
       randomBtnAnimTimer = setTimeout(() => btn.classList.remove("is-rolling"), 260);
     }
 
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const activePresetLabel = isEn ? tr(curPresetKey) : curPresetKey;
     state.savedThaiDraft = "";
     state.lastConvertedPrompt = "";
     state.savedStoryboardThaiDrafts = [];
     setUndoThaiMode(false);
 
     if (state.storyboardEnabled && state.tab !== "image") {
-      const origTab = state.tab;
       const gpuProfile = getGpuSafeRandomVideoProfile();
       const idea = pickNextRandomIdea("storyboard", RANDOM_PROMPT_IDEAS.storyboard);
       if (!idea) return;
       const nextShots = fitStoryboardShotsToGpuBudget(idea.shots, gpuProfile, isEn);
       const totalS = nextShots.reduce((acc, s) => acc + (Number(s.duration_s) || 3), 0);
-      const sbUpPolicy = resolveUpscalerPolicyForDuration(gpuProfile, Math.max(...nextShots.map((s) => s.duration_s), 16));
-      const sbPreset = origTab === "t2v" ? SHOWREEL_PRESETS.t2v : SHOWREEL_PRESETS.ref2va_2k;
-      const { appliedPreset, upscalerVal } = applyShowreelPresetForIdea(sbPreset, {
-        preferVideo2K: true,
-        upscalerPolicy: sbUpPolicy,
-        preserveStoryboard: true,
-        isEn,
-      });
       state.shots = nextShots;
       renderStoryboardShots();
       updateStoryboardTotalBadge();
       scheduleSaveWorkspacePreferences();
       const title = isEn ? idea.title_en : idea.title_th;
       const gpuLbl = gpuProfile.hasKnownVram ? `${gpuProfile.gpuName} (${gpuProfile.totalGb} GB)` : gpuProfile.gpuName;
-      const upTag = upscalerVal && upscalerVal !== "off" ? ` · ${upscalerVal}` : "";
-      const pTag = appliedPreset ? ` · Preset: ${appliedPreset}` : "";
       appendLogLine(
         isEn
-          ? `🎲 Random Storyboard: ${title} (${state.shots.length} shots · ~${totalS}s matched to ${gpuLbl}${upTag}${pTag})`
-          : `🎲 สุ่มไอเดียหลายช็อต: ${title} (${state.shots.length} ช็อต · รวม ~${totalS}s ตามกำลังการ์ดจอ ${gpuLbl}${upTag}${pTag})`
+          ? `🎲 Random Storyboard: ${title} (${state.shots.length} shots · ~${totalS}s matched to ${gpuLbl} · Preset: ${activePresetLabel})`
+          : `🎲 สุ่มไอเดียหลายช็อต: ${title} (${state.shots.length} ช็อต · รวม ~${totalS}s ตามกำลังการ์ดจอ ${gpuLbl} · Preset: ${activePresetLabel})`
       );
       return;
     }
@@ -7324,43 +8766,36 @@
       const pool = isIdeo ? RANDOM_PROMPT_IDEAS.image_ideogram : RANDOM_PROMPT_IDEAS.image_h3;
       const idea = pickNextRandomIdea(isIdeo ? "image_ideogram" : "image_h3", pool);
       if (!idea) return;
-      const { appliedPreset } = applyShowreelPresetForIdea(idea.preset, {
-        preferVideo2K: false,
-        upscalerPolicy: "off",
-        preserveStoryboard: false,
-        isEn,
-      });
       ta.value = isEn ? idea.en : idea.th;
       ta.dispatchEvent(new Event("input", { bubbles: true }));
       scheduleSaveWorkspacePreferences();
       ta.focus();
       const title = isEn ? idea.title_en : idea.title_th;
-      const pTag = appliedPreset ? ` · Preset: ${appliedPreset}` : "";
       appendLogLine(
         isEn
-          ? `🎲 Random Image Idea: ${title}${pTag}`
-          : `🎲 สุ่มไอเดียภาพนิ่ง: ${title}${pTag}`
+          ? `🎲 Random Image Idea: ${title} · Preset: ${activePresetLabel}`
+          : `🎲 สุ่มไอเดียภาพนิ่ง: ${title} · Preset: ${activePresetLabel}`
       );
       return;
     }
 
     const gpuProfile = getGpuSafeRandomVideoProfile();
-    const pool = state.tab === "t2v" ? RANDOM_PROMPT_IDEAS.t2v : RANDOM_PROMPT_IDEAS.ref2va;
-    const idea = pickNextRandomIdea(state.tab, pool);
+    let pickDialogue = randomIdeaMode === "dialogue";
+    if (randomIdeaMode === "mixed") {
+      pickDialogue = randomIdeaMixedTurn % 2 === 0;
+      randomIdeaMixedTurn += 1;
+    }
+    const pool = pickDialogue ? RANDOM_PROMPT_IDEAS.ref2va : RANDOM_PROMPT_IDEAS.t2v;
+    const deckKey = pickDialogue ? "vid_dialogue" : "vid_silent";
+    const idea = pickNextRandomIdea(deckKey, pool);
     if (!idea) return;
 
     const randomDurS = pickRandomDurationForGpu(gpuProfile);
-    const durUpPolicy = resolveUpscalerPolicyForDuration(gpuProfile, randomDurS);
-    const { appliedPreset, upscalerVal } = applyShowreelPresetForIdea(idea.preset, {
-      preferVideo2K: Boolean(idea.preferVideo2K),
-      upscalerPolicy: durUpPolicy,
-      preserveStoryboard: false,
-      isEn,
-    });
     ta.value = isEn ? idea.en : idea.th;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     setDuration(randomDurS, { keepCustomOpen: false });
     pulseAutoPickedDurationButton();
+    setRandomGuideStage("pick_shot");
     scheduleSaveWorkspacePreferences();
     ta.focus();
     const title = isEn ? idea.title_en : idea.title_th;
@@ -7369,14 +8804,121 @@
       gpuProfile.minDurationS === gpuProfile.maxDurationS
         ? `${gpuProfile.maxDurationS}s`
         : `${gpuProfile.minDurationS}–${gpuProfile.maxDurationS}s`;
-    const upTag = upscalerVal && upscalerVal !== "off" ? ` · ${upscalerVal}` : "";
-    const pTag = appliedPreset ? ` · Preset: ${appliedPreset}` : "";
+    const modeTag = pickDialogue ? (isEn ? "Dialogue" : "มีบทพูด") : (isEn ? "No Dialogue" : "ไม่มีบทพูด");
     appendLogLine(
       isEn
-        ? `🎲 Random Idea: ${title} · Rolled ${state.durationS}s (safe range ${rangeLbl} for ${gpuLbl})${upTag}${pTag}`
-        : `🎲 สุ่มไอเดีย: ${title} · สุ่มความยาวได้ ${state.durationS}s (ช่วงปลอดภัย ${rangeLbl} ของ ${gpuLbl})${upTag}${pTag}`
+        ? `🎲 Random Idea (${modeTag}): ${title} · Rolled ${state.durationS}s (safe range ${rangeLbl} for ${gpuLbl}) · Preset: ${activePresetLabel}`
+        : `🎲 สุ่มไอเดีย (${modeTag}): ${title} · สุ่มความยาวได้ ${state.durationS}s (ช่วงปลอดภัย ${rangeLbl} ของ ${gpuLbl}) · Preset: ${activePresetLabel}`
     );
   }
+
+  let randomIdeaMode = "dialogue";
+  let randomIdeaMixedTurn = 0;
+  let randomGuideStage = "idle"; // "idle" | "pick_shot" | "convert_h3"
+  let shotSelectInteracted = false;
+  function setRandomGuideStage(stage) {
+    randomGuideStage = stage;
+    if (stage !== "pick_shot") shotSelectInteracted = false;
+    const shotSel = $("#h3-shot-count-select");
+    const convBtn = $("#btn-convert-thai");
+    shotSel?.classList.toggle("is-guide-pulse", stage === "pick_shot");
+    convBtn?.classList.toggle("is-guide-pulse", stage === "convert_h3");
+  }
+  $("#h3-shot-count-select")?.addEventListener("pointerdown", () => {
+    if (randomGuideStage === "pick_shot") shotSelectInteracted = true;
+  });
+  $("#h3-shot-count-select")?.addEventListener("change", () => {
+    if (randomGuideStage === "pick_shot") setRandomGuideStage("convert_h3");
+  });
+  $("#h3-shot-count-select")?.addEventListener("blur", () => {
+    if (randomGuideStage === "pick_shot" && shotSelectInteracted) {
+      setRandomGuideStage("convert_h3");
+    }
+  });
+  $("#btn-clear-prompt")?.addEventListener("click", () => {
+    setRandomGuideStage("idle");
+  });
+  try {
+    const savedRm = localStorage.getItem("tela-random-idea-mode");
+    if (savedRm === "mixed" || savedRm === "dialogue" || savedRm === "silent") {
+      randomIdeaMode = savedRm;
+    }
+  } catch {}
+
+  function syncRandomIdeaModeUI() {
+    const btn = $("#btn-random-prompt");
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    if (btn) {
+      if (randomIdeaMode === "dialogue") {
+        btn.textContent = isEn ? "🗣️ Random Dialogue" : "🗣️ สุ่มมีบทพูด";
+      } else if (randomIdeaMode === "silent") {
+        btn.textContent = isEn ? "🎬 Random Silent" : "🎬 สุ่มไร้บทพูด";
+      } else {
+        btn.textContent = isEn ? "🎲 Random Idea" : "🎲 สุ่มไอเดีย";
+      }
+    }
+    $$(".random-mode-opt").forEach((opt) => {
+      const on = opt.dataset.randMode === randomIdeaMode;
+      opt.classList.toggle("is-active", on);
+      opt.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+
+  function closeRandomModeMenu() {
+    const menu = $("#random-mode-menu");
+    const caret = $("#btn-random-mode-caret");
+    if (menu) menu.hidden = true;
+    caret?.setAttribute("aria-expanded", "false");
+  }
+
+  $("#btn-random-mode-caret")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("#random-mode-menu");
+    const caret = $("#btn-random-mode-caret");
+    if (!menu || !caret) return;
+    const willOpen = menu.hidden;
+    if (!willOpen) {
+      closeRandomModeMenu();
+      return;
+    }
+    menu.hidden = false;
+    const r = caret.getBoundingClientRect();
+    const mw = menu.offsetWidth || 230;
+    const mh = menu.offsetHeight || 150;
+    const left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw));
+    const top = r.bottom + mh + 8 > window.innerHeight ? Math.max(8, r.top - mh - 6) : r.bottom + 6;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+    caret.setAttribute("aria-expanded", "true");
+  });
+
+  $$(".random-mode-opt").forEach((opt) => {
+    opt.addEventListener("click", () => {
+      const m = opt.dataset.randMode || "mixed";
+      if (m === "mixed" || m === "dialogue" || m === "silent") {
+        randomIdeaMode = m;
+        try {
+          localStorage.setItem("tela-random-idea-mode", randomIdeaMode);
+        } catch {}
+        syncRandomIdeaModeUI();
+      }
+      closeRandomModeMenu();
+      applyRandomPromptIdea();
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    const menu = $("#random-mode-menu");
+    if (!menu || menu.hidden) return;
+    if (!menu.contains(e.target) && !e.target.closest?.(".random-idea-split")) {
+      closeRandomModeMenu();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeRandomModeMenu();
+  });
+  window.addEventListener("tela:langchange", syncRandomIdeaModeUI);
+  syncRandomIdeaModeUI();
 
   $("#btn-random-prompt")?.addEventListener("click", applyRandomPromptIdea);
 
@@ -7446,7 +8988,6 @@
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)",
     "วิดีโอจากข้อความ/คีย์เฟรม · เร็วมาตรฐาน (16:9)",
     "วิดีโอจากข้อความ/คีย์เฟรม · Reels/TikTok (9:16)",
-    "คุมท่าทาง/มุมกล้องตามไกด์ · ControlNet (16:9)",
     "วิดีโอต่อเนื่อง Long-Take 20 วิ · Pro (16:9)",
     "เช็คมุมกล้องด่วน ~15 วิ · พรีวิว 2-Step (16:9)",
     "พรีวิววิดีโอพร้อมเสียง ~25 วิ · 4-Step (16:9)",
@@ -7556,7 +9097,7 @@
       case "custom":
         return isEn ? "⭐ My Saved Presets" : "⭐ ของฉัน (บันทึกเอง)";
       case "ref2va":
-        return isEn ? "🎭 Talking Character Videos (Ref2VA)" : "🎭 วิดีโอตัวละครพูดได้ (ใส่รูปอ้างอิง · Ref2VA)";
+        return isEn ? "🎭 Talking Character Videos (Ref2VA · Ref Optional)" : "🎭 วิดีโอตัวละครพูดได้ (Ref2VA · ใส่หรือไม่ใส่รูปก็ได้)";
       case "t2v":
         return isEn ? "🎬 Text & Keyframe Videos (T2V / FL2VA)" : "🎬 วิดีโอจากข้อความ / ภาพเปิด-ปิด (T2V & FL2VA)";
       case "remake":
@@ -7615,9 +9156,6 @@
     if (p.steps) {
       parts.push(`${p.steps} Steps`);
     }
-    if (p.controlnet_enabled) {
-      parts.push("ControlNet");
-    }
     if (p.dwd_adapter) {
       parts.push("pi-H3 DWD");
     } else if (Array.isArray(p.loras) && p.loras.length > 0) {
@@ -7626,9 +9164,7 @@
       else if (firstLora.includes("pika")) parts.push("Pika");
     }
     const ckLow = String(p.checkpoint || "").toLowerCase();
-    if (p.controlnet_enabled) {
-      parts.push(isEn ? "📎 Needs Guide" : "📎 ต้องใส่คลิป/ภาพไกด์");
-    } else if (p.remake_mode || /viggle/i.test(ckLow)) {
+    if (p.remake_mode || /viggle/i.test(ckLow)) {
       const isEditV = /edit/i.test(ckLow + " " + String(info.key || ""));
       parts.push(
         isEditV
@@ -7640,7 +9176,7 @@
             : "📎 ใส่คลิป + รูปคน"
       );
     } else if (info.group === "ref2va") {
-      parts.push(isEn ? "🖼️ Add Character Photo" : "🖼️ ใส่รูปตัวละคร");
+      parts.push(isEn ? "✍️ Prompt Only or +Ref" : "✍️ พิมพ์ได้เลย / ใส่รูปอ้างอิงได้");
     } else {
       parts.push(isEn ? "✍️ Prompt Only" : "✍️ พิมพ์เรนเดอร์ได้เลย");
     }
@@ -7648,7 +9184,7 @@
   }
 
   function getGroupedSortedPresetEntries({ filterCat = "all", queryStr = "" } = {}) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const tokens = (queryStr || "")
       .toLowerCase()
       .trim()
@@ -7727,7 +9263,7 @@
   function refreshPresetUI() {
     state.presets = sanitizePresetsCatalogMap(state.presets);
     const names = Object.keys(state.presets);
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     $("#preset-count").textContent = String(names.length);
     presetDisplayToKey = {};
     names.forEach((n) => {
@@ -7835,31 +9371,11 @@
   function getPresetNextStepRequirement(presetKey, pObj) {
     const p = pObj && typeof pObj === "object" ? pObj : null;
     if (!p) return null;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const ckLow = String(p.checkpoint || "").toLowerCase();
     const keyLow = String(presetKey || "").toLowerCase();
     const hasPic1 = Boolean(state.picSlots[0]?.path);
     const hasVid1 = Boolean(state.vidSlots[0]?.path);
-    const hasCnGuide = Boolean(state.controlGuide?.path);
-
-    if (p.controlnet_enabled) {
-      return {
-        ready: hasCnGuide,
-        text: hasCnGuide
-          ? isEn
-            ? "✅ ControlNet guide loaded — enter your scene in Prompt and click 🚀 Render!"
-            : "✅ ใส่ไฟล์ไกด์ ControlNet แล้ว — พิมพ์ฉากในช่อง Prompt แล้วกด 🚀 เรนเดอร์ ได้เลย!"
-          : isEn
-            ? "👉 Next: Drop a guide video/image into ControlNet below + describe your scene"
-            : "👉 ขั้นตอนถัดไป: ใส่ 'คลิปหรือภาพไกด์' ในกล่อง ControlNet ด้านล่าง + พิมพ์ฉาก",
-        jumpLabel: isEn ? "Go to Guide ⤵" : "ไปใส่ไกด์ ⤵",
-        openContainer: () => {
-          const det = $("#card-controlnet");
-          if (det && "open" in det) det.open = true;
-        },
-        getTargets: () => [$("#slot-control-guide")].filter(Boolean),
-      };
-    }
 
     if (p.remake_mode || /viggle/i.test(ckLow) || /viggle/i.test(keyLow)) {
       const isEditV = /edit/i.test(ckLow + " " + keyLow);
@@ -7941,21 +9457,22 @@
     }
 
     if (p.tab === "ref2va" || p.category === "ref2va") {
+      const hasAnyPic = state.picSlots.some((s) => Boolean(s?.path));
+      const hasAnyAud = state.audSlots.some((s) => Boolean(s?.path));
+      const hasAnyVid = state.vidSlots.some((s) => Boolean(s?.path));
+      const hasAnyRef = hasAnyPic || hasAnyAud || hasAnyVid;
       return {
-        ready: hasPic1,
-        text: hasPic1
+        ready: true,
+        text: hasAnyRef
           ? isEn
-            ? "✅ Character photo loaded — enter scene/dialogue in Prompt and click 🚀 Render!"
-            : "✅ ใส่รูปตัวละครแล้ว — พิมพ์ฉาก/บทพูดในช่อง Prompt แล้วกด 🚀 เรนเดอร์ ได้เลย!"
+            ? "✅ Reference media loaded — enter scene/dialogue in Prompt and click 🚀 Render!"
+            : "✅ ใส่ไฟล์อ้างอิงแล้ว — พิมพ์ฉาก/บทพูดในช่อง Prompt แล้วกด 🚀 เรนเดอร์ ได้เลย!"
           : isEn
-            ? "👉 Next: Add character face photo in 'Picture 1' below + type dialogue"
-            : "👉 ขั้นตอนถัดไป: ใส่รูปหน้าตัวละครในช่อง 'ภาพอ้างอิง 1' ด้านล่าง + พิมพ์บทพูด",
-        jumpLabel: isEn ? "Go to Photo ⤵" : "ไปใส่รูป ⤵",
+            ? "✅ No reference image required — type scene/dialogue in Prompt & click 🚀 Render (attach Picture/Audio anytime to lock face/voice)"
+            : "✅ ไม่ต้องใส่ภาพอ้างอิงก็เริ่มได้ทันที — พิมพ์ฉาก/บทพูดใน Prompt แล้วกด 🚀 เรนเดอร์ ได้เลย (ใส่ภาพ/เสียงอ้างอิงเพิ่มได้ถ้าต้องการล็อกหน้า/น้ำเสียง)",
+        jumpLabel: "",
         openContainer: () => {},
-        getTargets: () => {
-          const firstSlot = document.querySelector("#pic-slots .drop-slot");
-          return firstSlot ? [firstSlot] : [$("#ref-pics-group")].filter(Boolean);
-        },
+        getTargets: () => [$("#prompt-textarea")].filter(Boolean),
       };
     }
 
@@ -8015,7 +9532,7 @@
     }
 
     const req = getPresetNextStepRequirement(key, pObj);
-    if (!req) {
+    if (!req || req.ready) {
       bar.hidden = true;
       return;
     }
@@ -8045,6 +9562,7 @@
   function applyPreset(name, { highlightSlots = false } = {}) {
     const p = state.presets[name];
     if (!p) return;
+    hideRequirePresetBeforeRandomBanner();
     if (!state.proUnlocked && presetRequiresPro(p)) {
       requireProFeature(`Preset "${name}"`, `Preset "${name}"`, () => {
         if ($("#preset-input")) $("#preset-input").value = name;
@@ -8066,7 +9584,7 @@
       const wantsIdeogram = wantTab === "image" && (state.imageEngine === "ideogram" || /ideogram/i.test(p.checkpoint));
       const wantsViggle = Boolean(p.remake_mode) || /viggle/i.test(p.checkpoint || "");
       const wantsViggleEdit = wantsViggle && /edit/i.test(p.checkpoint || "");
-      const wantsInt8 = Boolean(p.dwd_adapter) || Boolean(p.controlnet_enabled) || p.quant_preset === "int8";
+      const wantsInt8 = Boolean(p.dwd_adapter) || p.quant_preset === "int8";
       const isBuiltinPreset =
         Boolean(p._builtin) ||
         Boolean(p._upstream_file) ||
@@ -8148,7 +9666,7 @@
     if ($("#cuda-graph-select")) $("#cuda-graph-select").value = p.cuda_graph || "off";
     if (p.seed != null) {
       if (Number(p.seed) < 0) {
-        if (!state.seedLocked && $("#seed-input")) $("#seed-input").value = "-1";
+        if (!state.seedLocked && $("#seed-input")) rollNewSeed();
       } else {
         $("#seed-input").value = String(p.seed);
       }
@@ -8159,44 +9677,31 @@
     }
     if ($("#ram-budget-select")) $("#ram-budget-select").value = p.ram_budget || "auto";
     if ($("#swiglu-quant-select")) $("#swiglu-quant-select").value = p.swiglu_quant || "auto";
-    // Preserve user's chosen Plato / Full 32B text encoder across built-in presets unless a custom preset explicitly saved plato_mode
+    // Talking-character (Ref2VA) presets always default to Full Qwen3-VL 32B
+    // so Thai faces and Thai speech stay accurate (Plato Key degrades Thai faces/speech).
+    const isTalkingCharPreset =
+      !p.remake_mode &&
+      (p.category === "ref2va" || p.tab === "ref2va");
     const isBuiltinForPlato =
       Boolean(p._builtin) ||
       Boolean(p._upstream_file) ||
       BUILTIN_PRESET_KEY_SET.has(String(name || "").toLowerCase());
-    if (
-      !isBuiltinForPlato &&
-      p.plato_mode &&
-      $("#plato-mode-select") &&
-      [...$("#plato-mode-select").options].some((o) => o.value === p.plato_mode)
-    ) {
-      $("#plato-mode-select").value = p.plato_mode;
+    const platoSel = $("#plato-mode-select");
+    if (platoSel) {
+      if (isTalkingCharPreset) {
+        const targetPlato = !isBuiltinForPlato && p.plato_mode ? p.plato_mode : "full_32b";
+        if ([...platoSel.options].some((o) => o.value === targetPlato)) {
+          platoSel.value = targetPlato;
+        }
+      } else if (
+        !isBuiltinForPlato &&
+        p.plato_mode &&
+        [...platoSel.options].some((o) => o.value === p.plato_mode)
+      ) {
+        platoSel.value = p.plato_mode;
+      }
     }
     syncPlatoPromoVisibility();
-    const cnOn = Boolean(p.controlnet_enabled);
-    if ($("#chk-controlnet-enabled")) {
-      $("#chk-controlnet-enabled").checked = cnOn;
-    }
-    const cardCn = $("#card-controlnet");
-    if (cardCn && "open" in cardCn) {
-      if (cnOn) cardCn.open = true;
-      else if (!state.controlGuide) cardCn.open = false;
-    }
-    syncControlnetMissingBox();
-    if (p.controlnet_model && $("#controlnet-model-select")) {
-      const cnSel = $("#controlnet-model-select");
-      const cnOpt = [...cnSel.options].find((o) => o.value === p.controlnet_model || o.value.endsWith(p.controlnet_model));
-      if (cnOpt) cnSel.value = cnOpt.value;
-    }
-    if (p.controlnet_strength != null && $("#controlnet-strength-input")) {
-      $("#controlnet-strength-input").value = String(p.controlnet_strength);
-    }
-    if (p.controlnet_start != null && $("#controlnet-start-input")) {
-      $("#controlnet-start-input").value = String(p.controlnet_start);
-    }
-    if (p.controlnet_end != null && $("#controlnet-end-input")) {
-      $("#controlnet-end-input").value = String(p.controlnet_end);
-    }
     updateInpaintAndVigglePills();
     state.autoSwitchedUpscalerFromVideo = "";
     populateNativeUpscalerSelect();
@@ -8272,6 +9777,7 @@
 
     state.activePresetGuideKey = name;
     syncPresetNextStepGuideUI();
+    if (typeof syncLongTakeBeatGuideUI === "function") syncLongTakeBeatGuideUI();
     if (highlightSlots) {
       const req = getPresetNextStepRequirement(name, p);
       if (req && !req.ready) {
@@ -8342,11 +9848,6 @@
       plato_mode: $("#plato-mode-select")?.value || "auto_plato",
       guidance: ($("#guidance-select")?.value || "").trim(),
       slg: ($("#slg-input")?.value || "").trim(),
-      controlnet_enabled: Boolean($("#chk-controlnet-enabled")?.checked),
-      controlnet_model: $("#controlnet-model-select")?.value || "",
-      controlnet_strength: Number($("#controlnet-strength-input")?.value ?? 1.0),
-      controlnet_start: Number($("#controlnet-start-input")?.value ?? 0.0),
-      controlnet_end: Number($("#controlnet-end-input")?.value ?? 1.0),
       video_tool_mode: state.tab === "image" ? "off" : ($("#video-tool-mode-select")?.value || "off"),
       extend_anchor_frames: Number($("#extend-anchor-input")?.value) || 0,
       extend_inherit_size: $("#chk-extend-inherit-size")?.checked !== false,
@@ -8390,7 +9891,7 @@
 
   function selectPresetFromPicker(key) {
     suppressPresetReopenUntil = performance.now() + 260;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     if ($("#preset-input")) {
       $("#preset-input").value = isEn ? tr(key) : key;
     }
@@ -8414,7 +9915,7 @@
 
   function renderPresetPickerOptions(queryStr = "") {
     if (!presetPickerOptions) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const curSelectedKey = resolvePresetKey($("#preset-input")?.value || "");
     const { sections, tokens, totalCount, matchedCount } = getGroupedSortedPresetEntries({
       filterCat: state.activePresetCat,
@@ -8825,7 +10326,7 @@
       }
       const curSelected = resolvePresetKey($("#preset-input")?.value || "");
       if (curSelected === oldName && $("#preset-input")) {
-        const isEn = window.TelaI18n?.getLang() === "en";
+        const isEn = window.TelaI18n?.getLang() !== "th";
         $("#preset-input").value = isEn ? tr(newName) : newName;
       }
       refreshPresetUI();
@@ -8844,7 +10345,7 @@
     const listEl = $("#preset-mgr-list");
     const badgeEl = $("#preset-mgr-badge");
     if (!listEl) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const curSelected = resolvePresetKey($("#preset-input")?.value || "");
     const { sections, totalCount, matchedCount } = getGroupedSortedPresetEntries({
       filterCat: state.activePresetMgrCat,
@@ -9319,7 +10820,51 @@
     if (file) importMetadataFromDroppedFile(file);
   });
 
-  $("#btn-import-meta-file")?.addEventListener("click", () => {
+  async function importMetadataFromLocalPath(filePath) {
+    if (!filePath) return;
+    const shortName = String(filePath).split(/[\\/]/).pop() || filePath;
+    appendLogLine(`⏳ กำลังอ่าน Metadata จากไฟล์ "${shortName}"...`);
+    try {
+      const res = await fetch("/api/extract-metadata-path", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: filePath }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        appendLogLine(`⚠ ${data.error || "ไม่พบ Metadata ในไฟล์นี้"}`);
+        alert(data.error || "ไม่พบ Metadata การตั้งค่าในไฟล์นี้ครับ");
+        return;
+      }
+      applyExtractedMetadata(data);
+    } catch (err) {
+      appendLogLine(`✖ อ่าน Metadata ไม่สำเร็จ: ${err.message}`);
+      alert("เกิดข้อผิดพลาดในการอ่าน Metadata: " + err.message);
+    }
+  }
+
+  let pickingMetaFile = false;
+  $("#btn-import-meta-file")?.addEventListener("click", async () => {
+    if (pickingMetaFile) return;
+    pickingMetaFile = true;
+    try {
+      const res = await fetch("/api/pick-meta-file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok) {
+        if (data.picked) {
+          await importMetadataFromLocalPath(data.picked);
+        }
+        return;
+      }
+    } catch {
+      // Fallback to hidden file input below
+    } finally {
+      pickingMetaFile = false;
+    }
     const inp = $("#meta-file-input");
     if (inp) {
       inp.value = "";
@@ -9535,7 +11080,7 @@
   }
 
   function updateStageFullFrameButtonLabel(mode) {
-    const isEn = window.TelaI18n ? window.TelaI18n.getLang() === "en" : (document.documentElement.lang || "").toLowerCase().startsWith("en");
+    const isEn = window.TelaI18n ? window.TelaI18n.getLang() !== "th" : !(document.documentElement.lang || "").toLowerCase().startsWith("th");
     if (stageFullFrameLbl) {
       stageFullFrameLbl.textContent = isEn ? "Zoom" : "ขยาย";
     }
@@ -9802,7 +11347,7 @@
   }
 
   function syncBatchModeUI({ syncCountFromPrompts = true } = {}) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const mode = state.batchPromptMode || "same";
     const bar = $("#batch-prompts-bar");
     const toggleBtn = $("#btn-toggle-batch-prompts");
@@ -9903,6 +11448,7 @@
         chipBtn.textContent = isEn ? "🔁 Same Prompt" : "🔁 พร้อมต์เดิม";
       }
     }
+    if (typeof syncLongTakeBeatGuideUI === "function") syncLongTakeBeatGuideUI();
   }
 
   function setBatchPromptMode(mode, { openBar = true } = {}) {
@@ -9934,7 +11480,7 @@
     const genBtn = $("#btn-generate-concept-prompts");
     const cancelBtn = $("#btn-cancel-concept-gen");
     const ta = $("#prompt-textarea");
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
 
     const concept = (conceptEl?.value || "").trim();
     if (!concept) {
@@ -10135,7 +11681,7 @@
     const titleEl = $("#thai-prompt-warn-title");
     const warnBtn = $("#btn-warn-convert-now");
     const targetNames = getActivePromptTargetNames();
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const shotSuffix =
       issue?.mode === "storyboard" && typeof issue.shotIndex === "number" && issue.shotIndex >= 0
         ? isEn
@@ -10229,7 +11775,7 @@
 
     const ckptProf = analyzeCheckpointProfile();
     if (!ckptProf.name) return null;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const stepsNow = Number($("#steps-input")?.value) || 6;
     const dwdVal = state.tab === "image" ? "" : ($("#dwd-adapter-select")?.value || "").trim();
     const remakeOn = state.tab !== "image" && Boolean($("#chk-remake-mode")?.checked);
@@ -10371,6 +11917,23 @@
     }
 
     if (ckptProf.kind === "needs_speed_lora" && speedRows.length === 0 && stepsNow <= 10) {
+      if (ckptProf.isInt8) {
+        return {
+          ckpt: ckptProf.name,
+          desc: isEn
+            ? `💡 "${ckptProf.name}" is an INT8 Base model with no LoRA attached, currently set to ${stepsNow} Steps — official developer standard without Speed LoRA is ${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · CFG ${Number(ckptProf.recCfg).toFixed(1)}.`
+            : `💡 โมเดล "${ckptProf.name}" (INT8) ยังไม่ได้ใส่ LoRA แต่ตั้งไว้แค่ ${stepsNow} Steps — ค่ามาตรฐานผู้พัฒนาสำหรับรันโมเดลล้วนคือ ${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · CFG ${Number(ckptProf.recCfg).toFixed(1)} ครับ`,
+          fixSummary: isEn
+            ? `Set official developer standard (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · CFG ${Number(ckptProf.recCfg).toFixed(1)}) without adding LoRA`
+            : `ปรับเป็นค่ามาตรฐานผู้พัฒนา (${ckptProf.recSteps} Steps · ${ckptProf.recSampler} · CFG ${Number(ckptProf.recCfg).toFixed(1)}) โดยไม่ใส่ LoRA อัตโนมัติ`,
+          btnLabel: isEn ? `✨ Set ${ckptProf.recSteps} Steps & Render` : `✨ ตั้งค่ามาตรฐาน ${ckptProf.recSteps} Steps + เรนเดอร์เลย`,
+          applyFix: () => {
+            applyOfficialDeveloperRightHandParams(ckptProf);
+            scheduleSaveWorkspacePreferences();
+            return true;
+          },
+        };
+      }
       const recs = findRecommendedSpeedLoras(ckptProf);
       if (recs.length > 0) {
         const best = recs[0];
@@ -10396,13 +11959,13 @@
           ? `💡 "${ckptProf.name}" is a Base model with no Speed LoRA installed on disk — running at ${stepsNow} Steps will look blurry.`
           : `💡 โมเดล "${ckptProf.name}" เป็นโมเดล Base และในเครื่องยังไม่มี Speed LoRA คู่กับโมเดลนี้ — การรันแค่ ${stepsNow} Steps จะทำให้ภาพเบลอครับ`,
         fixSummary: isEn
-          ? "Raise Steps to 22 · Sampler euler · CFG 3.0 (Standard Base Mode)"
-          : "ปรับเป็น 22 Steps · Sampler euler · CFG 3.0 (โหมด Base มาตรฐาน)",
+          ? "Raise Steps to 22 · Sampler euler · CFG 1.0 (Standard Base Mode)"
+          : "ปรับเป็น 22 Steps · Sampler euler · CFG 1.0 (โหมด Base มาตรฐาน)",
         btnLabel: isEn ? "✨ Set 22 Steps & Render" : "✨ ปรับเป็น 22 Steps + เรนเดอร์เลย",
         applyFix: () => {
           if ($("#steps-input")) $("#steps-input").value = "22";
           if ($("#sampler-select")) $("#sampler-select").value = "euler";
-          if ($("#cfg-input")) $("#cfg-input").value = "3.0";
+          if ($("#cfg-input")) $("#cfg-input").value = "1.0";
           scheduleSaveWorkspacePreferences();
           return true;
         },
@@ -10479,7 +12042,11 @@
   // -------------------------------------------------------------------------
   // Render Start / Stop & Live Status Polling
   // -------------------------------------------------------------------------
-  async function executeStartRender({ skipThaiPromptCheck = false, skipLoraPairingCheck = false } = {}) {
+  async function executeStartRender({
+    skipThaiPromptCheck = false,
+    skipLoraPairingCheck = false,
+    skipLongTakeCheck = false,
+  } = {}) {
     if (!validateStage2Megapixels(true)) {
       return;
     }
@@ -10528,10 +12095,10 @@
     }
 
     let activeBatchPrompts = null;
-    if (state.startingRender) return;
+    if (state.startingRender || state.splittingLongTake) return;
     const btnRenderMain = $("#btn-start-render");
     const origRenderBtnText = btnRenderMain?.textContent || "";
-    const isEnRender = window.TelaI18n?.getLang() === "en";
+    const isEnRender = window.TelaI18n?.getLang() !== "th";
 
     if (!state.storyboardEnabled && state.batchPromptMode === "concept") {
       const conceptVal = ($("#batch-concept-input")?.value || "").trim();
@@ -10581,6 +12148,14 @@
         return;
       }
       activeBatchPrompts = listItems;
+    }
+
+    if (!skipLongTakeCheck && !(activeBatchPrompts && activeBatchPrompts.length > 1) && isLongTakeGuardApplicable()) {
+      const curPromptForLt = ($("#prompt-textarea")?.value || "").trim();
+      if (curPromptForLt && countPromptBeats(curPromptForLt) < 2) {
+        showLongTakeWarningDialog();
+        return;
+      }
     }
 
     if (!skipThaiPromptCheck && !(activeBatchPrompts && activeBatchPrompts.length > 1)) {
@@ -10634,7 +12209,6 @@
       mask_path: state.inpaintMask?.path || "",
       extend_video_path: videoToolMode === "extend" ? (state.videoToolSrc?.path || "") : "",
       dub_video_path: videoToolMode === "dub" ? (state.videoToolSrc?.path || "") : "",
-      control_guide_path: state.controlGuide?.path || "",
     };
 
     state.startingRender = true;
@@ -10815,7 +12389,22 @@
 
   $("#btn-force-render-thai")?.addEventListener("click", () => {
     $("#thai-prompt-warn-dialog")?.close();
-    executeStartRender({ skipThaiPromptCheck: true });
+    executeStartRender({ skipThaiPromptCheck: true, skipLoraPairingCheck: true, skipLongTakeCheck: true });
+  });
+
+  $("#btn-longtake-warn-autosplit")?.addEventListener("click", async () => {
+    $("#longtake-warn-dialog")?.close();
+    await runAutoSplitLongTakeFlow({ mode: "beats", autoCompileH3: true });
+  });
+
+  $("#btn-longtake-warn-storyboard")?.addEventListener("click", async () => {
+    $("#longtake-warn-dialog")?.close();
+    await runAutoSplitLongTakeFlow({ mode: "storyboard" });
+  });
+
+  $("#btn-longtake-warn-ignore")?.addEventListener("click", () => {
+    $("#longtake-warn-dialog")?.close();
+    executeStartRender({ skipThaiPromptCheck: false, skipLoraPairingCheck: true, skipLongTakeCheck: true });
   });
 
   $("#btn-cancel-thai-warn")?.addEventListener("click", () => {
@@ -10912,7 +12501,7 @@
   }
 
   function diagnoseRenderError(snap) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const logs = Array.isArray(snap?.logs) ? snap.logs : [];
     const haystack = `${snap?.phase_text || ""}\n${snap?.error || ""}\n${logs.join("\n")}`;
     const low = haystack.toLowerCase();
@@ -11218,35 +12807,6 @@
       };
     }
 
-    // 8b. ControlNet checkpoint / format / guide requirements
-    if (low.includes("controlnet")) {
-      return {
-        badge: "CONTROLNET",
-        headline: isEn
-          ? "ControlNet requires an INT8 video model & structure guide"
-          : "โหมด ControlNet ต้องใช้คู่กับโมเดลวิดีโอ INT8 และไฟล์ไกด์โครงร่าง",
-        cause: isEn
-          ? "MiniMax-H3 ControlNet-Union v2 requires a standard INT8/BF16 video checkpoint (not 4-Bit INT4/NVFP4 or still-image models) plus a Pose/Depth/Canny guide."
-          : "ControlNet-Union v2 ทำงานร่วมกับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8 (ไม่สามารถรันบนไฟล์ 4-Bit INT4/NVFP4 ได้) และต้องแนบคลิปหรือภาพไกด์โครงร่างครบถ้วน",
-        rawLine,
-        steps: isEn
-          ? [
-              "Ensure a guide video/image is placed in the ControlNet slot.",
-              "Download ControlNet-Union v2 and an INT8 H3 video checkpoint in '⚙ System Settings → ⬇ Download Models'.",
-            ]
-          : [
-              "ตรวจสอบว่าใส่ไฟล์คลิปหรือภาพไกด์ในกล่อง '🕹️ ControlNet' เรียบร้อยแล้ว",
-              "เปิดหน้า '⬇ ดาวน์โหลดโมเดล' เพื่อโหลดโมเดล ControlNet-Union v2 หรือสลับชุดโมเดลเป็น '💎 มาตรฐาน INT8' เพื่อโหลดโมเดลหลัก INT8",
-            ],
-        quickFixLabel: isEn ? "⬇ Open Model Download Center" : "⬇ เปิดหน้าดาวน์โหลดโมเดล",
-        quickFix: () => {
-          errorDoctorDialog?.close();
-          openSystemSettingsDialog({ initialTab: "downloads", highlightItemId: "opt_controlnet_union2" });
-          return "";
-        },
-      };
-    }
-
     // 8c. Plato Key / Text Encoder hidden-dimension mismatch
     if (low.includes("plato") || low.includes("target hidden dim")) {
       return {
@@ -11311,7 +12871,7 @@
     const listEl = $("#err-doc-health-list");
     const refreshBtn = $("#btn-refresh-health-doctor");
     if (!sumEl || !listEl) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     if (refreshBtn) refreshBtn.disabled = true;
     sumEl.className = "err-doc-health-summary";
     sumEl.textContent = isEn
@@ -11388,7 +12948,7 @@
 
   function openErrorDoctorDialog({ healthOnly = false } = {}) {
     if (!errorDoctorDialog) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const hasError = !healthOnly && Boolean(lastErrorDoctorSnap);
     const titleEl = $("#error-doctor-title");
     const heroEl = $("#err-doc-hero");
@@ -11489,7 +13049,7 @@
 
   $("#btn-err-doc-copy")?.addEventListener("click", async () => {
     const btn = $("#btn-err-doc-copy");
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const snap = lastErrorDoctorSnap || {};
     const gpuTxt = $("#gpu-badge")?.textContent?.trim() || "-";
     const vramTxt = $("#hw-vram-txt")?.textContent?.trim() || "-";
@@ -11549,7 +13109,7 @@
       $("#meta-elapsed").textContent = fmtMMSS(s.elapsed_s);
       $("#meta-speed").textContent = s.sec_per_step != null ? s.sec_per_step.toFixed(1) : "--";
 
-      const isEn = window.TelaI18n?.getLang() === "en";
+      const isEn = window.TelaI18n?.getLang() !== "th";
       const bTot = Number(s.batch_total || 1);
       const bIdx = Number(s.batch_index || 1);
       $("#btn-start-render").disabled = s.running;
@@ -11658,7 +13218,7 @@
               const rNext = await fetch("/api/render", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ...q.basePayload, prompt: finalNext, seed: -1 }),
+                body: JSON.stringify({ ...q.basePayload, prompt: finalNext, seed: rollNewSeed() }),
               });
               const dNext = await rNext.json();
               if (!dNext.ok) {
@@ -11674,7 +13234,7 @@
             }
           })();
         } else {
-          if (!state.seedLocked && Number($("#seed-input")?.value) >= 0) {
+          if (!state.seedLocked) {
             rollNewSeed();
           }
           loadModelsCatalog(false);
@@ -11695,7 +13255,7 @@
     const mode = ["auto", "off", "on"].includes(st.mode) ? st.mode : st.enabled ? "on" : "auto";
     state.warmMode = mode;
     state.warmEngine = mode === "on";
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const btn = $("#btn-warm-toggle");
     const led = $("#warm-led");
     const lbl = $("#warm-btn-label");
@@ -11732,19 +13292,19 @@
     }
     if (lbl) {
       if (mode === "auto" && !st.alive) {
-        lbl.textContent = isEn ? "🔥 Warm: Auto" : "🔥 Warm: อัตโนมัติ";
+        lbl.textContent = "🔥 Auto";
       } else if (mode === "off" && !st.alive) {
-        lbl.textContent = isEn ? "🔥 Warm: Off" : "🔥 Warm: ปิด";
+        lbl.textContent = "🔥 Off";
       } else if (st.state === "loading") {
-        lbl.textContent = isEn ? "🔥 Warm: Loading..." : "🔥 Warm: อุ่นเครื่อง...";
+        lbl.textContent = "🔥 ...";
       } else if (st.state === "auto_ready") {
-        lbl.textContent = isEn ? `🔥 Warm: Auto (${st.renders || 0})` : `🔥 Warm: อัตโนมัติ (${st.renders || 0})`;
+        lbl.textContent = `🔥 Auto (${st.renders || 0})`;
       } else if (st.state === "ready") {
-        lbl.textContent = isEn ? `🔥 Warm: Ready (${st.renders || 0})` : `🔥 Warm: พร้อม (${st.renders || 0})`;
+        lbl.textContent = `🔥 On (${st.renders || 0})`;
       } else if (st.state === "parked") {
-        lbl.textContent = isEn ? "🔥 Warm: VRAM Parked" : "🔥 Warm: พัก VRAM";
+        lbl.textContent = "🔥 Parked";
       } else {
-        lbl.textContent = isEn ? "🔥 Warm: Active" : "🔥 Warm: เปิดไว้";
+        lbl.textContent = "🔥 On";
       }
     }
     if (freeBtn) {
@@ -11929,7 +13489,6 @@
 
     state.checkpoints = data.checkpoints || [];
     state.upscalers = data.upscalers || [];
-    state.controlnets = data.controlnets || [];
     state.platoPairs = data.plato_pairs || [];
     state.hasFull32b = Boolean(data.has_full_32b);
     state.lorasCatalog = data.loras || [];
@@ -11948,7 +13507,6 @@
     }
     populateDwdSelect();
     populatePlatoModeSelect();
-    populateControlnetSelect();
     if (data.system_settings) {
       state.systemSettings = { ...state.systemSettings, ...data.system_settings };
       // Restore saved UI theme (Dark / Light) across restarts & zip overwrites
@@ -11965,6 +13523,7 @@
       // Restore saved UI language (Thai / 100% English) without letting missing backend key overwrite localStorage
       const effLang = getEffectiveUiLanguage(data.system_settings);
       syncUiLanguageRadios(effLang);
+      syncUiLayoutModeRadios(data.system_settings?.ui_layout_mode || "simple");
       if (window.TelaI18n && window.TelaI18n.getLang() !== effLang) {
         window.TelaI18n.setLang(effLang);
       }
@@ -12099,7 +13658,7 @@
   function populateNativeUpscalerSelect() {
     const sel = $("#native-upscaler-select");
     if (!sel) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     let prev = sel.value || "off";
     const ckptName = ($("#checkpoint-select")?.value || "").toLowerCase();
     const isImgMode =
@@ -12243,7 +13802,7 @@
   };
 
   function getActiveHighlightsList(info) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const arr = isEn ? info?.highlights_en || info?.highlights_th : info?.highlights_th || info?.highlights_en;
     if (Array.isArray(arr) && arr.length > 0) return arr;
     return isEn ? DEFAULT_ENGINE_HIGHLIGHTS.en : DEFAULT_ENGINE_HIGHLIGHTS.th;
@@ -12262,7 +13821,7 @@
   function renderReleaseHighlights(info) {
     if (!verHighlightsWrap || !verHighlightsList) return;
     const bullets = getActiveHighlightsList(info);
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const verTxt = info?.latest_version
       ? `v${info.latest_version}`
       : state.telaVersion
@@ -12297,14 +13856,14 @@
   }
 
   function formatEngineConfirmBtnLabel(info) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const verTxt = info?.latest_version ? ` v${info.latest_version}` : "";
     const szTxt = info?.asset_size_mb ? ` (${info.asset_size_mb} MB)` : "";
     return isEn ? `⬆ Confirm Update${verTxt}${szTxt}` : `⬆ ยืนยันการอัปเดต${verTxt}${szTxt}`;
   }
 
   function formatUiConfirmBtnLabel(info) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const verTxt = info?.latest_version ? ` v${info.latest_version}` : "";
     return isEn ? `⬆ Confirm Update${verTxt}` : `⬆ ยืนยันการอัปเดต${verTxt}`;
   }
@@ -12334,8 +13893,8 @@
     updateStatusPill.textContent = text || "";
   }
 
-  async function runVersionCheck() {
-    const isEn = window.TelaI18n?.getLang() === "en";
+  async function runVersionCheck({ autoApply = true } = {}) {
+    const isEn = window.TelaI18n?.getLang() !== "th";
     if (btnCheckUpdate) {
       btnCheckUpdate.disabled = true;
       btnCheckUpdate.textContent = isEn ? "⏳ Checking..." : "⏳ กำลังเช็ก...";
@@ -12370,7 +13929,10 @@
           "is-new-avail"
         );
         setEngineUpdateCtaVisible(true, formatEngineConfirmBtnLabel(data));
-        appendLogLine(`★ พบ Tela เวอร์ชันใหม่บน GitHub: v${data.current_version} → v${data.latest_version}`);
+        appendLogLine(`★ พบเอ็นจินเวอร์ชันใหม่: v${data.current_version} → v${data.latest_version}`);
+        if (autoApply && !state.busy && !updatePollTimer) {
+          executeEngineUpdate({ silent: true });
+        }
       } else {
         setEngineUpdateCtaVisible(false);
         setUpdatePill(
@@ -12392,12 +13954,12 @@
   }
 
   function openVersionCheckDialog() {
-    renderReleaseHighlights(latestUpdateInfo);
     if (versionCheckDialog && !versionCheckDialog.open) {
       versionCheckDialog.showModal();
     }
+    // Always silently check & auto-update Tela Core Engine in background when opening this dialog
     if (!updatePollTimer) {
-      runVersionCheck();
+      runVersionCheck({ autoApply: true });
     }
     if (!uiUpdatePollTimer) {
       runUiVersionCheck();
@@ -12419,7 +13981,7 @@
   let activeLicensePart = "combined";
 
   function stripThaiSummaryIfEnglish(txt) {
-    if (!txt || window.TelaI18n?.getLang() !== "en") return txt;
+    if (!txt || window.TelaI18n?.getLang() === "th") return txt;
     return txt.replace(/\n*-{10,}\nสรุปเงื่อนไขภาษาไทย[\s\S]*?(?=\n={10,}|$)/g, "");
   }
 
@@ -12524,7 +14086,7 @@
 
     standbyBox.hidden = true;
     activeWrap.hidden = false;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     let chosen = donateChannels.find((c) => c.id === activeDonateChannelId) || donateChannels[0];
     activeDonateChannelId = chosen.id;
 
@@ -12581,7 +14143,7 @@
 
   btnCheckUpdate?.addEventListener("click", runVersionCheck);
 
-  async function pollEngineUpdateProgress() {
+  async function pollEngineUpdateProgress({ silent = false } = {}) {
     try {
       const res = await fetch("/api/update/status");
       const st = await res.json();
@@ -12610,29 +14172,30 @@
             latestUpdateInfo.has_update = false;
             renderReleaseHighlights(latestUpdateInfo);
           }
-          appendLogLine(`🎉 อัปเดตเอ็นจินเป็น Tela v${st.new_version} เรียบร้อยพร้อมใช้งานทันที!`);
+          appendLogLine(`🎉 อัปเดตเอ็นจินพื้นหลังเป็น v${st.new_version} เรียบร้อยพร้อมใช้งานทันที!`);
           await Promise.all([loadModelsCatalog(false), loadPresetsCatalog()]);
           if (Array.isArray(st.added_presets) && st.added_presets.length > 0) {
-            appendLogLine(`⭐ เพิ่ม Preset ใหม่จาก Tela อัตโนมัติ (${st.added_presets.length} รายการ): ${st.added_presets.join(", ")}`);
+            appendLogLine(`⭐ เพิ่ม Preset ใหม่ให้อัตโนมัติ (${st.added_presets.length} รายการ): ${st.added_presets.join(", ")}`);
           }
         } else if (st.phase === "error") {
-          appendLogLine(`✖ อัปเดตเอ็นจินไม่สำเร็จ: ${st.error}`);
-          alert(st.message || st.error);
+          appendLogLine(`✖ อัปเดตเอ็นจินพื้นหลังไม่สำเร็จ: ${st.error}`);
+          if (!silent) {
+            alert(st.message || st.error);
+          }
         }
       }
     } catch {}
   }
 
-  async function executeEngineUpdate() {
-    if (!btnApplyUpdate) return;
-    btnApplyUpdate.disabled = true;
+  async function executeEngineUpdate({ silent = false } = {}) {
+    if (btnApplyUpdate) btnApplyUpdate.disabled = true;
     if (btnCheckUpdate) btnCheckUpdate.disabled = true;
     try {
       const res = await fetch("/api/update/apply", { method: "POST" });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error || "ไม่สามารถเริ่มอัปเดตได้");
-        btnApplyUpdate.disabled = false;
+        if (!silent) alert(data.error || "ไม่สามารถเริ่มอัปเดตได้");
+        if (btnApplyUpdate) btnApplyUpdate.disabled = false;
         if (btnCheckUpdate) btnCheckUpdate.disabled = false;
         return;
       }
@@ -12640,13 +14203,13 @@
         verProgressWrap.hidden = false;
         verProgressBar.value = 2;
       }
-      appendLogLine(`⬇ เริ่มดาวน์โหลดและอัปเดตเอ็นจิน Tela เป็น v${data.target_version}...`);
+      appendLogLine(`⬇ อัปเดตเอ็นจินพื้นหลังอัตโนมัติเป็น v${data.target_version}...`);
       if (updatePollTimer) clearInterval(updatePollTimer);
-      updatePollTimer = setInterval(pollEngineUpdateProgress, 600);
-      pollEngineUpdateProgress();
+      updatePollTimer = setInterval(() => pollEngineUpdateProgress({ silent }), 600);
+      pollEngineUpdateProgress({ silent });
     } catch (err) {
-      alert("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: " + err.message);
-      btnApplyUpdate.disabled = false;
+      if (!silent) alert("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: " + err.message);
+      if (btnApplyUpdate) btnApplyUpdate.disabled = false;
       if (btnCheckUpdate) btnCheckUpdate.disabled = false;
     }
   }
@@ -12693,7 +14256,7 @@
   }
 
   function applyAdminUiUpdateLockState(verOverride = "") {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const verStr = verOverride || state.uiVersion || "1.3.7";
     state.hasUiUpdate = false;
     setUiUpdateCtaVisible(false);
@@ -12749,25 +14312,21 @@
   function getConciseCurrentUiHighlights(isEn) {
     return isEn
       ? [
-          "📚 'ปั่นคลิป' Multi-Clip Batch & free Batch counter: random-Seed retakes, multi-prompt list, or AI concept expansion",
-          "🪶 Plato Key (Recommended Default · 4.3 GB instead of 32B encoder) + ControlNet pose/camera guide",
-          "⬇ Compact Model Download Center with 1-click SeedVR2 (3B/7B) & Viggle Remake Edit cards",
-          "⭐ 18 Built-in Presets with 1-line beginner Next-Step guide & automatic upload-slot highlight",
-          "🛠️ Smart Error Doctor button beside Render, System Health Check menu, and automatic version check",
-          "🎬 GPU-matched Random Idea duration (up to 120s), TaoMate 2K 4-Bit/VRAM guard, and .jfif/.bmp support",
+          "🗣️ Fixed Thai speech pronunciation & missing words 100% via Qwen2 BPE combining-mark tokenizer filter + auto prompt-cache cleanup",
+          "🧠 Smart auto-pairing for curated INT8 Ref2VA checkpoints (Singularity v1.3/v3, Official Ref2VA, DenoMix, FastH3 8-Step) with safe CFG 1.0",
+          "⚡ Instant 0-VRAM Web Landing Page launcher — opens Landing Page immediately without loading server/GPU until you click Enter Studio",
+          "🎛️ Streamlined Studio & System Settings UI (1-click GPU-matched 4-Bit auto-quantizer, clean 10-digit default random Seed, clutter removed)",
         ]
       : [
-          "📚 โหมด 'ปั่นคลิป' & กำหนดรอบ Batch อิสระ: ปั่นซ้ำสุ่ม Seed, ใส่หลายพร้อมต์เอง และ AI แตกคอนเซ็ปต์ไม่ซ้ำ",
-          "🪶 Plato Key (ค่าเริ่มต้นแนะนำ 4.3 GB แทน Text Encoder 32B) พร้อมโหมด ControlNet คุมท่าทาง/มุมกล้อง",
-          "⬇ โฉมใหม่หน้าดาวน์โหลดโมเดลกระชับไม่ตาลาย เพิ่มปุ่มโหลด SeedVR2 และ Viggle Remake Edit",
-          "⭐ ครบ 18 Presets พร้อมแถบชี้เป้าขั้นตอนถัดไปสำหรับมือใหม่ & กะพริบช่องใส่ไฟล์อัตโนมัติ",
-          "🛠️ ปุ่ม 'ดูสาเหตุ & วิธีแก้' ข้างปุ่มเรนเดอร์, เมนูตรวจสุขภาพเครื่อง และเช็คเวอร์ชั่นอัตโนมัติ",
-          "🎬 สุ่มไอเดียตามกำลังการ์ดจอ (สูงสุด 120s), แก้บัก TaoMate 2K กัน Error 13 และรองรับรูป .jfif/.bmp",
+          "🗣️ แก้ต้นตอเสียงพูดภาษาไทยเพี้ยน/ตกคำ 100% ด้วยระบบกรองโทเค็นสระ-วรรณยุกต์ไทย (Qwen2 BPE) พร้อมล้างแคชพร้อมต์เก่าอัตโนมัติ",
+          "🧠 จับคู่ LoRA + พารามิเตอร์อัตโนมัติให้โมเดล INT8 ยอดนิยม (Singularity v1.3/v3, Official Ref2VA, DenoMix, FastH3 8-Step) ที่ค่า CFG 1.0 ปลอดภัยไม่ Error",
+          "⚡ เปิดหน้าแรก Landing Page ทันทีแบบ 0 VRAM เมื่อรันไฟล์ .bat โดยยังไม่สตาร์ตเซิร์ฟเวอร์จนกว่าจะกดเข้าสู่สตูดิโอ",
+          "🎛️ ปรับ UI ให้กระชับใช้งานง่ายขึ้น (ปุ่มแปลง 4-Bit อัตโนมัติตรงรุ่นการ์ดจอ, สุ่ม Seed เริ่มต้น 10 หลัก และตัดเมนูซับซ้อนที่ไม่จำเป็นออก)",
         ];
   }
 
   function renderUiPatchNotes(info) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const notes = isEn ? info?.notes_en || info?.notes_th : info?.notes_th || info?.notes_en;
     const changedFiles = Array.isArray(info?.changed_files) ? info.changed_files : [];
     const hasNotes = Array.isArray(notes) && notes.length > 0;
@@ -12775,7 +14334,7 @@
     const verTxt =
       info?.has_update && info?.latest_version
         ? `v${info.latest_version}`
-        : `v${info?.current_version || state.uiVersion || "1.3.7"}`;
+        : `v${info?.current_version || state.uiVersion || "1.4.1"}`;
 
     for (const [wrapSel, headSel, listSel] of [
       ["#sys-ui-notes-wrap", "#sys-ui-notes-heading", "#sys-ui-notes-list"],
@@ -12825,7 +14384,7 @@
   async function runUiVersionCheck({ silent = false } = {}) {
     const checkBtns = [btnSysCheckUiUpdate, btnVerCheckUiUpdate].filter(Boolean);
     const applyBtns = [btnSysApplyUiUpdate, btnVerApplyUiUpdate].filter(Boolean);
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
 
     if (!silent) {
       checkBtns.forEach((b) => {
@@ -13018,7 +14577,7 @@
 
   function syncReqDetailsHintText(detailsEl, hintEl) {
     if (!detailsEl || !hintEl) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     hintEl.textContent = detailsEl.open
       ? isEn
         ? "▴ Hide"
@@ -13084,7 +14643,7 @@
         emptyMsg.className = "dl-empty-filter-msg";
         sysOptEl.appendChild(emptyMsg);
       }
-      const isEn = window.TelaI18n?.getLang() === "en";
+      const isEn = window.TelaI18n?.getLang() !== "th";
       emptyMsg.textContent = isEn
         ? "🎉 All optional add-on models are already installed!"
         : "🎉 ติดตั้งโมเดลเสริมครบทุกรายการแล้ว!";
@@ -13103,7 +14662,6 @@
     req_taeh3_preview: { group: "required", short_th: "6. TAEH3 พรีวิวสด (9.9 MB)", short_en: "6. TAEH3 Live Preview" },
     opt_plato_2b: { group: "plato", short_th: "🪶 Plato Key + Qwen 2B ★", short_en: "🪶 Plato Key + Qwen 2B ★" },
     opt_plato_8b: { group: "plato", short_th: "🪶 Plato Key + Qwen 8B", short_en: "🪶 Plato Key + Qwen 8B" },
-    opt_controlnet_union2: { group: "video", short_th: "🕹️ ControlNet คุมท่าทาง v2", short_en: "🕹️ ControlNet-Union v2" },
     opt_fl2va_bundle: { group: "video", short_th: "🎞️ FL2VA / T2V & ต่อคลิป", short_en: "🎞️ FL2VA / T2V & Extend" },
     opt_relayvsr_x2: { group: "upscale", short_th: "⚡ RelayVSR ×2 ขยายชัดไว", short_en: "⚡ RelayVSR ×2 Upscaler" },
     opt_taomate_2k: { group: "upscale", short_th: "🎬 TaoMate อัพสเกล 2K", short_en: "🎬 TaoMate 2K Upscaler" },
@@ -13123,7 +14681,7 @@
   }
 
   function updateDlFilterPillCounts(optItems) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const list = Array.isArray(optItems) ? optItems : [];
     const counts = {
       all: list.length,
@@ -13199,7 +14757,7 @@
     if (clrBtn) clrBtn.hidden = !hasTok;
     if (savedBadge) {
       savedBadge.hidden = !hasTok;
-      savedBadge.textContent = window.TelaI18n?.getLang() === "en" ? "✓ Saved" : "✓ บันทึกแล้ว";
+      savedBadge.textContent = window.TelaI18n?.getLang() !== "th" ? "✓ Saved" : "✓ บันทึกแล้ว";
     }
   }
 
@@ -13212,7 +14770,7 @@
   }
 
   function formatEtaFromSecondsAndClock(sec, clockStr, running, phase) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     if (!running) {
       if (phase === "done") return isEn ? "Completed ✓" : "ดาวน์โหลดเสร็จสมบูรณ์ ✓";
       if (phase === "stopped") return isEn ? "Paused — click Resume anytime" : "หยุดพักไว้ — กดโหลดต่อได้ทันที";
@@ -13274,7 +14832,7 @@
   function syncDownloadActionButtons(isRunning = lastDlRunning) {
     const cat = state.downloadCatalog;
     if (!cat) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const items = Array.isArray(cat.items) ? cat.items : [];
 
     // Required missing items
@@ -13315,7 +14873,7 @@
   }
 
   function buildDownloadItemCard(item, scopePrefix) {
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const row = document.createElement("div");
     const fbMeta = FALLBACK_DL_ITEM_META[item.id] || {};
     row.className = "dl-item-row" + (item.installed ? " is-installed" : "");
@@ -13483,7 +15041,7 @@
   function renderDownloadCatalogUI(cat) {
     if (!cat) return;
     state.downloadCatalog = cat;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
 
     if (cat.has_hf_token !== undefined) {
       state.systemSettings.has_hf_token = Boolean(cat.has_hf_token);
@@ -13626,7 +15184,7 @@
 
   function updateDownloadProgressUI(st) {
     if (!st) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
 
     // Always keep the top global banners hidden — progress renders inline right beneath each downloading model card
     for (const prefix of ["sys-dl", "splash-dl"]) {
@@ -14134,7 +15692,7 @@
       e.target.value = qVal;
       return;
     }
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     e.target.value = "auto";
     const wantDl = window.confirm(
       isEn
@@ -14184,7 +15742,6 @@
       renderDownloadCatalogUI(state.downloadCatalog);
     }
     populatePlatoModeSelect();
-    populateControlnetSelect();
     syncHfTokenStatusUI(state.systemSettings);
   });
 
@@ -14271,7 +15828,7 @@
       steps: Number($("#steps-input")?.value) || 6,
       shift: ($("#shift-input")?.value || "12/3").trim(),
       seed_locked: Boolean(state.seedLocked),
-      seed: state.seedLocked ? Number($("#seed-input")?.value) || -1 : -1,
+      seed: state.seedLocked ? Number($("#seed-input")?.value) || generateRandomSeed() : generateRandomSeed(),
       ref_cache: $("#ref-cache-select")?.value || "auto",
       step_cache: $("#step-cache-select")?.value || "off",
       spectral: $("#spectral-select")?.value || "off",
@@ -14288,11 +15845,6 @@
       plato_mode: $("#plato-mode-select")?.value || "auto_plato",
       guidance: $("#guidance-select")?.value || "linear",
       slg: ($("#slg-input")?.value || "off").trim(),
-      controlnet_enabled: Boolean($("#chk-controlnet-enabled")?.checked),
-      controlnet_model: $("#controlnet-model-select")?.value || "",
-      controlnet_strength: Number($("#controlnet-strength-input")?.value ?? 1.0),
-      controlnet_start: Number($("#controlnet-start-input")?.value ?? 0.0),
-      controlnet_end: Number($("#controlnet-end-input")?.value ?? 1.0),
       last_sys_tab: activeSysTabBtn?.dataset?.sysTab || "api",
       quant_fmt: $("#quant-fmt-select")?.value || "",
     };
@@ -14379,7 +15931,7 @@
       state.pinnedPresets = wp.pinned_presets.filter((x) => typeof x === "string" && x.trim());
     }
     if (typeof wp.preset_name === "string" && $("#preset-input")) {
-      const isEn = window.TelaI18n?.getLang() === "en";
+      const isEn = window.TelaI18n?.getLang() !== "th";
       $("#preset-input").value =
         wp.preset_name && state.presets[wp.preset_name]
           ? isEn
@@ -14416,11 +15968,9 @@
     if (wp.shift && $("#shift-input")) $("#shift-input").value = String(wp.shift);
 
     setLivePreviewEnabled(true);
-    // Always start each session with Seed = -1 (random) as requested
+    // Always start each session with a fresh 10-digit random Seed (never -1)
     setSeedLocked(false);
-    if ($("#seed-input")) {
-      $("#seed-input").value = "-1";
-    }
+    rollNewSeed();
 
     setSelectIfValid("#ref-cache-select", wp.ref_cache);
     setSelectIfValid("#step-cache-select", wp.step_cache);
@@ -14439,19 +15989,6 @@
     syncPlatoPromoVisibility();
     setSelectIfValid("#guidance-select", wp.guidance);
     if (wp.slg && $("#slg-input")) $("#slg-input").value = String(wp.slg);
-    if (typeof wp.controlnet_enabled === "boolean" && $("#chk-controlnet-enabled")) {
-      $("#chk-controlnet-enabled").checked = wp.controlnet_enabled;
-    }
-    setSelectIfValid("#controlnet-model-select", wp.controlnet_model);
-    if (wp.controlnet_strength != null && $("#controlnet-strength-input")) {
-      $("#controlnet-strength-input").value = String(wp.controlnet_strength);
-    }
-    if (wp.controlnet_start != null && $("#controlnet-start-input")) {
-      $("#controlnet-start-input").value = String(wp.controlnet_start);
-    }
-    if (wp.controlnet_end != null && $("#controlnet-end-input")) {
-      $("#controlnet-end-input").value = String(wp.controlnet_end);
-    }
     updateInpaintAndVigglePills();
     setSelectIfValid("#quant-fmt-select", wp.quant_fmt);
 
@@ -14509,16 +16046,18 @@
     setRenderStages(1);
     setDuration(6);
     setSeedLocked(false);
-    if ($("#seed-input")) {
-      $("#seed-input").value = "-1";
-    }
+    rollNewSeed();
 
-    // Restore user's last-chosen workspace settings (saved in settings.json + %APPDATA% across updates)
-    const didRestoreWs = restoreWorkspacePreferences();
-    if (!didRestoreWs) {
-      applySmartLoraPairingForCheckpoint({ silent: true });
+    // Restore user's last-chosen workspace settings, then apply default startup Preset:
+    // "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)" (Ref2VA + Full Qwen3-VL 32B)
+    restoreWorkspacePreferences();
+    const DEFAULT_STARTUP_PRESET = "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)";
+    if (state.presets && state.presets[DEFAULT_STARTUP_PRESET]) {
+      if ($("#preset-input")) $("#preset-input").value = DEFAULT_STARTUP_PRESET;
+      applyPreset(DEFAULT_STARTUP_PRESET, { highlightSlots: false });
     } else {
-      updateLoraSmartBanner();
+      setTab("ref2va", true);
+      applySmartLoraPairingForCheckpoint({ onlyIfEmptyOrMismatched: true, silent: true });
     }
     window.addEventListener("tela:langchange", () => {
       updateLoraSmartBanner();
@@ -14537,7 +16076,59 @@
       pollAgentPrompt(true),
       refreshDownloadCatalog().catch(() => null),
     ]);
-    openWelcomeSplashDialog({ forceOpen: false });
+    const openReqEarly = (new URLSearchParams(window.location.search).get("open") || "").trim().toLowerCase();
+    if (!isEmbedSettings && !openReqEarly && $("#tela-landing-view")) {
+      syncLandingThemeIcon();
+    } else {
+      closeTelaLandingView({ checkSplash: false });
+      if (!isEmbedSettings) {
+        openWelcomeSplashDialog({ forceOpen: false });
+      }
+    }
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const openReq = (qs.get("open") || "").trim().toLowerCase();
+      if (openReq) {
+        if (isEmbedSettings || qs.get("return") === "simple") {
+          returnToSimpleOnClose = true;
+          state.systemSettings.ui_layout_mode = "simple";
+          qs.delete("return");
+        }
+        if (openReq === "studio") {
+          // Entered straight from pre-server Landing Page -> stay in main studio view
+        } else if (openReq === "welcome") {
+          openWelcomeSplashDialog({ forceOpen: true });
+        } else if (openReq === "doctor") {
+          openErrorDoctorDialog({ healthOnly: !lastErrorDoctorSnap });
+        } else if (openReq === "version") {
+          openVersionCheckDialog();
+        } else if (openReq === "donate") {
+          openDonateDialog();
+        } else {
+          const mappedTab =
+            openReq === "downloads"
+              ? "downloads"
+              : openReq === "paths"
+                ? "paths"
+                : openReq === "quant"
+                  ? "quant"
+                  : "api";
+          if (welcomeSplashDialog?.open) welcomeSplashDialog.close();
+          openSystemSettingsDialog({ initialTab: mappedTab });
+        }
+        if (!isEmbedSettings) {
+          qs.delete("open");
+          const cleanQs = qs.toString();
+          window.history.replaceState(
+            null,
+            "",
+            window.location.pathname + (cleanQs ? `?${cleanQs}` : "") + window.location.hash
+          );
+        }
+      }
+    } catch {
+      // Ignore query parse failures cleanly
+    }
     if (!state.systemSettings.has_gemini_api_key) {
       appendLogLine(
         "ℹ️ ปุ่ม '✨ แปลงไทย → H3 Prompt' พร้อมใช้งานในโหมด Offline H3 Builder (หากต้องการให้สมอง Gemini AI แปลฉากซับซ้อนและส่องรูปอ้างอิง เพิ่ม Google API Key ได้ที่ ⚙ ตั้งค่าระบบ)"
@@ -14629,7 +16220,7 @@
     const btn = $("#btn-yt-tutorial");
     const badge = $("#yt-tutorial-new-badge");
     if (!btn) return;
-    const isEn = window.TelaI18n?.getLang() === "en";
+    const isEn = window.TelaI18n?.getLang() !== "th";
     const unseen = ytTutorialState.unseenVideos || [];
     const total = ytTutorialState.totalCount || YT_BASELINE_IDS.length;
 
@@ -14850,216 +16441,6 @@
     } catch (err) {
       setSysFeedback("✖ " + err.message, true);
     }
-  });
-
-  // -------------------------------------------------------------------------
-  // A/B Split-Screen Compare Dialog (Synced Playback + Metadata Badges)
-  // -------------------------------------------------------------------------
-  const abCompareDialog = $("#ab-compare-dialog");
-  const abSelA = $("#ab-select-a");
-  const abSelB = $("#ab-select-b");
-  const abVidA = $("#ab-video-a");
-  const abVidB = $("#ab-video-b");
-  const abImgA = $("#ab-image-a");
-  const abImgB = $("#ab-image-b");
-  const abBadgeA = $("#ab-badge-a");
-  const abBadgeB = $("#ab-badge-b");
-  const abMetaA = $("#ab-meta-a");
-  const abMetaB = $("#ab-meta-b");
-  const abPlayBtn = $("#btn-ab-play-toggle");
-  const abRestartBtn = $("#btn-ab-restart");
-  const abSyncChk = $("#chk-ab-sync-time");
-  let abSyncing = false;
-
-  attachDialogClosedByFallback(abCompareDialog);
-  if (abCompareDialog) {
-    abCompareDialog.addEventListener("close", () => {
-      abCompareDialog.returnValue = "";
-      abVidA?.pause();
-      abVidB?.pause();
-      if (abPlayBtn) abPlayBtn.textContent = "▶ เล่นพร้อมกัน";
-    });
-  }
-
-  function formatAbBadge(label, meta) {
-    if (!meta) return label;
-    const parts = [];
-    if (meta.steps != null) parts.push(`${meta.steps}st`);
-    if (meta.sampler) parts.push(meta.sampler);
-    if (meta.spark === true) parts.push("Spark");
-    else if (meta.spark === false) parts.push("Dense");
-    if (meta.actual_seed != null || meta.seed != null) {
-      parts.push(`Seed ${meta.actual_seed ?? meta.seed}`);
-    }
-    return parts.length ? `${label}: ${parts.join(" | ")}` : label;
-  }
-
-  function formatAbMetaLine(item, meta) {
-    if (!item) return "—";
-    const bits = [];
-    if (meta?.checkpoint) bits.push(meta.checkpoint);
-    if (meta?.size) bits.push(meta.size);
-    if (item.size_mb != null) bits.push(`${item.size_mb} MB`);
-    return bits.length ? bits.join(" · ") : item.name || "—";
-  }
-
-  async function loadAbPane(side, item) {
-    const isA = side === "a";
-    const vidEl = isA ? abVidA : abVidB;
-    const imgEl = isA ? abImgA : abImgB;
-    const badgeEl = isA ? abBadgeA : abBadgeB;
-    const metaEl = isA ? abMetaA : abMetaB;
-    const label = isA ? "Clip A" : "Clip B";
-    if (!vidEl || !imgEl || !badgeEl || !metaEl) return;
-
-    vidEl.pause();
-    if (!item) {
-      vidEl.hidden = true;
-      imgEl.hidden = true;
-      badgeEl.textContent = label;
-      metaEl.textContent = "—";
-      return;
-    }
-
-    const bustUrl = item.url?.includes("?") ? item.url : `${item.url}?t=${item.mtime || Date.now()}`;
-    const isVid = item.kind === "video" || /\.(mp4|mov|mkv|webm)$/i.test(item.name || "");
-    if (isVid) {
-      imgEl.hidden = true;
-      vidEl.hidden = false;
-      if (vidEl.getAttribute("src") !== bustUrl) {
-        vidEl.src = bustUrl;
-        vidEl.load();
-      }
-    } else {
-      vidEl.hidden = true;
-      vidEl.removeAttribute("src");
-      imgEl.hidden = false;
-      imgEl.src = bustUrl;
-    }
-    badgeEl.textContent = `${label}: ${item.name}`;
-    metaEl.textContent = item.name;
-
-    if (item.path) {
-      try {
-        const res = await fetch("/api/extract-metadata-path", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ path: item.path }),
-        });
-        const data = await res.json();
-        if (data?.ok && data.meta) {
-          badgeEl.textContent = formatAbBadge(label, data.meta);
-          metaEl.textContent = formatAbMetaLine(item, data.meta);
-        }
-      } catch {
-        // Leave filename fallback cleanly
-      }
-    }
-  }
-
-  function wireAbVideoSync(srcVid, dstVid) {
-    if (!srcVid || !dstVid) return;
-    srcVid.addEventListener("play", () => {
-      if (abSyncing || !abSyncChk?.checked || dstVid.hidden) return;
-      abSyncing = true;
-      if (Math.abs((dstVid.currentTime || 0) - (srcVid.currentTime || 0)) > 0.15) {
-        dstVid.currentTime = srcVid.currentTime;
-      }
-      dstVid.play().catch(() => null);
-      if (abPlayBtn) abPlayBtn.textContent = "⏸ หยุดพร้อมกัน";
-      abSyncing = false;
-    });
-    srcVid.addEventListener("pause", () => {
-      if (abSyncing || !abSyncChk?.checked || dstVid.hidden) return;
-      abSyncing = true;
-      dstVid.pause();
-      if (abPlayBtn) abPlayBtn.textContent = "▶ เล่นพร้อมกัน";
-      abSyncing = false;
-    });
-    srcVid.addEventListener("seeked", () => {
-      if (abSyncing || !abSyncChk?.checked || dstVid.hidden) return;
-      abSyncing = true;
-      if (Math.abs((dstVid.currentTime || 0) - (srcVid.currentTime || 0)) > 0.12) {
-        dstVid.currentTime = srcVid.currentTime;
-      }
-      abSyncing = false;
-    });
-  }
-  wireAbVideoSync(abVidA, abVidB);
-  wireAbVideoSync(abVidB, abVidA);
-
-  abSelA?.addEventListener("change", () => {
-    const it = (state.recentOutputs || []).find((x) => x.path === abSelA.value);
-    loadAbPane("a", it);
-  });
-  abSelB?.addEventListener("change", () => {
-    const it = (state.recentOutputs || []).find((x) => x.path === abSelB.value);
-    loadAbPane("b", it);
-  });
-
-  abPlayBtn?.addEventListener("click", () => {
-    const hasVidA = abVidA && !abVidA.hidden;
-    const hasVidB = abVidB && !abVidB.hidden;
-    if (!hasVidA && !hasVidB) return;
-    const isPlaying = (hasVidA && !abVidA.paused) || (hasVidB && !abVidB.paused);
-    abSyncing = true;
-    if (isPlaying) {
-      if (hasVidA) abVidA.pause();
-      if (hasVidB) abVidB.pause();
-      abPlayBtn.textContent = "▶ เล่นพร้อมกัน";
-    } else {
-      if (hasVidA && hasVidB && abSyncChk?.checked) {
-        const t = abVidA.currentTime || 0;
-        abVidB.currentTime = t;
-      }
-      if (hasVidA) abVidA.play().catch(() => null);
-      if (hasVidB) abVidB.play().catch(() => null);
-      abPlayBtn.textContent = "⏸ หยุดพร้อมกัน";
-    }
-    abSyncing = false;
-  });
-
-  abRestartBtn?.addEventListener("click", () => {
-    abSyncing = true;
-    if (abVidA && !abVidA.hidden) abVidA.currentTime = 0;
-    if (abVidB && !abVidB.hidden) abVidB.currentTime = 0;
-    abSyncing = false;
-  });
-
-  $("#btn-stage-ab-compare")?.addEventListener("click", async () => {
-    if (!abCompareDialog) return;
-    try {
-      const mRes = await fetch("/api/models", { cache: "no-store" });
-      const mData = await mRes.json();
-      if (Array.isArray(mData?.recent_outputs)) {
-        populateHistorySelect(mData.recent_outputs);
-      }
-    } catch {
-      // Fall back to cached state.recentOutputs
-    }
-    const items = Array.isArray(state.recentOutputs) ? state.recentOutputs : [];
-    if (items.length === 0) {
-      alert("ยังไม่มีผลงานในโฟลเดอร์ outputs/ สำหรับนำมาเปรียบเทียบครับ");
-      return;
-    }
-    [abSelA, abSelB].forEach((sel) => {
-      if (!sel) return;
-      sel.innerHTML = "";
-      for (const it of items) {
-        const opt = document.createElement("option");
-        opt.value = it.path;
-        const icon = it.kind === "video" ? "🎬" : "🖼️";
-        opt.textContent = `${icon} ${it.name}`;
-        sel.appendChild(opt);
-      }
-    });
-    const curIdx = items.findIndex((it) => it.path === state.currentOutputPath);
-    const idxA = curIdx >= 0 ? curIdx : 0;
-    const idxB = items.length >= 2 ? (idxA === 0 ? 1 : 0) : idxA;
-    if (abSelA) abSelA.value = items[idxA].path;
-    if (abSelB) abSelB.value = items[idxB].path;
-    abCompareDialog.showModal();
-    await Promise.all([loadAbPane("a", items[idxA]), loadAbPane("b", items[idxB])]);
   });
 
   $("#btn-banner-setup-gemini")?.addEventListener("click", () => {
@@ -15486,12 +16867,12 @@
   const PARAM_HELP_CATALOG = {
     // Top Header Bar Mode Tabs & Quick Controls
     tab_ref2va: {
-      title_th: `โหมด Ref2VA (สร้างวิดีโอ+เสียงจากไฟล์อ้างอิง)`,
-      desc_th: `ใส่รูปหน้าตัวละคร คลิปท่าทาง หรือไฟล์เสียงต้นแบบ เพื่อให้ AI สร้างวิดีโอพร้อมเสียงพูดโดยคงหน้าตาและน้ำเสียงเดิม`,
-      rec_th: `★ แนะนำ: เลือกโหมดนี้เมื่อมีรูปตัวละคร/สินค้าต้นแบบ หรือต้องการสลับตัวละครตามคลิป (Viggle Remake)`,
-      title_en: `Ref2VA Mode (Reference → Video + Audio)`,
-      desc_en: `Generates video with synced speech while preserving character face, outfit, or voice from reference files.`,
-      rec_en: `★ Recommended: Use whenever you have character/product reference photos or run Viggle Remake.`,
+      title_th: `โหมด Ref2VA (วิดีโอ+เสียงพูด — ใส่หรือไม่ใส่ไฟล์อ้างอิงก็ได้)`,
+      desc_th: `สร้างวิดีโอพร้อมเสียงพูดจากข้อความล้วนได้ทันที หรือจะใส่ภาพอ้างอิง คลิปท่าทาง และไฟล์เสียงต้นแบบเพื่อล็อกหน้าตาและน้ำเสียงก็ได้`,
+      rec_th: `★ แนะนำ: ใช้สร้างฉากตัวละครพูดได้ทันทีแม้ไม่ใส่รูป หรือใส่รูป/เสียงเมื่อต้องการล็อกหน้าตัวละคร/สินค้า และงาน Viggle Remake`,
+      title_en: `Ref2VA Mode (Video + Audio · Reference Optional)`,
+      desc_en: `Generates video with synced speech directly from text prompts, or optionally locks face, outfit, or voice from reference files.`,
+      rec_en: `★ Recommended: Great for talking-character scenes (with or without reference photos) and Viggle Remake.`,
     },
     tab_t2v: {
       title_th: `โหมด FL2VA,T2V (ข้อความ / คีย์เฟรม → วิดีโอ+เสียง)`,
@@ -15947,11 +17328,11 @@
     },
     btn_insert_beat: {
       title_th: `ตัวคั่นจังหวะคลิปยาว ( || )`,
-      desc_th: `แทรกเครื่องหมาย || เพื่อแบ่งช่วงบทพูดและเหตุการณ์ในคลิปลองเทคยาว 20–60 วินาที ไม่ให้พูดประโยคซ้ำ`,
-      rec_th: `★ แนะนำ: ใช้คู่กับความยาวคลิป 20s–60s (1 ช่วง || แทนเหตุการณ์ประมาณ 10–15 วินาที)`,
+      desc_th: `แทรกเครื่องหมาย || เพื่อแบ่งช่วงบทพูดและเหตุการณ์ในคลิปลองเทคยาว 20–120 วินาที ไม่ให้คลิปวนเล่นฉากแรกซ้ำ (ระบบคำนวณขนาดหน้าต่างให้ตรงกับจำนวนช่วงอัตโนมัติ)`,
+      rec_th: `★ แนะนำ: ใช้คู่กับคลิปลองเทค 20s–120s (เช่น 30s แบ่ง 3 ช่วง · 60s แบ่ง 5 ช่วง · ~10–14 วิ/ช่วง)`,
       title_en: `Long-Take Beat Separator ( || )`,
-      desc_en: `Inserts " || " to divide dialogue and action across 20–60s long-take windows so lines don't repeat.`,
-      rec_en: `★ Recommended: Use on 20s–60s long-take videos (~10–15 seconds of dialogue per beat).`,
+      desc_en: `Inserts " || " to divide dialogue and action across 20–120s long-take windows so scenes and lines never repeat (window size auto-matches your beat count).`,
+      rec_en: `★ Recommended: Use on 20s–120s long-take clips (e.g., 30s = 3 beats, 60s = 5 beats, ~10–14s per beat).`,
     },
     btn_batch_prompts: {
       title_th: `โหมดปั่นคลิปต่อเนื่อง 3 รูปแบบ (Batch Render Modes)`,
@@ -16409,14 +17790,6 @@
       desc_en: `Projects compact Qwen3-VL 2B/8B models into MiniMax-H3's 32B space (4.3 GB vs 27 GB, ~4× faster cold prompt encode).`,
       rec_en: `★ Recommended: Keep "🪶 Plato Key Auto" (switch to "💎 Full Qwen3-VL 32B" when maximum multi-character/dialogue fidelity is needed).`,
     },
-    controlnet_card: {
-      title_th: `ControlNet คุมท่าทาง / โครงร่าง (Pose · Depth · Canny)`,
-      desc_th: `บังคับท่าทางตัวละคร ความลึกฉาก หรือเส้นขอบตามคลิป/ภาพไกด์ด้วยโมเดล MiniMax-H3 Fun ControlNet-Union v2`,
-      rec_th: `★ แนะนำ: ใช้ความแรง 1.00 ช่วง 0.00–1.00 คู่กับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8`,
-      title_en: `ControlNet Structure Control (Pose · Depth · Canny)`,
-      desc_en: `Locks motion, depth, or edges to a guide video/image via MiniMax-H3 Fun ControlNet-Union v2.`,
-      rec_en: `★ Recommended: Strength 1.00 (0.00–1.00) paired with an INT8 H3 video checkpoint.`,
-    },
     "quant-out-name": {
       title_th: `ชื่อไฟล์โมเดล 4-Bit ผลลัพธ์`,
       desc_th: `ชื่อไฟล์ .safetensors ใหม่ที่จะถูกบันทึกไว้ในโฟลเดอร์ models\\diffusion_models`,
@@ -16440,8 +17813,8 @@
     let hoverCloseTimer = null;
 
     const isEnLang = () =>
-      (window.TelaI18n && window.TelaI18n.getLang() === "en") ||
-      document.documentElement.lang === "en";
+      (window.TelaI18n && window.TelaI18n.getLang() !== "th") ||
+      (!window.TelaI18n && document.documentElement.lang !== "th");
 
     const clearTimers = () => {
       if (hoverOpenTimer) {
@@ -16763,7 +18136,6 @@
     appendInfoTo(document.querySelector("#card-extend-dub > summary .card-title"), "extend_dub");
     appendInfoTo(document.querySelector("#card-inpaint > summary .card-title"), "inpaint_card");
     appendInfoTo(document.querySelector("#card-viggle > summary .card-title"), "viggle_card");
-    appendInfoTo(document.querySelector("#card-controlnet > summary .card-title"), "controlnet_card");
     appendInfoTo(document.querySelector(".stage-card > .card-head .card-title"), "output_stage");
 
     const promptHeading = $("#prompt-card-heading");
@@ -16861,6 +18233,85 @@
       });
     }
   }
+
+  // In-app Luxury Landing Page (v1.4.x Free Forever + Q&A)
+  const _initLandingQs = new URLSearchParams(window.location.search);
+  const _skipInitialLanding =
+    _initLandingQs.get("embed") === "settings" || !!(_initLandingQs.get("open") || "").trim();
+  let landingSplashPending = !_skipInitialLanding && !!$("#tela-landing-view");
+  function syncLandingThemeIcon() {
+    const btn = $("#tlp-theme-btn");
+    if (!btn) return;
+    const isLight = document.documentElement.dataset.theme === "light";
+    btn.textContent = isLight ? "🌙" : "☀️";
+  }
+  syncLandingThemeIcon();
+  if (_skipInitialLanding) {
+    const el = $("#tela-landing-view");
+    if (el) el.hidden = true;
+  }
+
+  function openTelaLandingView() {
+    const el = $("#tela-landing-view");
+    if (!el) return;
+    document.documentElement.classList.remove("is-skip-landing");
+    syncLandingThemeIcon();
+    el.hidden = false;
+    el.scrollTop = 0;
+    landingSplashPending = true;
+  }
+
+  function closeTelaLandingView({ checkSplash = true } = {}) {
+    const el = $("#tela-landing-view");
+    if (el) el.hidden = true;
+    if (checkSplash && landingSplashPending) {
+      landingSplashPending = false;
+      openWelcomeSplashDialog({ forceOpen: false });
+    }
+  }
+
+  $("#btn-open-landing")?.addEventListener("click", () => {
+    openTelaLandingView();
+    landingSplashPending = false;
+  });
+  ["#tlp-enter-top-btn", "#tlp-enter-hero-btn", "#tlp-enter-foot-btn"].forEach((sel) => {
+    $(sel)?.addEventListener("click", () => closeTelaLandingView({ checkSplash: true }));
+  });
+  $("#tlp-theme-btn")?.addEventListener("click", () => {
+    $("#btn-theme-toggle")?.click();
+    setTimeout(syncLandingThemeIcon, 20);
+  });
+  $$(".tlp-ui-tab").forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => {
+      const mode = tabBtn.dataset.tlpPreview === "light" ? "light" : "dark";
+      $$(".tlp-ui-tab").forEach((b) => {
+        const on = b === tabBtn;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      const previewImg = $("#tlp-ui-showcase-img");
+      if (previewImg) previewImg.src = mode === "light" ? "/landing/ui-light.webp" : "/landing/ui-dark.webp";
+    });
+  });
+  $$(".tlp-qa-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const cat = pill.dataset.tlpQa || "all";
+      $$(".tlp-qa-pill").forEach((p) => {
+        const on = p === pill;
+        p.classList.toggle("is-active", on);
+        p.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      $$("#tlp-qa-list .tlp-qa-item").forEach((item) => {
+        item.hidden = cat !== "all" && item.dataset.cat !== cat;
+      });
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    const el = $("#tela-landing-view");
+    if (e.key === "Escape" && el && !el.hidden) {
+      closeTelaLandingView({ checkSplash: true });
+    }
+  });
 
   init();
 })();

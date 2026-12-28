@@ -174,14 +174,29 @@ def _resolve_comfy_unet_name(ckpt: str, tab: str) -> str:
     return mapped or "Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot_r2.safetensors"
 
 
-def _resolve_comfy_clip_name() -> str:
+def _resolve_comfy_clip_name(meta: dict | None = None) -> str:
     cm_dir = _discover_comfy_models_dir()
     te_dir = (cm_dir / "text_encoders") if cm_dir else None
-    preferred = [
-        "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        "qwen3vl_32b_minimax_h3_int4.safetensors",
-        "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
-    ]
+    m = meta or {}
+    prefer_int8 = (
+        str(m.get("quant_preset") or "").lower() in {"int8", "bf16"}
+        or str(m.get("text_quant") or "").lower() in {"int8", "bf16"}
+        or str(m.get("plato_mode") or "").lower() == "full_32b"
+        or "<d>[Thai]" in str(m.get("prompt") or "")
+    )
+    preferred = (
+        [
+            "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+            "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+            "qwen3vl_32b_minimax_h3_int4.safetensors",
+        ]
+        if prefer_int8
+        else [
+            "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+            "qwen3vl_32b_minimax_h3_int4.safetensors",
+            "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        ]
+    )
     if te_dir and te_dir.is_dir():
         for name in preferred:
             if (te_dir / name).is_file():
@@ -337,7 +352,7 @@ def build_comfy_summary_workflow(meta: dict) -> dict:
 
     ckpt_orig = str(meta.get("checkpoint") or "")
     comfy_unet = _resolve_comfy_unet_name(ckpt_orig, tab)
-    comfy_clip = _resolve_comfy_clip_name()
+    comfy_clip = _resolve_comfy_clip_name(meta)
     loras = list(meta.get("loras") or [])
     dwd_adapter = str(meta.get("dwd_adapter") or "").strip()
     refmods = list(meta.get("refmods") or [])

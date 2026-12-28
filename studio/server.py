@@ -4,6 +4,7 @@ import ctypes
 import datetime
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import re
@@ -17,6 +18,7 @@ import tempfile
 import threading
 import time
 import traceback
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,7 +29,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
 
-STUDIO_DIR_BOOT = Path(__file__).resolve().parent
+IS_FROZEN_BUILD = bool(getattr(sys, "frozen", False) or ("__compiled__" in globals()))
+STUDIO_DIR_BOOT = (
+    Path(sys.executable).resolve().parent
+    if IS_FROZEN_BUILD
+    else Path(__file__).resolve().parent
+)
 _BOOT_RUNTIME_DIR = STUDIO_DIR_BOOT / "_runtime"
 _BOOT_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 if sys.stdout is None or sys.stderr is None:
@@ -44,6 +51,14 @@ if str(STUDIO_DIR_BOOT) not in sys.path:
 import h3_compiler
 import metadata_bridge
 import model_downloader
+
+try:
+    import _embedded_ui_bundle as _EMBEDDED_UI
+except ImportError:
+    _EMBEDDED_UI = None
+
+if _EMBEDDED_UI is not None and not _EMBEDDED_UI.verify_integrity():
+    raise RuntimeError("Tela Studio Pro integrity check failed — UI bundle was altered or corrupted.")
 
 IS_WINDOWS = os.name == "nt"
 TELA_ROOT = STUDIO_DIR_BOOT.parent
@@ -177,7 +192,7 @@ def resolve_comfy_python_exe() -> str:
     return ""
 
 
-UI_VERSION = "1.3.8"
+UI_VERSION = "1.4.1"
 TELA_EXE = TELA_BIN_DIR / ("tela.exe" if IS_WINDOWS else "tela")
 DEFAULT_SKILLS_DIR = TELA_ROOT / "skills"
 DEFAULT_TELA_MODELS = Path(os.environ.get("TELA_MODELS", str(TELA_ROOT / "models")))
@@ -231,20 +246,51 @@ DEFAULT_LORA_DIRS = list(
     )
 )
 
-for _d in (
+_INIT_DIRS = [
     OUTPUT_DIR,
     STUDIO_DIR,
     RUNTIME_DIR,
     UPLOAD_DIR,
-    STATIC_DIR,
-    DONATION_ASSETS_DIR,
     TELA_MODELS / "diffusion_models",
     TELA_MODELS / "vae",
     TELA_MODELS / "text_encoders",
     TELA_MODELS / "loras",
     TELA_MODELS / "latent_upscale_models",
-):
+]
+if _EMBEDDED_UI is None:
+    _INIT_DIRS.extend([STATIC_DIR, DONATION_ASSETS_DIR])
+for _d in _INIT_DIRS:
     _d.mkdir(parents=True, exist_ok=True)
+
+
+def _read_ui_asset_bytes(rel_path: str) -> bytes | None:
+    key = rel_path.replace("\\", "/").lstrip("/")
+    if not key or ".." in key.split("/"):
+        return None
+    if _EMBEDDED_UI is not None:
+        data = _EMBEDDED_UI.get_asset(key)
+        if data is not None:
+            return data
+    try:
+        target = (STATIC_DIR / key).resolve()
+        if str(target).startswith(str(STATIC_DIR.resolve())) and target.is_file():
+            return target.read_bytes()
+    except Exception:
+        pass
+    return None
+
+
+def _has_ui_asset(rel_path: str) -> bool:
+    key = rel_path.replace("\\", "/").lstrip("/")
+    if not key or ".." in key.split("/"):
+        return False
+    if _EMBEDDED_UI is not None and _EMBEDDED_UI.has_asset(key):
+        return True
+    try:
+        target = (STATIC_DIR / key).resolve()
+        return str(target).startswith(str(STATIC_DIR.resolve())) and target.is_file()
+    except Exception:
+        return False
 
 ANSI_RE = re.compile(r"\x1b(?:\[[0-9;?]*[A-Za-z]|\][^\x07]*\x07|_G[^\x1b]*\x1b\\)")
 KITTY_GFX_RE = re.compile(r"\x1b_G([^;]*);([^\x1b]*)\x1b\\")
@@ -590,6 +636,7 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
+        "plato_mode": "full_32b",
         "storyboard_enabled": False,
     },
     "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)": {
@@ -598,10 +645,7 @@ DEFAULT_PRESETS = {
         "tab": "ref2va",
         "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
         "quant_preset": "auto",
-        "loras": [
-            {"file": "pika_h3_flex_ref2va_comfy_bf16.safetensors", "strength": "1.0", "mode": "auto"},
-            {"file": "MMH3-RealismSlider-V1.safetensors", "strength": "0.5", "mode": "auto"},
-        ],
+        "loras": [],
         "refmods": [],
         "aspect": "9:16",
         "render_stages": 1,
@@ -613,8 +657,8 @@ DEFAULT_PRESETS = {
         "spark": True,
         "ref_cache": "auto",
         "dwd_adapter": "",
-        "sampler": "lcm",
-        "steps": 6,
+        "sampler": "euler",
+        "steps": 20,
         "shift": "12/3",
         "cfg": 1.0,
         "crf": 16,
@@ -630,6 +674,7 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
+        "plato_mode": "full_32b",
         "storyboard_enabled": False,
     },
     "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)": {
@@ -638,20 +683,20 @@ DEFAULT_PRESETS = {
         "tab": "ref2va",
         "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
         "quant_preset": "auto",
-        "loras": [{"file": "anyflow2_h3_ref2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
+        "loras": [],
         "refmods": [],
         "aspect": "16:9",
         "render_stages": 1,
         "native_upscaler": "taomate:x2",
         "size": "1312x736",
-        "duration_s": 15,
+        "duration_s": 10,
         "audio_mode": "generate",
         "audio_lock_range": "",
         "spark": True,
         "ref_cache": "auto",
         "dwd_adapter": "",
         "sampler": "euler",
-        "steps": 4,
+        "steps": 20,
         "shift": "12/3",
         "cfg": 1.0,
         "crf": 16,
@@ -669,8 +714,7 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
-        "plato_mode": "auto_plato",
-        "controlnet_enabled": False,
+        "plato_mode": "full_32b",
         "storyboard_enabled": False,
     },
     "วิดีโอตัวละครพูดได้ · คมชัด 2K ประหยัดแรม (9:16)": {
@@ -679,10 +723,7 @@ DEFAULT_PRESETS = {
         "tab": "ref2va",
         "checkpoint": "Minimax-h3_Singularity_ref2va_v2_nvfp4.safetensors",
         "quant_preset": "auto",
-        "loras": [
-            {"file": "pika_h3_flex_ref2va_comfy_bf16.safetensors", "strength": "1.0", "mode": "auto"},
-            {"file": "MMH3-RealismSlider-V1.safetensors", "strength": "0.5", "mode": "auto"},
-        ],
+        "loras": [],
         "refmods": [],
         "aspect": "9:16",
         "render_stages": 1,
@@ -694,8 +735,8 @@ DEFAULT_PRESETS = {
         "spark": True,
         "ref_cache": "auto",
         "dwd_adapter": "",
-        "sampler": "lcm",
-        "steps": 6,
+        "sampler": "euler",
+        "steps": 20,
         "shift": "12/3",
         "cfg": 1.0,
         "crf": 16,
@@ -711,8 +752,9 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
-        "plato_mode": "auto_plato",
-        "controlnet_enabled": False,
+        "step_cache": "off",
+        "spectral": "off",
+        "plato_mode": "full_32b",
         "storyboard_enabled": False,
     },
     "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)": {
@@ -727,7 +769,7 @@ DEFAULT_PRESETS = {
         "render_stages": 1,
         "native_upscaler": "off",
         "size": "1312x736",
-        "duration_s": 15,
+        "duration_s": 10,
         "audio_mode": "generate",
         "audio_lock_range": "",
         "spark": True,
@@ -736,7 +778,7 @@ DEFAULT_PRESETS = {
         "sampler": "euler",
         "steps": 20,
         "shift": "12/3",
-        "cfg": 3.0,
+        "cfg": 1.0,
         "crf": 16,
         "pix_fmt": "yuv420p",
         "cuda_graph": "off",
@@ -750,8 +792,9 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
-        "step_cache": "liteca",
+        "step_cache": "off",
         "spectral": "off",
+        "plato_mode": "full_32b",
         "storyboard_enabled": False,
     },
     # --- 2. วิดีโอจากข้อความ / ภาพเปิด-ปิด (T2V & FL2VA) ---
@@ -827,49 +870,6 @@ DEFAULT_PRESETS = {
         "pins": "",
         "inpaint_enabled": False,
         "facefix": False,
-        "storyboard_enabled": False,
-    },
-    "คุมท่าทาง/มุมกล้องตามไกด์ · ControlNet (16:9)": {
-        "_builtin": True,
-        "category": "t2v",
-        "tab": "t2v",
-        "checkpoint": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-        "quant_preset": "int8",
-        "loras": [{"file": "anyflow2_h3_t2va_33b_4step_bf16.safetensors", "strength": "1.0", "mode": "auto"}],
-        "refmods": [],
-        "aspect": "16:9",
-        "render_stages": 1,
-        "native_upscaler": "off",
-        "size": "1312x736",
-        "duration_s": 8,
-        "audio_mode": "generate",
-        "audio_lock_range": "",
-        "spark": True,
-        "ref_cache": "off",
-        "dwd_adapter": "",
-        "sampler": "euler",
-        "steps": 4,
-        "shift": "12/3",
-        "cfg": 1.0,
-        "crf": 16,
-        "pix_fmt": "yuv420p",
-        "cuda_graph": "off",
-        "swiglu_quant": "auto",
-        "seed": -1,
-        "vram_budget": "auto",
-        "ram_budget": "auto",
-        "window_blend": "single",
-        "seamless_loop": False,
-        "remake_mode": False,
-        "pins": "",
-        "inpaint_enabled": False,
-        "facefix": False,
-        "plato_mode": "auto_plato",
-        "controlnet_enabled": True,
-        "controlnet_model": "minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors",
-        "controlnet_strength": 0.85,
-        "controlnet_start": 0.0,
-        "controlnet_end": 1.0,
         "storyboard_enabled": False,
     },
     "วิดีโอต่อเนื่อง Long-Take 20 วิ · Pro (16:9)": {
@@ -1024,7 +1024,6 @@ DEFAULT_PRESETS = {
         "step_cache": "off",
         "spectral": "off",
         "plato_mode": "auto_plato",
-        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     "สลับคนในคลิป Reels/TikTok · Viggle Remake (9:16)": {
@@ -1067,7 +1066,6 @@ DEFAULT_PRESETS = {
         "step_cache": "off",
         "spectral": "off",
         "plato_mode": "auto_plato",
-        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     "แก้ชุด/ฉากในคลิปตามคำสั่ง · Viggle Edit (16:9)": {
@@ -1110,7 +1108,6 @@ DEFAULT_PRESETS = {
         "step_cache": "off",
         "spectral": "off",
         "plato_mode": "auto_plato",
-        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     # --- 4. ภาพนิ่งคมชัด & ตัวหนังสือ (H3-Image & Ideogram 4.6) ---
@@ -1230,7 +1227,6 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
-        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
     "ภาพนิ่งพร้อมตัวหนังสือคมชัด · Ideogram + เกลี่ยผิว (16:9)": {
@@ -1273,7 +1269,6 @@ DEFAULT_PRESETS = {
         "facefix": False,
         "step_cache": "off",
         "spectral": "off",
-        "controlnet_enabled": False,
         "storyboard_enabled": False,
     },
 }
@@ -1747,6 +1742,7 @@ def sync_presets_catalog() -> tuple[dict, list[str]]:
             "ภาพถ่ายสตูดิโอคมชัด 2.5k · h3-image (แนวนอน 16:9)",
             "ภาพนิ่งพร้อมตัวหนังสือคมชัด · ideogram + เกลี่ยผิว (แนวตั้ง 9:16)",
             "ภาพนิ่งพร้อมตัวหนังสือคมชัด · ideogram + เกลี่ยผิว (แนวนอน 16:9)",
+            "คุมท่าทาง/มุมกล้องตามไกด์ · controlnet (16:9)",
         }
         # Prune retired legacy built-ins or system/upstream presets that the user previously deleted
         for existing_key in list(current.keys()):
@@ -1769,9 +1765,42 @@ def sync_presets_catalog() -> tuple[dict, list[str]]:
                     if "plato_mode" not in current[existing_key] and "ideogram" not in str(current[existing_key].get("checkpoint", "")).lower():
                         current[existing_key]["plato_mode"] = sys_match.get("plato_mode", "auto_plato")
                         changed = True
-                    for bk_field in ("controlnet_enabled", "controlnet_model", "controlnet_strength", "controlnet_start", "controlnet_end"):
-                        if bk_field in sys_match and bk_field not in current[existing_key]:
-                            current[existing_key][bk_field] = sys_match[bk_field]
+                    elif (
+                        sys_match.get("category") == "ref2va"
+                        and not sys_match.get("remake_mode")
+                        and sys_match.get("plato_mode") == "full_32b"
+                        and current[existing_key].get("plato_mode") != "full_32b"
+                    ):
+                        current[existing_key]["plato_mode"] = "full_32b"
+                        changed = True
+                    # Upgrade built-in quality Ref2VA talking presets to proven 90% Thai-clarity recipe
+                    # (Base 20 Steps · euler · Shift 12/3 · CFG 1.0 · Spark ON · Full 32B · no Speed LoRA · no LiteCA)
+                    if existing_key in {
+                        "วิดีโอตัวละครพูดได้ · สมจริง Reels/TikTok (9:16)",
+                        "วิดีโอตัวละครพูดได้ · คมชัดสูงระดับ 2K (16:9)",
+                        "วิดีโอตัวละครพูดได้ · คมชัด 2K ประหยัดแรม (9:16)",
+                        "วิดีโอตัวละครพูดได้ · รายละเอียดสูงสุด 20-Step (16:9)",
+                    }:
+                        cur_loras = current[existing_key].get("loras") or []
+                        has_legacy_speed = any(
+                            any(tok in str(r.get("file", "")).lower() for tok in ("pika_h3_flex", "anyflow2"))
+                            for r in cur_loras
+                            if isinstance(r, dict)
+                        )
+                        needs_recipe_upgrade = (
+                            (has_legacy_speed and int(current[existing_key].get("steps") or 0) <= 6)
+                            or float(current[existing_key].get("cfg") or 1.0) > 1.5
+                            or str(current[existing_key].get("step_cache") or "").lower() == "liteca"
+                        )
+                        if needs_recipe_upgrade:
+                            current[existing_key]["loras"] = []
+                            current[existing_key]["sampler"] = "euler"
+                            current[existing_key]["steps"] = 20
+                            current[existing_key]["shift"] = "12/3"
+                            current[existing_key]["cfg"] = 1.0
+                            current[existing_key]["spark"] = True
+                            current[existing_key]["step_cache"] = "off"
+                            current[existing_key]["plato_mode"] = "full_32b"
                             changed = True
 
         # Restore any user-created custom presets from %APPDATA%\TelaStudioPro\user_presets.json across fresh zip upgrades
@@ -2004,7 +2033,7 @@ def get_default_system_settings() -> dict:
         "gemini_api_key": "",
         "gemini_model": h3_compiler.DEFAULT_GEMINI_MODEL,
         "hf_token": "",
-        "ui_language": "th",
+        "ui_language": "en",
         "ui_theme": "",
         "ui_font_scale": 1.0,
         "show_hover_tips": True,
@@ -2085,7 +2114,9 @@ def public_system_settings(cfg: dict | None = None) -> dict:
     s["vram_limit"] = normalize_vram_budget_spec(s.get("vram_limit"))
     s["resolved_vram_budget"] = resolve_effective_vram_budget("auto", s)
     s["gpu_vram_total_mb"] = detect_gpu_total_vram_mb()
-    s["ui_language"] = "en" if str(s.get("ui_language") or "").strip().lower() == "en" else "th"
+    s["ui_language"] = normalize_ui_language(s.get("ui_language"), "en")
+    raw_layout = str(s.get("ui_layout_mode") or "").strip().lower()
+    s["ui_layout_mode"] = "pro" if raw_layout == "pro" else "simple"
     raw_th = str(s.get("ui_theme") or "").strip().lower()
     if raw_th == "comfort":
         raw_th = "dark"
@@ -2160,11 +2191,6 @@ WORKSPACE_PREF_ALLOWED_KEYS = {
     "guidance",
     "slg",
     "plato_mode",
-    "controlnet_enabled",
-    "controlnet_model",
-    "controlnet_strength",
-    "controlnet_start",
-    "controlnet_end",
     "last_sys_tab",
     "quant_fmt",
 }
@@ -2194,6 +2220,18 @@ SETTINGS_LOCK = threading.RLock()
 USER_PROFILE_DIR = _resolve_user_profile_dir()
 USER_PROFILE_FILE = USER_PROFILE_DIR / "user_profile.json"
 VALID_UI_THEMES = {"dark", "light"}
+VALID_UI_LANGUAGES = {"en", "th"}
+
+
+def normalize_ui_language(raw: object, default: str = "en") -> str:
+    code = str(raw or "").strip().lower()
+    if code in VALID_UI_LANGUAGES:
+        return code
+    if "-" in code or "_" in code:
+        base = re.split(r"[-_]", code, maxsplit=1)[0]
+        if base in VALID_UI_LANGUAGES:
+            return base
+    return default
 
 
 def _local_machine_tag() -> str:
@@ -2303,7 +2341,7 @@ def _sync_user_profile(data: dict, *, explicit_clear_key: bool = False, explicit
             "hf_explicitly_cleared": hf_cleared,
             "gemini_model": str(data.get("gemini_model") or prev.get("gemini_model") or h3_compiler.DEFAULT_GEMINI_MODEL).strip(),
             "vram_limit": normalize_vram_budget_spec(data.get("vram_limit") or prev.get("vram_limit")),
-            "ui_language": "en" if str(data.get("ui_language") or prev.get("ui_language") or "").strip().lower() == "en" else "th",
+            "ui_language": normalize_ui_language(data.get("ui_language") or prev.get("ui_language"), "en"),
             "ui_theme": eff_theme,
             "ui_font_scale": normalize_font_scale(data.get("ui_font_scale", prev.get("ui_font_scale", 1.0))),
             "show_hover_tips": bool(data.get("show_hover_tips", prev.get("show_hover_tips", True))),
@@ -2344,7 +2382,7 @@ def load_settings() -> dict:
         prof_hf = "" if prof.get("hf_explicitly_cleared") else str(prof.get("hf_token") or "").strip()
         prof_theme_raw = str(prof.get("ui_theme") or "").strip().lower()
         prof_theme = prof_theme_raw if prof_theme_raw in VALID_UI_THEMES else ""
-        prof_lang = "en" if str(prof.get("ui_language") or "").strip().lower() == "en" else ("th" if prof.get("ui_language") == "th" else "")
+        prof_lang = normalize_ui_language(prof.get("ui_language"), "")
         local_tag = _local_machine_tag()
 
         if SETTINGS_FILE.is_file():
@@ -2437,7 +2475,7 @@ def load_settings() -> dict:
                     or h3_compiler.DEFAULT_GEMINI_MODEL
                 )
 
-                raw_lang = "en" if str(raw.get("ui_language") or "").strip().lower() == "en" else "th"
+                raw_lang = normalize_ui_language(raw.get("ui_language"), "en")
                 if is_foreign and prof_lang:
                     ui_lang = prof_lang
                     if ui_lang != raw_lang:
@@ -2902,45 +2940,6 @@ def detect_installed_upscaler_flags() -> dict:
     }
 
 
-def discover_controlnet_models() -> list[dict]:
-    items: list[dict] = []
-    seen_names: set[str] = set()
-    for src_lbl, root in (("tela", TELA_MODELS), ("comfyui", COMFY_MODELS)):
-        if not root or not root.is_dir():
-            continue
-        for sub in ("model_patches", "controlnet", "diffusion_models"):
-            d = root / sub
-            if not d.is_dir():
-                continue
-            for f in sorted(d.glob("*.safetensors")):
-                low = f.name.lower()
-                if "controlnet" not in low:
-                    continue
-                if low in seen_names:
-                    continue
-                try:
-                    sz = f.stat().st_size
-                except OSError:
-                    continue
-                if sz < 50 * 1024 * 1024:
-                    continue
-                seen_names.add(low)
-                fmt = "BF16" if "bf16" in low else "INT8"
-                is_v2 = "2.0" in low or "_v2" in low or "union_2" in low
-                items.append(
-                    {
-                        "name": f.name,
-                        "value": str(f),
-                        "source": src_lbl,
-                        "format": fmt,
-                        "version": "v2" if is_v2 else "v1",
-                        "size_gb": round(sz / 1e9, 2),
-                    }
-                )
-    items.sort(key=lambda x: (0 if x["version"] == "v2" else 1, 0 if x["format"] == "INT8" else 1, x["name"].lower()))
-    return items
-
-
 def discover_plato_pairs() -> tuple[list[dict], bool]:
     """
     Scans active model roots for matching (Qwen3-VL 2B/4B/8B + calibrated Plato Key) pairs,
@@ -3215,7 +3214,6 @@ def run_system_health_doctor() -> dict:
         gpu_cc=gpu_cc,
     )
     plato_pairs, has_32b = discover_plato_pairs()
-    cns = discover_controlnet_models()
     if not dl_cat["required_ready"]:
         checks.append(
             {
@@ -3241,16 +3239,14 @@ def run_system_health_doctor() -> dict:
             if plato_pairs
             else "Using Qwen3-VL 32B (Plato Key 2B available in Download Models)"
         )
-        cn_note_th = f" · ControlNet ({len(cns)} ไฟล์)" if cns else ""
-        cn_note_en = f" · ControlNet ({len(cns)})" if cns else ""
         checks.append(
             {
                 "id": "core_models",
                 "level": "ok",
                 "title_th": f"โมเดลหลักครบพร้อมใช้ ({dl_cat['required_ready_count']}/{dl_cat['required_total_count']})",
                 "title_en": f"All Core Models Ready ({dl_cat['required_ready_count']}/{dl_cat['required_total_count']})",
-                "detail_th": te_summary_th + cn_note_th,
-                "detail_en": te_summary_en + cn_note_en,
+                "detail_th": te_summary_th,
+                "detail_en": te_summary_en,
                 "fix_action": "",
             }
         )
@@ -3276,7 +3272,6 @@ def run_system_health_doctor() -> dict:
         "summary_en": sum_en,
         "checks": checks,
         "plato_pairs": plato_pairs,
-        "controlnets": cns,
     }
 
 
@@ -3742,7 +3737,6 @@ def discover_all() -> dict:
                 }
             )
 
-    controlnets = discover_controlnet_models()
     plato_pairs, has_full_32b = discover_plato_pairs()
 
     return {
@@ -3755,7 +3749,6 @@ def discover_all() -> dict:
         "gpu": gpu_info,
         "checkpoints": checkpoints,
         "upscalers": upscalers,
-        "controlnets": controlnets,
         "plato_pairs": plato_pairs,
         "has_full_32b": has_full_32b,
         "loras": loras,
@@ -4364,10 +4357,47 @@ def mp_to_aligned_wh(mp: float, aspect: str, align: int = 32) -> tuple[int, int]
     return w, h
 
 
+H3_WINDOW_OVERLAP = 22
+H3_WINDOW_MIN = 141
+H3_WINDOW_MAX = 362
+
+
 def seconds_to_h3_frames(sec: float) -> int:
     raw = max(5, round(sec * 24.0))
     k = max(0, round((raw - 5) / 17.0))
     return 17 * k + 5
+
+
+def min_windows_for_h3_frames(frames: int) -> int:
+    f = max(5, int(frames))
+    if f <= H3_WINDOW_MAX:
+        return 1
+    stride_max = H3_WINDOW_MAX - H3_WINDOW_OVERLAP  # 340 frames (~14.17s)
+    return 1 + math.ceil((f - H3_WINDOW_MAX) / stride_max)
+
+
+def compute_window_frames_for_beats(frames: int, beat_count: int) -> int:
+    """
+    Compute an H3 temporal-grid (17*k + 5) window size in [141, 362] so that `beat_count`
+    prompt beats map cleanly 1-to-1 onto sliding windows (overlap = 22 frames) without
+    collapsing to a single pass or creating tiny leftover tail loops.
+    """
+    f = max(5, int(frames))
+    b = max(1, int(beat_count))
+    if b <= 1:
+        return H3_WINDOW_MAX if f > H3_WINDOW_MAX else H3_WINDOW_MIN
+
+    # Exact coverage target: W + (b - 1) * (W - overlap) >= f  =>  W >= (f + overlap*(b-1)) / b
+    raw_w = (f + H3_WINDOW_OVERLAP * (b - 1)) / b
+    k = math.ceil((raw_w - 5.0) / 17.0)
+    win_f = 17 * k + 5
+    win_f = max(H3_WINDOW_MIN, min(H3_WINDOW_MAX, win_f))
+
+    # Ensure windowing actually activates when the user explicitly split beats on a clip > 141f
+    if f > H3_WINDOW_MIN and win_f >= f:
+        k_under = max(8, math.floor((f - 1 - 5) / 17.0))
+        win_f = max(H3_WINDOW_MIN, min(H3_WINDOW_MAX, 17 * k_under + 5))
+    return win_f
 
 
 def _resolve_int8_fallback_for_dwd(checkpoint: str, ckpt_formats: dict[str, str]) -> tuple[str, str]:
@@ -4402,70 +4432,6 @@ def _resolve_int8_fallback_for_dwd(checkpoint: str, ckpt_formats: dict[str, str]
                 f"⚡ โหมดพรีวิวด่วน DWD ต้องใช้ฐานโมเดล INT8 — ระบบสลับเป็น '{name}' เฉพาะรอบนี้ให้อัตโนมัติ",
             )
     return checkpoint, ""
-
-
-def _resolve_int8_fallback_for_controlnet(checkpoint: str, ckpt_formats: dict[str, str], tab: str) -> tuple[str, str, str]:
-    """
-    ControlNet on H3 requires an INT8 or BF16 pruned H3 video checkpoint (rejects 4-Bit INT4/NVFP4, H3-Image, and Ideogram).
-    Returns (resolved_ckpt, log_note, error_msg).
-    """
-    low = checkpoint.lower()
-    fmt = ckpt_formats.get(checkpoint, "").upper()
-    if not fmt:
-        fmt = "NVFP4" if "nvfp4" in low else ("INT4" if "int4" in low else "INT8")
-    is_valid_current = (
-        fmt in {"INT8", "BF16"}
-        and "image" not in low
-        and "ideogram" not in low
-        and "viggle" not in low
-    )
-    if is_valid_current:
-        return checkpoint, "", ""
-
-    prefer_fl = tab == "t2v" or "fl2va" in low
-    mapped = metadata_bridge.NVFP4_TO_COMFY_HINT.get(checkpoint, "")
-    ordered_hints = (
-        [
-            "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-            mapped,
-            "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
-            "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
-            "Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
-            "MiniMax-H3_DenoMix_ref2va_pruned_int8_v3.safetensors",
-        ]
-        if prefer_fl
-        else [
-            mapped,
-            "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
-            "Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors",
-            "Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
-            "MiniMax-H3_DenoMix_ref2va_pruned_int8_v3.safetensors",
-            "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-        ]
-    )
-    for cand in ordered_hints:
-        if not cand:
-            continue
-        for root in (TELA_MODELS, COMFY_MODELS):
-            if (root / "diffusion_models" / cand).is_file():
-                return (
-                    cand,
-                    f"🕹️ โหมด ControlNet รองรับเฉพาะโมเดลวิดีโอ INT8/BF16 — ระบบสลับจาก '{checkpoint}' เป็น '{cand}' เฉพาะรอบนี้ให้อัตโนมัติ",
-                    "",
-                )
-    for name, c_fmt in ckpt_formats.items():
-        n_low = name.lower()
-        if c_fmt.upper() in {"INT8", "BF16"} and "image" not in n_low and "ideogram" not in n_low and "viggle" not in n_low:
-            return (
-                name,
-                f"🕹️ โหมด ControlNet รองรับเฉพาะโมเดลวิดีโอ INT8/BF16 — ระบบสลับจาก '{checkpoint}' เป็น '{name}' เฉพาะรอบนี้ให้อัตโนมัติ",
-                "",
-            )
-    return (
-        checkpoint,
-        "",
-        "ฟีเจอร์ ControlNet รองรับเฉพาะโมเดลหลัก H3 แบบมาตรฐาน INT8 เท่านั้น (ไม่สามารถใช้กับโมเดล 4-Bit INT4/NVFP4 หรือภาพนิ่งได้) — กรุณาสลับชุดดาวน์โหลดเป็น '💎 มาตรฐาน INT8' ในหน้า ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล เพื่อโหลดโมเดลหลัก INT8 ก่อนครับ",
-    )
 
 
 class RenderManager:
@@ -4696,68 +4662,8 @@ class RenderManager:
 
             prompt_neg = (payload.get("prompt_neg") or "").strip()
 
-            # Check ControlNet early (requires INT8/BF16 video H3 checkpoint and disables conflicting caches/windowing)
-            controlnet_enabled = (
-                bool(payload.get("controlnet_enabled", False))
-                and tab != "image"
-                and not is_ideogram_ckpt
-                and not dub_enabled
-                and not extend_enabled
-            )
-            controlnet_resolved = ""
-            control_guide_resolved = ""
-            controlnet_spec = ""
-            cn_note = ""
-            if controlnet_enabled:
-                cns_avail = discover_controlnet_models()
-                cn_model_raw = (payload.get("controlnet_model") or "").strip()
-                cn_guide_raw = (payload.get("control_guide_path") or "").strip()
-                if not cn_guide_raw or not Path(cn_guide_raw).is_file():
-                    return {
-                        "ok": False,
-                        "error": "เปิดใช้งาน ControlNet อยู่ กรุณาเลือกไฟล์คลิปหรือภาพไกด์โครงร่าง (Pose / Depth / Canny) ก่อนเริ่มเรนเดอร์ครับ",
-                    }
-                chosen_cn = ""
-                if cn_model_raw:
-                    p_cn = Path(cn_model_raw)
-                    if p_cn.is_file():
-                        chosen_cn = str(p_cn)
-                    else:
-                        hit_cn = next((c["value"] for c in cns_avail if c["name"].lower() == p_cn.name.lower()), "")
-                        if hit_cn:
-                            chosen_cn = hit_cn
-                if not chosen_cn and cns_avail:
-                    chosen_cn = cns_avail[0]["value"]
-                if not chosen_cn:
-                    return {
-                        "ok": False,
-                        "error": "ยังไม่มีไฟล์โมเดล ControlNet-Union v2 ในเครื่อง — สามารถกดดาวน์โหลดฟรีได้ที่เมนู ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล ครับ",
-                    }
-                checkpoint, cn_note, cn_err = _resolve_int8_fallback_for_controlnet(checkpoint, ckpt_formats, tab)
-                if cn_err:
-                    return {"ok": False, "error": cn_err}
-                controlnet_resolved = ensure_ascii_path_for_tela(chosen_cn)
-                g_ext = Path(cn_guide_raw).suffix.lower()
-                if g_ext in {".png", ".jpg", ".jpeg", ".webp", ".jfif", ".bmp", ".gif", ".tiff", ".avif"}:
-                    control_guide_resolved = normalize_image_ref_for_tela(cn_guide_raw)
-                else:
-                    control_guide_resolved = ensure_ascii_path_for_tela(cn_guide_raw)
-                try:
-                    cn_str = max(0.0, min(2.0, float(payload.get("controlnet_strength") if payload.get("controlnet_strength") is not None else 1.0)))
-                except Exception:
-                    cn_str = 1.0
-                try:
-                    cn_start = max(0.0, min(1.0, float(payload.get("controlnet_start") if payload.get("controlnet_start") is not None else 0.0)))
-                except Exception:
-                    cn_start = 0.0
-                try:
-                    cn_end = max(cn_start, min(1.0, float(payload.get("controlnet_end") if payload.get("controlnet_end") is not None else 1.0)))
-                except Exception:
-                    cn_end = 1.0
-                controlnet_spec = f"{controlnet_resolved}:{cn_str:g}:{cn_start:g}:{cn_end:g}"
-
-            # Check DWD adapter early (may switch NVFP4 -> ComfyUI INT8 base; bypassed when ControlNet is active)
-            dwd_raw = "" if controlnet_enabled else (payload.get("dwd_adapter") or "").strip()
+            # Check DWD adapter early (may switch NVFP4 -> ComfyUI INT8 base)
+            dwd_raw = (payload.get("dwd_adapter") or "").strip()
             dwd_resolved = ""
             dwd_note = ""
             if dwd_raw and tab != "image":
@@ -4774,12 +4680,10 @@ class RenderManager:
             prompt_neg_file = RUNTIME_DIR / "_last_prompt_neg.txt"
             storyboard_file = RUNTIME_DIR / "_last_storyboard.json"
             extra_notes: list[str] = []
-            if cn_note:
-                extra_notes.append(cn_note)
             if dwd_note:
                 extra_notes.append(dwd_note)
 
-            remake_mode = (bool(payload.get("remake_mode", False)) or ("viggle" in checkpoint.lower())) and tab != "image" and not controlnet_enabled
+            remake_mode = (bool(payload.get("remake_mode", False)) or ("viggle" in checkpoint.lower())) and tab != "image"
             if remake_mode and "viggle" not in checkpoint.lower():
                 swap_ckpt = next(
                     (k for k in ckpt_formats.keys() if "viggle" in k.lower() and "edit" not in k.lower()),
@@ -4823,11 +4727,58 @@ class RenderManager:
             vae_video_dec = (payload.get("vae_video_dec") or "auto").strip().lower()
 
             # Resolve optional Plato Key + Compact Qwen3-VL (2B / 4B / 8B) Encoder (Recommended Default: 'auto_plato')
+            # IMPORTANT: Plato Key 2B/8B linear Ridge projection was calibrated on English prompts and scrambles Thai
+            # speech phonemes inside <d>[Thai] ...</d>. Whenever Thai speech/dialogue is detected in video mode and a
+            # genuine Qwen3-VL 32B-MiniMax-H3 text encoder is installed on disk, auto-bypass Plato Key and use 32B!
             plato_mode = (payload.get("plato_mode") or "auto_plato").strip().lower()
             active_plato_pair: dict | None = None
             explicit_32b_te_path = ""
             if not is_ideogram_ckpt:
                 installed_plato, has_32b_on_disk = discover_plato_pairs()
+                all_prompt_texts = "\n".join(
+                    [prompt]
+                    + [str(sh.get("prompt") or "") for sh in valid_shots]
+                    + [str(bp or "") for bp in batch_prompts]
+                )
+                req_audio_mode = (payload.get("audio_mode") or "generate").strip().lower()
+                has_thai_speech = (
+                    tab != "image"
+                    and req_audio_mode != "none"
+                    and bool(
+                        re.search(
+                            r"<d>\s*\[(?:Thai|TH|ไทย)\]|<d>[^<]*[\u0E00-\u0E7F]|[\"“][^\"”]*[\u0E00-\u0E7F]|(?:พูดว่า|บอกว่า|ถามว่า|ตอบว่า|คุยกัน)",
+                            all_prompt_texts,
+                            flags=re.IGNORECASE,
+                        )
+                    )
+                )
+
+                found_32b_files: list[Path] = []
+                for r_te in (TELA_MODELS, COMFY_MODELS):
+                    if r_te and (r_te / "text_encoders").is_dir():
+                        for f_te in sorted((r_te / "text_encoders").glob("*.safetensors")):
+                            low_te = f_te.name.lower()
+                            if "qwen" in low_te and "32b" in low_te and f_te.stat().st_size > 500 * 1024 * 1024:
+                                found_32b_files.append(f_te)
+
+                sys_ram_gb_te = float(HW_MON.snapshot().get("ram_total_gb") or 0.0)
+                can_fit_int8_32b = sys_ram_gb_te == 0.0 or sys_ram_gb_te >= 30.0
+
+                def _pick_best_32b_encoder_path(prefer_full_precision: bool = False) -> str:
+                    if not found_32b_files:
+                        return ""
+                    if (not is_prequant_4bit) or (prefer_full_precision and can_fit_int8_32b):
+                        pref = next(
+                            (f for f in found_32b_files if any(q in f.name.lower() for q in ("int8", "fp8", "bf16"))),
+                            found_32b_files[0],
+                        )
+                    else:
+                        pref = next(
+                            (f for f in found_32b_files if any(q in f.name.lower() for q in ("nvfp4", "w4a8", "int4"))),
+                            found_32b_files[0],
+                        )
+                    return ensure_ascii_path_for_tela(str(pref))
+
                 if plato_mode == "full_32b":
                     if not has_32b_on_disk:
                         if installed_plato:
@@ -4836,23 +4787,13 @@ class RenderManager:
                                 "error": "คุณเลือก '💎 Qwen3-VL 32B เต็มพิกัด' แต่ในเครื่องยังไม่มีไฟล์ Text Encoder 32B (มีเฉพาะชุด Plato Key) — สามารถกดดาวน์โหลดข้อ '3. Qwen3-VL 32B' ได้ที่เมนู ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล หรือสลับกลับเป็น '🪶 Plato Key' ก่อนเรนเดอร์ครับ",
                             }
                     else:
-                        # Explicitly resolve 32B encoder path when non-standard filename or multi-root setup exists
-                        standard_32b_names = {
-                            "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
-                            "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-                            "qwen3vl_32b_minimax_h3_nvfp4.safetensors",
-                            "qwen3vl_32b_minimax_h3_int4.safetensors",
-                            "qwen3vl_32b_minimax_h3_bf16.safetensors",
-                        }
-                        found_32b_files: list[Path] = []
-                        for r_te in (TELA_MODELS, COMFY_MODELS):
-                            if r_te and (r_te / "text_encoders").is_dir():
-                                for f_te in sorted((r_te / "text_encoders").glob("*.safetensors")):
-                                    low_te = f_te.name.lower()
-                                    if "qwen" in low_te and "32b" in low_te and f_te.stat().st_size > 500 * 1024 * 1024:
-                                        found_32b_files.append(f_te)
-                        if found_32b_files and not any(f.name.lower() in standard_32b_names for f in found_32b_files):
-                            explicit_32b_te_path = ensure_ascii_path_for_tela(str(found_32b_files[0]))
+                        explicit_32b_te_path = _pick_best_32b_encoder_path(prefer_full_precision=True)
+                elif plato_mode == "auto_plato" and has_thai_speech and has_32b_on_disk and found_32b_files:
+                    # Auto-upgrade Thai speech renders to genuine Qwen3-VL 32B INT8 (matching v1.2.0 / v1.3.0 fidelity!)
+                    explicit_32b_te_path = _pick_best_32b_encoder_path(prefer_full_precision=True)
+                    extra_notes.append(
+                        f"🗣️ ตรวจพบบทพูดภาษาไทย: สลับจาก Plato Key 2B ไปใช้สมองแปลภาษาแท้ Qwen3-VL 32B ({Path(explicit_32b_te_path).name}) อัตโนมัติ เพื่อให้ออกเสียงภาษาไทยชัดเจนไม่เพี้ยน"
+                    )
                 elif installed_plato:
                     if plato_mode in {"plato_2b", "2b"}:
                         active_plato_pair = next((p for p in installed_plato if p["tier"] == "2b"), installed_plato[0])
@@ -4860,13 +4801,25 @@ class RenderManager:
                         active_plato_pair = next((p for p in installed_plato if p["tier"] == "8b"), installed_plato[0])
                     elif plato_mode in {"plato_4b", "4b"}:
                         active_plato_pair = next((p for p in installed_plato if p["tier"] == "4b"), installed_plato[0])
+                    elif has_thai_speech:
+                        # No 32B installed on disk yet: prefer 8B over 2B if available and notify user
+                        active_plato_pair = (
+                            next((p for p in installed_plato if p["tier"] == "8b"), None)
+                            or next((p for p in installed_plato if p["tier"] == "4b"), None)
+                            or installed_plato[0]
+                        )
+                        extra_notes.append(
+                            "⚠️ คำแนะนำเสียงพูดไทย: Plato Key ถูกคาลิเบรตเน้นภาษาอังกฤษ อาจทำให้พูดไทยเพี้ยน — แนะนำดาวน์โหลดไฟล์ 'Qwen3-VL 32B' เพิ่มที่เมนู ⚙ ตั้งค่าระบบ → ⬇ ดาวน์โหลดโมเดล เพื่อให้พูดไทยชัดเหมือน v1.3.0 ครับ"
+                        )
                     else:
-                        # auto_plato: prefer 2B first if installed for fastest/lowest-RAM starter experience, else 8B/4B
+                        # auto_plato (non-Thai-speech / silent): prefer 2B first for fastest/lowest-RAM starter experience
                         active_plato_pair = (
                             next((p for p in installed_plato if p["tier"] == "2b"), None)
                             or next((p for p in installed_plato if p["tier"] == "8b"), None)
                             or installed_plato[0]
                         )
+                elif found_32b_files:
+                    explicit_32b_te_path = _pick_best_32b_encoder_path(prefer_full_precision=has_thai_speech)
 
             quant_list: list[str] = []
             if is_ideogram_ckpt:
@@ -4922,8 +4875,16 @@ class RenderManager:
                 elif quant_preset == "bf16":
                     quant_list = ["dit=bf16"]
 
-                if not active_plato_pair and text_quant in {"int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"}:
-                    quant_list.append(f"text={text_quant}")
+                eff_text_quant = text_quant
+                if not active_plato_pair and eff_text_quant == "auto" and explicit_32b_te_path:
+                    te_low = Path(explicit_32b_te_path).name.lower()
+                    if "int8" in te_low or "fp8" in te_low:
+                        eff_text_quant = "int8"
+                    elif "bf16" in te_low or "fp16" in te_low:
+                        eff_text_quant = "bf16"
+                if not active_plato_pair and eff_text_quant in {"int8", "int4", "w4a8", "w4a16", "nvfp4", "nvfp4a8", "bf16"}:
+                    quant_list.append(f"text={eff_text_quant}")
+                    text_quant = eff_text_quant
 
                 if tab != "image" and vae_video_dec in {"fp16", "int4", "int8", "int8:bf16"}:
                     quant_list.append(f"vae-video-dec={vae_video_dec}")
@@ -4943,24 +4904,20 @@ class RenderManager:
                 cmd += ["--text-encoder", explicit_32b_te_path]
                 serve_options.append(f"text-encoder={explicit_32b_te_path}")
 
-            if controlnet_enabled and controlnet_spec and control_guide_resolved:
-                cmd += ["--controlnet", controlnet_spec, "--control", control_guide_resolved]
-                extra_notes.append(
-                    f"🕹️ เปิดใช้งาน ControlNet ({Path(controlnet_resolved).name}) — บังคับโครงร่าง/ท่าทางตามไฟล์ไกด์"
-                )
-
             spark_on = bool(payload.get("spark", True))
             if not is_ideogram_ckpt:
                 cmd += ["--spark", "on" if spark_on else "off"]
                 serve_options.append(f"spark={'on' if spark_on else 'off'}")
 
             spectral_mode = (payload.get("spectral") or "off").strip().lower()
-            if spectral_mode in {"on", "speed"} and not dub_enabled and not controlnet_enabled:
-                cmd += ["--spectral", spectral_mode]
-                serve_options.append(f"spectral={spectral_mode}")
 
             step_cache = (payload.get("step_cache") or "off").strip().lower()
-            if step_cache in {"liteca", "tea", "taylor", "reuse", "reuse+tea", "reuse+taylor"} and not dub_enabled and not controlnet_enabled:
+            if (
+                step_cache in {"liteca", "tea", "taylor", "reuse", "reuse+tea", "reuse+taylor"}
+                and not dub_enabled
+                and not is_ideogram_ckpt
+                and not dwd_resolved
+            ):
                 cmd += ["--step-cache", step_cache]
                 serve_options.append(f"step-cache={step_cache}")
 
@@ -5193,8 +5150,8 @@ class RenderManager:
                 serve_options.append(f"extend={ext_spec}")
                 extra_notes.append(f"⏩ เปิดโหมดต่อความยาววิดีโอ+เสียงไร้รอยต่อ (--extend · เชื่อม {extend_anchor_frames or 'auto'} เฟรม)")
 
-            # Localized Inpainting & FaceFix (mutually exclusive with ControlNet)
-            inpaint_enabled = bool(payload.get("inpaint_enabled", False)) and not dub_enabled and not extend_enabled and not controlnet_enabled
+            # Localized Inpainting & FaceFix
+            inpaint_enabled = bool(payload.get("inpaint_enabled", False)) and not dub_enabled and not extend_enabled
             canvas_path = (payload.get("canvas_path") or "").strip() if inpaint_enabled else ""
             mask_path = (payload.get("mask_path") or "").strip() if inpaint_enabled else ""
             facefix_on = bool(payload.get("facefix", False)) and inpaint_enabled
@@ -5340,7 +5297,7 @@ class RenderManager:
                 seed = int(payload.get("seed") if payload.get("seed") is not None else -1)
             except Exception:
                 seed = -1
-            actual_seed = (secrets.randbelow(2147483646) + 1) if seed < 0 else seed
+            actual_seed = (secrets.randbelow(9000000000) + 1000000000) if seed < 0 else seed
 
             is_h3_image_ckpt = "h3_image" in checkpoint.lower() or "h3-image" in checkpoint.lower()
             audio_mode = "none"
@@ -5445,23 +5402,50 @@ class RenderManager:
                             f"🔊 ผูกต้นแบบเสียงโคลน <Audio 1..{len(auds)}> เข้ากับตัวละคร (S1) ตามโครงสร้าง 4 จุดให้อัตโนมัติแล้ว"
                         )
 
-                # Windowing logic & multistep / CFG / DWD / ControlNet guards
-                has_beat_splits = ("||" in prompt) and not storyboard_enabled
-                if not dwd_resolved and not storyboard_enabled and not controlnet_enabled:
+                # Windowing logic & multistep / CFG / DWD guards
+                raw_beats = (
+                    [s.strip() for s in re.split(r"\s*\|\|\s*", prompt) if s.strip()]
+                    if (not storyboard_enabled and "||" in prompt)
+                    else []
+                )
+                has_beat_splits = (len(raw_beats) >= 2) and not storyboard_enabled
+                if has_beat_splits:
+                    # tela.exe requires whitespace/newlines around `||` to split per-window beats reliably
+                    prompt = "\n || \n".join(raw_beats)
+
+                if not dwd_resolved and not storyboard_enabled:
                     if window_blend not in ("", "auto", "single"):
                         eff_blend = window_blend
                         if sampler in MULTISTEP_SAMPLERS and (eff_blend == "average" or eff_blend.startswith("warmup")):
                             eff_blend = "pin"
                             extra_notes.append(f"ℹ Sampler '{sampler}' เป็นแบบ Multistep — ปรับ Window Mode เป็น 'pin' อัตโนมัติเพื่อป้องกันข้อผิดพลาด")
-                        cmd += ["--window-frames", "141", "--window-overlap", "22", "--window-blend", eff_blend]
-                        serve_options += ["window-frames=141", "window-overlap=22", f"window-blend={eff_blend}"]
+                        win_f_int = (
+                            compute_window_frames_for_beats(frames, len(raw_beats))
+                            if has_beat_splits
+                            else (H3_WINDOW_MAX if frames > H3_WINDOW_MAX else H3_WINDOW_MIN)
+                        )
+                        win_f = str(win_f_int)
+                        cmd += ["--window-frames", win_f, "--window-overlap", str(H3_WINDOW_OVERLAP), "--window-blend", eff_blend]
+                        serve_options += [f"window-frames={win_f}", f"window-overlap={H3_WINDOW_OVERLAP}", f"window-blend={eff_blend}"]
                         is_windowed = True
-                    elif (frames > 362 or (has_beat_splits and frames > 141)) and window_blend != "single":
-                        win_f = "141" if has_beat_splits else "362"
+                    elif (frames > H3_WINDOW_MAX or (has_beat_splits and frames > H3_WINDOW_MIN)) and window_blend != "single":
+                        win_f_int = compute_window_frames_for_beats(frames, len(raw_beats)) if has_beat_splits else H3_WINDOW_MAX
+                        win_f = str(win_f_int)
                         eff_blend = "pin" if sampler in MULTISTEP_SAMPLERS else "auto"
-                        cmd += ["--window-frames", win_f, "--window-overlap", "22", "--window-blend", eff_blend]
-                        serve_options += [f"window-frames={win_f}", "window-overlap=22", f"window-blend={eff_blend}"]
+                        cmd += ["--window-frames", win_f, "--window-overlap", str(H3_WINDOW_OVERLAP), "--window-blend", eff_blend]
+                        serve_options += [f"window-frames={win_f}", f"window-overlap={H3_WINDOW_OVERLAP}", f"window-blend={eff_blend}"]
                         is_windowed = True
+
+                    if is_windowed:
+                        if has_beat_splits:
+                            extra_notes.append(
+                                f"🎞 คลิปลองเทคแบ่ง {len(raw_beats)} ช่วงจังหวะ (หน้าต่างละ {win_f} เฟรม ≈ {int(win_f) / 24.0:.1f} วิ/ช่วง · เชื่อมรอยต่ออัตโนมัติ)"
+                            )
+                        elif frames > H3_WINDOW_MAX:
+                            rec_b = min_windows_for_h3_frames(frames)
+                            extra_notes.append(
+                                f"ℹ คลิปลองเทค {dur_s:.0f}s ใช้ Prompt ชุดเดียว (หน้าต่างละ 362 เฟรม ≈ 15 วิ) — หากต้องการให้เหตุการณ์เปลี่ยนต่อไม่ซ้ำ แนะนำแบ่ง {rec_b} ช่วงด้วย || หรือใช้โหมด 🎬 หลายช็อต"
+                            )
 
                 if is_windowed and cfg > 1.0:
                     cfg = 1.0
@@ -5484,7 +5468,7 @@ class RenderManager:
                 )
                 target_out = OUTPUT_DIR / f"{ts}_{int(round(frames/24.0))}s{tag_sfx}_s{actual_seed}.mp4"
 
-            if ref_cache != "off" and not is_windowed and not is_ideogram_ckpt and not dub_enabled and not controlnet_enabled and (pics or vids or payload.get("refmods")):
+            if ref_cache != "off" and not is_windowed and not is_ideogram_ckpt and not dub_enabled and (pics or vids or payload.get("refmods")):
                 cmd += ["--ref-cache", ref_cache]
                 serve_options.append(f"ref-cache={ref_cache}")
 
@@ -5541,7 +5525,7 @@ class RenderManager:
                 else:
                     cmd += ["--steps", str(steps)]
                     serve_options.append(f"steps={steps}")
-                if shift and not (remake_mode and "--knots" in cmd):
+                if shift and "--knots" not in cmd:
                     cmd += ["--shift", shift]
                     serve_options.append(f"shift={shift}")
                 if cfg != 1.0:
@@ -5646,14 +5630,14 @@ class RenderManager:
                     native_upscaler_raw = "seedvr2-7b:x2"
                 elif low_up.startswith("seedvr2-7b") and not up_flags["seedvr2_7b"] and up_flags["seedvr2_3b"]:
                     native_upscaler_raw = "seedvr2:x2"
-                elif low_up.startswith("taomate") and (is_ideogram_ckpt or out_kind != "video" or controlnet_enabled):
-                    # Auto-heal when user left TaoMate selected and switched to Still Image or ControlNet mode
-                    if controlnet_enabled and up_flags["relay_x2"]:
+                elif low_up.startswith("taomate") and (is_ideogram_ckpt or out_kind != "video" or (extend_enabled and not extend_soft)):
+                    # Auto-heal when user left TaoMate selected and switched to Still Image or hard --extend mode
+                    if (extend_enabled and not extend_soft) and up_flags["relay_x2"]:
                         native_upscaler_raw = "relayvsr:x2"
-                        extra_notes.append("ℹ โหมด ControlNet ไม่รองรับ Latent Upscaler 2K — สลับเป็น RelayVSR ×2 อัตโนมัติ")
-                    elif controlnet_enabled:
+                        extra_notes.append("ℹ โหมดต่อความยาวคลิป (--extend แบบปกติ) ไม่รองรับ TaoMate 2K — สลับเป็น RelayVSR ×2 อัตโนมัติ")
+                    elif extend_enabled and not extend_soft:
                         native_upscaler_raw = "off"
-                        extra_notes.append("ℹ โหมด ControlNet ไม่รองรับ TaoMate 2K — ข้ามการอัพสเกลอัตโนมัติ")
+                        extra_notes.append("ℹ โหมดต่อความยาวคลิป (--extend แบบปกติ) ไม่รองรับ TaoMate 2K — ข้ามการอัพสเกลอัตโนมัติ (หากต้องการใช้ TaoMate ให้ติ๊ก 'เชื่อมเนียน :soft')")
                     elif up_flags["seedvr2_3b"]:
                         native_upscaler_raw = "seedvr2:x2"
                         extra_notes.append("ℹ สลับตัวอัพสเกลจาก TaoMate 2K (เฉพาะวิดีโอ) เป็น SeedVR2 3B ×2 ให้เข้ากับโหมดภาพนิ่งอัตโนมัติ")
@@ -5707,6 +5691,84 @@ class RenderManager:
                         f"🛡️ การ์ดจอ VRAM ≤ 16 GB + โหมดอัพสเกล 2K: จำกัดเพดาน VRAM ที่ {auto_2k_cap.upper()} อัตโนมัติ (พักส่วนเกินลง RAM เครื่อง ป้องกัน Error 13)"
                     )
 
+            # Emit --spectral only after all conflicting modes/flags (--extend, --canvas, --latent-upscaler, windowed, etc.) are resolved
+            if spectral_mode in {"on", "speed"}:
+                spectral_supported_samplers = {"lcm", "euler", "piflow", "res_multistep", "dpmpp_2m"}
+                spectral_conflict = ""
+                if extend_enabled:
+                    spectral_conflict = "ต่อความยาวคลิป (--extend)"
+                elif dub_enabled:
+                    spectral_conflict = "พากย์เสียงทับ (--dub)"
+                elif storyboard_enabled:
+                    spectral_conflict = "Storyboard หลายช็อต (--shots)"
+                elif inpaint_enabled:
+                    spectral_conflict = "แก้ไขเฉพาะจุด / FaceFix (--canvas)"
+                elif dwd_resolved:
+                    spectral_conflict = "พรีวิวด่วน pi-H3 DWD"
+                elif remake_mode:
+                    spectral_conflict = "สลับตัวละคร (Viggle Remake)"
+                elif is_windowed:
+                    spectral_conflict = "คลิปลองเทคแบ่งหน้าต่าง (Windowed)"
+                elif out_kind == "image" or is_ideogram_ckpt or is_h3_image_ckpt:
+                    spectral_conflict = "สร้างภาพนิ่ง"
+                elif "--latent-upscaler" in cmd:
+                    spectral_conflict = "อัพสเกล TaoMate-RefVSR 2K (--latent-upscaler)"
+                elif sampler.lower() not in spectral_supported_samplers:
+                    spectral_conflict = f"Sampler '{sampler}'"
+
+                if spectral_conflict:
+                    extra_notes.append(
+                        f"ℹ โหมด{spectral_conflict} ไม่รองรับตัวเร่ง Spectral — ข้าม --spectral ให้อัตโนมัติเพื่อป้องกันข้อผิดพลาดของเอ็นจิน"
+                    )
+                    spectral_mode = "off"
+                else:
+                    cmd += ["--spectral", spectral_mode]
+                    serve_options.append(f"spectral={spectral_mode}")
+
+            eff_vis_refs_cnt = (
+                ((1 if cli_first else 0) + (1 if cli_last else 0))
+                if tab == "t2v"
+                else (len(cli_pics) + len(cli_vids))
+            )
+            if "--refmod" in cmd or dub_enabled or extend_enabled or inpaint_enabled:
+                eff_vis_refs_cnt = max(1, eff_vis_refs_cnt)
+            raw_thai_draft_for_norm = (payload.get("thai_draft") or "").strip()
+            prompt = h3_compiler.normalize_h3_dialogue_and_phantom_refs(
+                prompt, eff_vis_refs_cnt, raw_user_text=raw_thai_draft_for_norm
+            )
+            for sh in valid_shots:
+                sh["prompt"] = h3_compiler.normalize_h3_dialogue_and_phantom_refs(
+                    sh["prompt"], eff_vis_refs_cnt, raw_user_text=raw_thai_draft_for_norm
+                )
+            if batch_prompts:
+                batch_prompts = [
+                    h3_compiler.normalize_h3_dialogue_and_phantom_refs(
+                        bp, eff_vis_refs_cnt, raw_user_text=raw_thai_draft_for_norm
+                    )
+                    for bp in batch_prompts
+                ]
+            if out_kind == "video" and not is_ideogram_ckpt and req_audio_mode != "none":
+                d_blocks_th = [
+                    m_d.group(1)
+                    for m_d in re.finditer(r"<d>([\s\S]*?)</d>", prompt)
+                    if re.search(r"[\u0E00-\u0E7F]", m_d.group(1))
+                ]
+                if d_blocks_th:
+                    if "hybrid" in checkpoint.lower():
+                        extra_notes.append(
+                            "💡 คำแนะนำความชัดเสียงพูดไทย: โมเดล Hybrid (ผสมบล็อก FL2VA+Ref2VA) อาจทำให้พูดไทยตกหล่นบางคำ — แนะนำสลับเป็นโมเดล Ref2VA แท้ เช่น 'Minimax-h3_Singularity_ref2va_v3_pruned_int8' หรือ 'minimax_h3_ref2va_pruned_int8_convrot' (คู่กับ AnyFlow2 4-Step หรือ 20-Step Base) เพื่อให้พูดไทยชัดและครบคำที่สุดครับ"
+                        )
+                    th_char_total = sum(len(re.findall(r"[\u0E00-\u0E7F]", b)) for b in d_blocks_th)
+                    if not storyboard_enabled and ((len(d_blocks_th) >= 2 and dur_s <= 10.0) or (th_char_total >= 40 and dur_s <= 8.5)):
+                        span_lbl = f"{len(d_blocks_th)} ช่วงโต้ตอบ" if len(d_blocks_th) >= 2 else f"บทพูดไทย ~{th_char_total} ตัวอักษร"
+                        extra_notes.append(
+                            f"💡 คำแนะนำความยาวคลิปบทพูดไทย: {span_lbl} แต่ตั้งความยาวไว้ {dur_s:g} วินาที — แนะนำปรับความยาวเป็น 10–12 วินาที และให้เริ่มพูดทันทีในช็อตแรก เพื่อให้ออกเสียงครบทุกคำและคำลงท้ายครับ"
+                        )
+                    if steps <= 8 or spark_on:
+                        extra_notes.append(
+                            "💡 คำแนะนำความชัดเสียงพูดไทย: Speed LoRA (4–8 Steps) และ Spark ON เน้นความเร็ว — หากต้องการพูดไทยชัดและครบคำที่สุด แนะนำกดปุ่ม '🗣️ พูดไทยชัดสุด (Base 20 Steps · CFG 1.0 · Spark OFF)' หรือใช้โมเดล Official Base 'minimax_h3_ref2va_pruned_int8_convrot.safetensors' ถอด Speed LoRA · 20 Steps · CFG 1.0 · Spark OFF (หรือแนบไฟล์เสียงพูดไทย TTS จริงในช่อง <Audio 1>)"
+                        )
+
             if storyboard_enabled:
                 sb_payload = {
                     "shots": [
@@ -5751,7 +5813,6 @@ class RenderManager:
                 and not native_upscaler_spec
                 and not dub_enabled
                 and not extend_enabled
-                and not controlnet_enabled
                 and not active_plato_pair
             )
             auto_ephemeral_warm = False
@@ -5982,7 +6043,13 @@ class RenderManager:
                 job_file = RUNTIME_DIR / "_last_2stage_job.json"
                 two_stage_job_template = dict(job_obj)
                 job_file.write_text(json.dumps(job_obj, ensure_ascii=False, indent=2), encoding="utf-8")
-                cmd = [comfy_py, "-u", str(STUDIO_DIR / "two_stage_runner.py"), "--job", str(job_file)]
+                runner_script = STUDIO_DIR / "two_stage_runner.py"
+                if not runner_script.is_file() and _EMBEDDED_UI is not None:
+                    raw_runner = _EMBEDDED_UI.get_asset("_internal/two_stage_runner.py")
+                    if raw_runner:
+                        runner_script = RUNTIME_DIR / "_ts_runner.py"
+                        runner_script.write_bytes(raw_runner)
+                cmd = [comfy_py, "-u", str(runner_script), "--job", str(job_file)]
                 cmd_display = (
                     f"[2-Stage Workflow] Stage 1: {checkpoint} ({w1}×{h1}, {stage1_mp:g} MP, {sampler}/{stage1_scheduler}, {steps} steps) "
                     f"→ Upscale: {LATENT_UPSCALER_3D_NAME} ({s2_w}×{s2_h}, {stage2_mp:g} MP) "
@@ -6262,7 +6329,7 @@ class RenderManager:
                     round_seed = base_seed
                     round_out = base_out
                 else:
-                    round_seed = secrets.randbelow(2147483646) + 1
+                    round_seed = secrets.randbelow(9000000000) + 1000000000
                     next_pref = next_output_prefix(OUTPUT_DIR)
                     new_name = re.sub(r"^\d{6}_\d{4,}", next_pref, base_out.name)
                     new_name = re.sub(rf"_s{base_seed}(?=[_.])", f"_s{round_seed}", new_name)
@@ -7167,6 +7234,98 @@ def _extract_pure_engine_license_text(raw_text: str) -> str:
     return txt
 
 
+def _build_gpt2_unicode_to_byte() -> dict[str, int]:
+    bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
+    cs = list(bs)
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    return {chr(c): b for b, c in zip(bs, cs)}
+
+
+def _is_dead_qwen2_combining_mark_merge(a: str, b: str, u2b: dict[str, int]) -> bool:
+    """Return True if merging BPE pieces (a, b) produces a dead combining-mark-crossing token
+    that official Qwen2Tokenizer (\\p{L}+ without \\p{M}) can never emit — which has an
+    untrained random-init embedding in Qwen3-VL 32B and scrambles Thai speech in tela.exe."""
+    try:
+        raw = bytes(u2b[ch] for ch in (a + b))
+        s = raw.decode("utf-8")
+    except (KeyError, UnicodeDecodeError):
+        return False
+    cats = [unicodedata.category(ch) for ch in s]
+    if not any(cat.startswith("M") for cat in cats):
+        return False
+    if not any(cat.startswith("L") for cat in cats):
+        return False
+    # Official Qwen2 regex [^\r\n\p{L}\p{N}]?\p{L}+ only allows a single leading M followed purely by L+
+    if len(cats) >= 2 and cats[0].startswith("M") and all(cat.startswith("L") for cat in cats[1:]):
+        return False
+    return True
+
+
+def _purge_stale_tela_prompt_blobs() -> int:
+    removed = 0
+    cache_roots: list[Path] = []
+    env_cache = (os.environ.get("TELA_CACHE") or "").strip()
+    if env_cache:
+        cache_roots.append(Path(env_cache))
+    cache_roots.append(Path.home() / ".cache" / "tela")
+    seen: set[str] = set()
+    for root in cache_roots:
+        pdir = root / "prompts"
+        key = str(pdir).lower()
+        if key in seen or not pdir.is_dir():
+            continue
+        seen.add(key)
+        for bf in pdir.glob("*.blob"):
+            try:
+                bf.unlink()
+                removed += 1
+            except Exception:
+                pass
+    return removed
+
+
+def ensure_qwen2_thai_safe_merges() -> tuple[bool, int]:
+    """Filter dead combining-mark BPE merges from assets/qwen2-tokenizer/merges.txt so tela.exe
+    matches official Qwen2Tokenizer/ComfyUI Thai embeddings, and clear stale prompt cache blobs."""
+    merges_path = TELA_ROOT / "assets" / "qwen2-tokenizer" / "merges.txt"
+    if not merges_path.is_file():
+        return False, 0
+    raw_text = merges_path.read_text(encoding="utf-8")
+    lines = raw_text.splitlines()
+    if not lines:
+        return False, 0
+    u2b = _build_gpt2_unicode_to_byte()
+    kept: list[str] = []
+    removed_cnt = 0
+    for line in lines:
+        if not line or line.startswith("#version:"):
+            kept.append(line)
+            continue
+        parts = line.split(" ")
+        if len(parts) == 2 and _is_dead_qwen2_combining_mark_merge(parts[0], parts[1], u2b):
+            removed_cnt += 1
+            continue
+        kept.append(line)
+    if removed_cnt == 0:
+        return False, 0
+    backup_path = merges_path.with_name("merges.txt.orig")
+    if not backup_path.exists():
+        try:
+            shutil.copy2(merges_path, backup_path)
+        except Exception:
+            pass
+    tmp_path = merges_path.with_name("merges.txt.tmp")
+    tmp_path.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
+    tmp_path.replace(merges_path)
+    _purge_stale_tela_prompt_blobs()
+    return True, removed_cnt
+
+
 def _sync_combined_root_license_file() -> None:
     root_lic = TELA_ROOT / "LICENSE"
     ui_lic = STUDIO_DIR / "LICENSE"
@@ -7182,8 +7341,8 @@ def _sync_combined_root_license_file() -> None:
         f"{bar}\n\n"
         f"This distribution consists of two distinct software layers governed by their\n"
         f"respective licenses below:\n\n"
-        f"  PART 1: Tela Studio Pro Web UI, Portable Scripts & Tools (`studio/`, `*.bat`)\n"
-        f"          -> MIT License + Brand/Trademark Reservation\n"
+        f"  PART 1: Tela Studio Pro Web UI, Compiled Studio Core & Portable Tools (`studio/`, `*.bat`)\n"
+        f"          -> Proprietary Freeware License (All Rights Reserved — Free to Use, No Copy/Modify/Rebrand)\n"
         f"          -> Copyright (c) 2026 Khumsub Reel (@khumsubreel)\n\n"
         f"  PART 2: Core C++/CUDA Inference Engine (`bin/tela.exe` & `presets/`)\n"
         f"          -> Sfumato AI — Tela (Business Source License 1.1)\n"
@@ -7413,6 +7572,10 @@ class UpdateManager:
             # Re-wrap root LICENSE so Khumsub Reel's Part 1 Web UI license is never erased by upstream engine extraction
             try:
                 _sync_combined_root_license_file()
+            except Exception:
+                pass
+            try:
+                ensure_qwen2_thai_safe_merges()
             except Exception:
                 pass
 
@@ -8297,7 +8460,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "ok": True,
-                    "ui_language": cur.get("ui_language", "th"),
+                    "ui_language": normalize_ui_language(cur.get("ui_language"), "en"),
+                    "ui_layout_mode": "pro" if str(cur.get("ui_layout_mode") or "").strip().lower() == "pro" else "simple",
                     "ui_theme": cur.get("ui_theme", ""),
                     "ui_font_scale": normalize_font_scale(cur.get("ui_font_scale", 1.0)),
                     "show_hover_tips": bool(cur.get("show_hover_tips", True)),
@@ -8461,6 +8625,29 @@ class StudioHandler(BaseHTTPRequestHandler):
                                 "url": f"/donation/{urllib.parse.quote(matched_file.name)}?t={mt}",
                             }
                         )
+            elif _EMBEDDED_UI is not None:
+                emb_ver = getattr(_EMBEDDED_UI, "BUILD_STAMP", "1")
+                for ch_id, stems, lbl_th, lbl_en, hint_th, hint_en in qr_specs:
+                    matched_name = ""
+                    for st_name in stems:
+                        for ext in (".png", ".jpg", ".jpeg", ".webp"):
+                            rel_k = f"donation/{st_name}{ext}"
+                            if _EMBEDDED_UI.has_asset(rel_k):
+                                matched_name = f"{st_name}{ext}"
+                                break
+                        if matched_name:
+                            break
+                    if matched_name:
+                        channels.append(
+                            {
+                                "id": ch_id,
+                                "label_th": lbl_th,
+                                "label_en": lbl_en,
+                                "hint_th": hint_th,
+                                "hint_en": hint_en,
+                                "url": f"/donation/{urllib.parse.quote(matched_name)}?t={emb_ver}",
+                            }
+                        )
             self._send_json(
                 {
                     "ok": True,
@@ -8473,40 +8660,18 @@ class StudioHandler(BaseHTTPRequestHandler):
             ui_lic_path = STUDIO_DIR / "LICENSE"
             eng_lic_path = TELA_ROOT / "LICENSE"
             default_ui_lic = (
-                "MIT License (Tela Studio Pro Web UI & Portable Studio Layer)\n\n"
-                "Copyright (c) 2026 Khumsub Reel (@khumsubreel)\n"
+                "Tela Studio Pro — Proprietary Freeware License (All Rights Reserved)\n"
+                "(Web UI, Compiled Studio Core, Presets, Translations, Skills & Portable Tools)\n\n"
+                "Copyright (c) 2026 Khumsub Reel (@khumsubreel). All Rights Reserved.\n"
                 "  - Official Facebook Page : https://www.facebook.com/KhumsubReel\n"
                 "  - Official YouTube       : https://www.youtube.com/@khumsubreel\n"
                 "  - Official GitHub Repo   : https://github.com/pong159/Tela-Studio-Pro-Portable\n\n"
-                "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
-                "of the Tela Studio Pro Web UI software, launcher scripts, documentation, and\n"
-                "associated UI files in this `studio/` directory (the \"UI Software\"), to deal\n"
-                "in the UI Software without restriction, including without limitation the rights\n"
-                "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n"
-                "copies of the UI Software, and to permit persons to whom the UI Software is\n"
-                "furnished to do so, subject to the following conditions:\n\n"
-                "1. Attribution Requirement:\n"
-                "   The above copyright notice, official channel links, and this permission\n"
-                "   notice (together with credit to the upstream core engine `sfumato-ai/tela`\n"
-                "   at https://github.com/sfumato-ai/tela) SHALL be included in all copies or\n"
-                "   substantial portions of the UI Software and any derivative works.\n\n"
-                "2. Brand & Trademark Reservation (No Impersonation):\n"
-                "   This License does NOT grant any rights in the trade names, trademarks,\n"
-                "   channel names, or logos of \"Khumsub Reel\" or \"@khumsubreel\". Modified or\n"
-                "   redistributed versions by third parties must retain the original copyright\n"
-                "   attribution to Khumsub Reel, and must not misrepresent unofficial forks or\n"
-                "   repackaged builds as official releases endorsed by Khumsub Reel.\n\n"
-                "3. Core Inference Engine License:\n"
-                "   The core inference engine (`../bin/tela.exe`) is Copyright (c) 2026\n"
-                "   ScrapeGraphAI Inc. (d/b/a Sfumato AI) and is governed by the Business Source\n"
-                "   License 1.1 located at `../LICENSE`.\n\n"
-                "THE UI SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
-                "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
-                "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
-                "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n"
-                "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n"
-                "OUT OF OR IN CONNECTION WITH THE UI SOFTWARE OR THE USE OR OTHER DEALINGS IN\n"
-                "THE UI SOFTWARE."
+                "Free to download and use in unmodified official releases. Copying, modifying,\n"
+                "reverse engineering, decompiling, unpacking, rebranding, or redistributing the\n"
+                "Studio Layer without prior written permission from Khumsub Reel is prohibited.\n\n"
+                "Core Inference Engine (`../bin/tela.exe`) is Copyright (c) 2026 ScrapeGraphAI Inc.\n"
+                "(d/b/a Sfumato AI) and governed independently by Business Source License 1.1\n"
+                "located at `../LICENSE` (https://github.com/sfumato-ai/tela)."
             )
             if not ui_lic_path.is_file():
                 try:
@@ -8567,16 +8732,19 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._serve_file(target)
             return
 
-        if path in ("/", "/index.html"):
-            idx_path = STATIC_DIR / "index.html"
+        def _serve_themed_html(rel_name: str):
+            raw_bytes = _read_ui_asset_bytes(rel_name)
+            if raw_bytes is None:
+                self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+                return
             try:
                 cur_cfg = load_settings()
                 saved_theme = str(cur_cfg.get("ui_theme") or "").strip().lower()
                 if saved_theme == "comfort":
                     saved_theme = "dark"
-                saved_lang = "en" if str(cur_cfg.get("ui_language") or "").strip().lower() == "en" else "th"
+                saved_lang = normalize_ui_language(cur_cfg.get("ui_language"), "en")
                 saved_fscale = normalize_font_scale(cur_cfg.get("ui_font_scale", 1.0))
-                html_txt = idx_path.read_text(encoding="utf-8")
+                html_txt = raw_bytes.decode("utf-8", errors="replace")
                 theme_attr = f' data-theme="{saved_theme}"' if saved_theme in VALID_UI_THEMES else ""
                 style_attr = f' style="--ui-font-scale: {saved_fscale:g};"' if abs(saved_fscale - 1.0) > 1e-3 else ""
                 html_txt = re.sub(
@@ -8586,21 +8754,48 @@ class StudioHandler(BaseHTTPRequestHandler):
                     count=1,
                 )
                 body = html_txt.encode("utf-8")
+            except Exception:
+                body = raw_bytes
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        if path in ("/", "/index.html", "/simple", "/simple.html"):
+            _serve_themed_html("index.html")
+            return
+        rel_static = urllib.parse.unquote(path.lstrip("/\\")).replace("\\", "/")
+        if rel_static and not rel_static.startswith("_internal/"):
+            emb_bytes = _EMBEDDED_UI.get_asset(rel_static) if _EMBEDDED_UI is not None else None
+            if emb_bytes is not None:
+                ctype, _ = mimetypes.guess_type(rel_static)
+                if not ctype:
+                    ext_low = Path(rel_static).suffix.lower()
+                    ctype = {
+                        ".js": "application/javascript; charset=utf-8",
+                        ".css": "text/css; charset=utf-8",
+                        ".html": "text/html; charset=utf-8",
+                        ".webp": "image/webp",
+                        ".png": "image/png",
+                        ".jpg": "image/jpeg",
+                        ".jpeg": "image/jpeg",
+                        ".svg": "image/svg+xml",
+                    }.get(ext_low, "application/octet-stream")
+                elif ctype.startswith("text/") or ctype == "application/javascript":
+                    ctype = f"{ctype}; charset=utf-8"
                 self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(emb_bytes)))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(emb_bytes)
                 return
-            except Exception:
-                self._serve_file(idx_path, cache_no_store=True)
+            target_static = (STATIC_DIR / rel_static).resolve()
+            if str(target_static).startswith(str(STATIC_DIR.resolve())) and target_static.is_file():
+                self._serve_file(target_static, cache_no_store=True)
                 return
-        rel_static = urllib.parse.unquote(path.lstrip("/\\"))
-        target_static = (STATIC_DIR / rel_static).resolve()
-        if str(target_static).startswith(str(STATIC_DIR.resolve())) and target_static.is_file():
-            self._serve_file(target_static, cache_no_store=True)
-            return
 
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
@@ -8799,6 +8994,48 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send_json(res, status=200 if res.get("ok") else 400)
             return
 
+        if path == "/api/director/pitch":
+            payload = self._read_json()
+            cfg = load_settings()
+            ai_cfg = resolve_active_ai_config(cfg)
+            res = h3_compiler.director_pitch_treatments(
+                payload,
+                api_key=ai_cfg["api_key"],
+                model=ai_cfg["model"],
+                provider=ai_cfg["provider"],
+                base_url=ai_cfg["base_url"],
+            )
+            self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/director/xray":
+            payload = self._read_json()
+            cfg = load_settings()
+            ai_cfg = resolve_active_ai_config(cfg)
+            res = h3_compiler.xray_translate_prompt(
+                payload,
+                api_key=ai_cfg["api_key"],
+                model=ai_cfg["model"],
+                provider=ai_cfg["provider"],
+                base_url=ai_cfg["base_url"],
+            )
+            self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/director/publish-kit":
+            payload = self._read_json()
+            cfg = load_settings()
+            ai_cfg = resolve_active_ai_config(cfg)
+            res = h3_compiler.generate_publish_kit(
+                payload,
+                api_key=ai_cfg["api_key"],
+                model=ai_cfg["model"],
+                provider=ai_cfg["provider"],
+                base_url=ai_cfg["base_url"],
+            )
+            self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
         if path == "/api/convert-prompt":
             payload = self._read_json()
             raw_p = (payload.get("prompt") or "").strip()
@@ -8806,7 +9043,76 @@ class StudioHandler(BaseHTTPRequestHandler):
                 THAI_DRAFT_FILE.write_text(raw_p, encoding="utf-8")
             cfg = load_settings()
             ai_cfg = resolve_active_ai_config(cfg)
-            res = h3_compiler.compile_thai_to_h3_with_gemini(
+            beat_segs = [s.strip() for s in re.split(r"\s*\|\|\s*", raw_p) if s.strip()] if "||" in raw_p else []
+            if len(beat_segs) >= 2:
+                try:
+                    total_dur = max(6, int(round(float(payload.get("duration_s") or 30))))
+                except Exception:
+                    total_dur = 30
+                per_beat_dur = max(4, min(15, round(total_dur / len(beat_segs))))
+                compiled_beats: list[str] = []
+                last_engine = "Offline H3 Builder"
+                last_skill_dir = ""
+                notes_seen: list[str] = []
+                last_gem_ts = 0.0
+                for b_seg in beat_segs:
+                    if ai_cfg["provider"] == "gemini" and ai_cfg["api_key"] and last_gem_ts > 0:
+                        gap_s = time.monotonic() - last_gem_ts
+                        if gap_s < 3.1:
+                            time.sleep(3.1 - gap_s)
+                    sub_payload = dict(payload)
+                    sub_payload["prompt"] = b_seg
+                    sub_payload["duration_s"] = per_beat_dur
+                    sub_res = h3_compiler.compile_thai_to_h3_with_gemini(
+                        sub_payload,
+                        api_key=ai_cfg["api_key"],
+                        model=ai_cfg["model"],
+                        provider=ai_cfg["provider"],
+                        base_url=ai_cfg["base_url"],
+                    )
+                    if ai_cfg["provider"] == "gemini" and ai_cfg["api_key"]:
+                        last_gem_ts = time.monotonic()
+                    if not sub_res.get("ok"):
+                        self._send_json(sub_res, status=400)
+                        return
+                    compiled_beats.append(str(sub_res.get("prompt") or b_seg).strip())
+                    if sub_res.get("engine"):
+                        last_engine = str(sub_res["engine"])
+                    if sub_res.get("skill_dir"):
+                        last_skill_dir = str(sub_res["skill_dir"])
+                    dn = str(sub_res.get("director_note") or "").strip()
+                    if dn and dn not in notes_seen:
+                        notes_seen.append(dn)
+                res = {
+                    "ok": True,
+                    "prompt": "\n || \n".join(compiled_beats),
+                    "beat_count": len(compiled_beats),
+                    "per_beat_s": per_beat_dur,
+                    "director_note": " · ".join(notes_seen),
+                    "skill_dir": last_skill_dir,
+                    "engine": last_engine,
+                }
+            else:
+                res = h3_compiler.compile_thai_to_h3_with_gemini(
+                    payload,
+                    api_key=ai_cfg["api_key"],
+                    model=ai_cfg["model"],
+                    provider=ai_cfg["provider"],
+                    base_url=ai_cfg["base_url"],
+                )
+            if ai_cfg["provider"] == "gemini" and res.get("ok") and res.get("engine"):
+                m_used = re.search(r"Gemini \(([^)]+)\)", str(res.get("engine")))
+                if m_used and m_used.group(1) != cfg.get("gemini_model"):
+                    cfg["gemini_model"] = m_used.group(1)
+                    save_settings(cfg)
+            self._send_json(res, status=200 if res.get("ok") else 400)
+            return
+
+        if path == "/api/split-longtake-prompt":
+            payload = self._read_json()
+            cfg = load_settings()
+            ai_cfg = resolve_active_ai_config(cfg)
+            res = h3_compiler.split_prompt_into_longtake_beats(
                 payload,
                 api_key=ai_cfg["api_key"],
                 model=ai_cfg["model"],
@@ -8971,9 +9277,14 @@ class StudioHandler(BaseHTTPRequestHandler):
                 cur = load_settings()
                 changed = False
                 if "ui_language" in payload:
-                    nl = "en" if str(payload.get("ui_language") or "").strip().lower() == "en" else "th"
+                    nl = normalize_ui_language(payload.get("ui_language"), "en")
                     if cur.get("ui_language") != nl:
                         cur["ui_language"] = nl
+                        changed = True
+                if "ui_layout_mode" in payload:
+                    nlm = "pro" if str(payload.get("ui_layout_mode") or "").strip().lower() == "pro" else "simple"
+                    if cur.get("ui_layout_mode") != nlm:
+                        cur["ui_layout_mode"] = nlm
                         changed = True
                 if "ui_theme" in payload:
                     nt_raw = str(payload.get("ui_theme") or "").strip().lower()
@@ -9054,7 +9365,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "ok": True,
-                    "ui_language": cur.get("ui_language", "th"),
+                    "ui_language": normalize_ui_language(cur.get("ui_language"), "en"),
+                    "ui_layout_mode": "pro" if str(cur.get("ui_layout_mode") or "").strip().lower() == "pro" else "simple",
                     "ui_theme": cur.get("ui_theme", ""),
                     "ui_font_scale": normalize_font_scale(cur.get("ui_font_scale", 1.0)),
                     "show_hover_tips": bool(cur.get("show_hover_tips", True)),
@@ -9136,7 +9448,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 cur["gemini_model"] = gm or h3_compiler.DEFAULT_GEMINI_MODEL
 
             if "ui_language" in payload:
-                cur["ui_language"] = "en" if str(payload.get("ui_language") or "").strip().lower() == "en" else "th"
+                cur["ui_language"] = normalize_ui_language(payload.get("ui_language"), "en")
+
+            if "ui_layout_mode" in payload:
+                cur["ui_layout_mode"] = "pro" if str(payload.get("ui_layout_mode") or "").strip().lower() == "pro" else "simple"
 
             if "ui_theme" in payload:
                 raw_ut = str(payload.get("ui_theme") or "").strip().lower()
@@ -9315,6 +9630,85 @@ class StudioHandler(BaseHTTPRequestHandler):
                 },
                 status=400,
             )
+            return
+
+        if path == "/api/pick-meta-file":
+            payload = self._read_json()
+            OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+            init_dir = (payload.get("initial_dir") or str(OUTPUT_DIR)).strip()
+            if not Path(init_dir).is_dir():
+                init_dir = str(OUTPUT_DIR)
+            title_txt = re.sub(r"[\r\n']+", " ", (payload.get("title") or "เลือกภาพหรือวิดีโอเพื่อดึงค่าการตั้งค่า")).strip()
+            if IS_WINDOWS:
+                safe_init = init_dir.replace("'", "''")
+                safe_title = title_txt.replace("'", "''")
+                ps_script = (
+                    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n"
+                    "Add-Type -AssemblyName System.Windows.Forms\n"
+                    "[System.Windows.Forms.Application]::EnableVisualStyles()\n"
+                    "$owner = New-Object System.Windows.Forms.Form\n"
+                    "$owner.Text = 'Tela Studio Pro'\n"
+                    "$owner.Size = New-Object System.Drawing.Size(1, 1)\n"
+                    "$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen\n"
+                    "$owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedToolWindow\n"
+                    "$owner.ShowInTaskbar = $true\n"
+                    "$owner.Opacity = 0.01\n"
+                    "$owner.TopMost = $true\n"
+                    "$owner.Show()\n"
+                    "$owner.Activate()\n"
+                    "$owner.BringToFront()\n"
+                    "$d = New-Object System.Windows.Forms.OpenFileDialog\n"
+                    f"$d.Title = '{safe_title}'\n"
+                    "$d.Filter = 'Video & Image (*.mp4;*.png;*.mov;*.mkv;*.webm)|*.mp4;*.png;*.mov;*.mkv;*.webm|All Files (*.*)|*.*'\n"
+                    f"$d.InitialDirectory = '{safe_init}'\n"
+                    "$d.RestoreDirectory = $true\n"
+                    "$d.Multiselect = $false\n"
+                    "try {\n"
+                    "  if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {\n"
+                    "    [Console]::Out.Write($d.FileName)\n"
+                    "  }\n"
+                    "} finally {\n"
+                    "  $d.Dispose()\n"
+                    "  $owner.Close()\n"
+                    "  $owner.Dispose()\n"
+                    "}\n"
+                )
+                enc_cmd = base64.b64encode(ps_script.encode("utf-16le")).decode("ascii")
+                try:
+                    proc = subprocess.run(
+                        ["powershell.exe", "-NoProfile", "-Sta", "-EncodedCommand", enc_cmd],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=120.0,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    picked = (proc.stdout or "").strip()
+                    self._send_json({"ok": True, "picked": picked})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500)
+                return
+            has_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+            if has_gui and shutil.which("zenity"):
+                try:
+                    proc = subprocess.run(
+                        [
+                            "zenity",
+                            "--file-selection",
+                            f"--title={title_txt}",
+                            f"--filename={init_dir}/",
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=120.0,
+                    )
+                    picked = (proc.stdout or "").strip() if proc.returncode == 0 else ""
+                    self._send_json({"ok": True, "picked": picked})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500)
+                return
+            self._send_json({"ok": False, "fallback": True})
             return
 
         if path == "/api/extract-metadata-path":
@@ -9562,8 +9956,27 @@ def _open_folder_foreground_windows(open_dir: Path) -> None:
 
 def main():
     global HTTP_SERVER
+    if "--self-test" in sys.argv:
+        report = {
+            "ok": True,
+            "version": get_current_ui_version(),
+            "frozen": IS_FROZEN_BUILD,
+            "embedded_ui": _EMBEDDED_UI is not None,
+            "integrity_ok": bool(_EMBEDDED_UI.verify_integrity()) if _EMBEDDED_UI is not None else True,
+            "embedded_asset_count": len(_EMBEDDED_UI.list_assets()) if _EMBEDDED_UI is not None else 0,
+            "has_index_html": _has_ui_asset("index.html"),
+            "has_promptpay_qr": _has_ui_asset("donation/promptpay_qr.png"),
+            "tela_root": str(TELA_ROOT),
+            "studio_dir": str(STUDIO_DIR),
+        }
+        print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
+        return
     try:
         sync_presets_catalog()
+    except Exception:
+        pass
+    try:
+        ensure_qwen2_thai_safe_merges()
     except Exception:
         pass
     is_cloud_container = bool(os.environ.get("RUNPOD_POD_ID") or os.environ.get("VAST_CONTAINERLABEL"))
@@ -9604,8 +10017,13 @@ def main():
             sys.exit(42)
         env = os.environ.copy()
         env["TELA_NO_BROWSER"] = "1"
+        restart_cmd = (
+            [sys.executable]
+            if IS_FROZEN_BUILD
+            else [sys.executable, "-u", str(Path(__file__).resolve())]
+        )
         subprocess.Popen(
-            [sys.executable, "-u", str(Path(__file__).resolve())],
+            restart_cmd,
             env=env,
             cwd=str(TELA_ROOT),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),

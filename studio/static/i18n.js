@@ -5,6 +5,15 @@
   const STORAGE_KEY = "ui-lang";
   const TH_RE = /[\u0e00-\u0e7f]/;
   const TRANSLATABLE_ATTRS = ["title", "placeholder", "aria-label", "alt", "label", "data-desc"];
+  const VALID_LANG_CODES = new Set(
+    (window.TELA_I18N_LANGUAGES || [{ code: "en" }, { code: "th" }]).map((l) => l.code)
+  );
+  const LEADING_ICON_RE = /^((?:[\u2600-\u27BF\u2300-\u23FF\u2B00-\u2BFF\u2190-\u21FF\u25A0-\u25FF\u2022✓✖✕▾▴→←]|[\uD83C-\uDBFF][\uDC00-\uDFFF])[\uFE0E\uFE0F\u200D]*(?:\s+))([\s\S]+)$/;
+
+  function normalizeLangCode(raw, fallback = "en") {
+    const c = String(raw || "").trim().toLowerCase();
+    return VALID_LANG_CODES.has(c) ? c : fallback;
+  }
 
   // Exact normalized Thai -> English phrase dictionary (covers 100% of index.html & static UI labels)
   const EXACT_EN = {
@@ -42,6 +51,205 @@
     "วิธีใช้งาน": "Tutorial",
     "วิธีใช้งาน — เปิดคลิปสอนบน YouTube": "Tutorial — Open YouTube video tutorial playlist",
     "เปิดคลิปสอนวิธีใช้งานบน YouTube": "Open YouTube video tutorial playlist",
+    "(มือใหม่ใช้ Google Gemini ได้เลย)": "(Beginners: pick Google Gemini)",
+    "แนะนำ · สมัครง่าย มีโควต้าฟรี": "Recommended · Easy free quota",
+    "ฟรีสำรอง · ใช้เวลา Gemini เต็ม": "Free backup when Gemini is full",
+    "รวมทุกค่ายในคีย์เดียว": "All providers in one key",
+    "ออฟไลน์ในเครื่อง ฟรี 100%": "100% free local offline",
+    "💡 มือใหม่แนะนำตัวนี้เลย: สมัครง่ายสุดด้วยบัญชี Google มีโควต้าฟรี ส่องรูปอ้างอิงและคิดบทภาษาไทยแม่นที่สุด":
+      "💡 Best for beginners: sign in easily with Gmail, generous free quota, most accurate Vision & Thai scriptwriting.",
+    "💡 ตัวสำรองยอดนิยม: ใช้ฟรีได้หลายโมเดล (Qwen / Nemotron / DeepSeek) เหมาะสลับมาใช้ตอนโควต้า Gemini เต็ม":
+      "💡 Best free backup: access multiple free models (Qwen / Nemotron / DeepSeek) whenever Gemini quota runs out.",
+    "💡 เหมาะกับคนมีคีย์อยู่แล้ว: สลับใช้ได้ทั้งโมเดลฟรี (:free) และโมเดลพรีเมียมหลายค่าย (Claude / GPT / DeepSeek) ในคีย์เดียว":
+      "💡 For existing OpenRouter users: switch between free (:free) and premium models (Claude / GPT / DeepSeek) in one key.",
+    "💡 ฟรี 100% ไม่ง้อเน็ต: ไม่จำกัดรอบและไม่ต้องใช้คีย์ เหมาะกับคนที่ติดตั้งโปรแกรม Ollama ไว้ในเครื่องแล้ว":
+      "💡 100% free offline: unlimited usage with no API key required for users running Ollama locally.",
+    "🔗 รับคีย์ฟรี (Google AI Studio) ↗": "🔗 Get Free Key (Google AI Studio) ↗",
+    "🔑 รับคีย์ฟรี NVIDIA Build ↗": "🔑 Get Free NVIDIA Build Key ↗",
+    "🔑 รับคีย์ OpenRouter ↗": "🔑 Get OpenRouter Key ↗",
+    "🦙 ดาวน์โหลด Ollama ↗": "🦙 Download Ollama ↗",
+    "โหมด": "Mode",
+    "สลับไปโหมดใช้ง่าย": "Switch to Simple Mode",
+    "สลับไปโหมดโปร": "Switch to Pro Mode",
+    "🎛️ โหมดหน้าจอ": "🎛️ UI Mode",
+    "🔠 ขนาดฟอนต์": "🔠 Font Size",
+    "✓ เลือกโหมดใช้ง่ายแล้ว — ปิดหน้าต่างนี้เพื่อสลับไปหน้าโหมดใช้ง่ายทันที":
+      "✓ Simple Mode selected — close this dialog to switch to Simple Mode immediately",
+    "✓ เลือกโหมดโปรแล้ว — ปิดหน้าต่างนี้เพื่อเปิดโหมดโปรทันที":
+      "✓ Pro Mode selected — close this dialog to switch to Pro Mode immediately",
+    "✓ ใช้งานโหมดนี้อยู่แล้ว": "✓ Already in this mode",
+    "✓ เปลี่ยนเป็นโหมดโปรแล้ว": "✓ Switched to Pro Mode",
+    "โหมดใช้ง่าย": "Simple Mode",
+    "โหมดโปร": "Pro Mode",
+    "🎛️ โหมดโปร": "🎛️ Pro Mode",
+    "✨ โหมดใช้ง่าย": "✨ Simple Mode",
+    "✨ ง่าย": "✨ Simple",
+    "🎛️ โปร": "🎛️ Pro",
+    "💡 คำแนะนำ": "💡 Tips",
+    "ขนาดฟอนต์ (%)": "Font Size (%)",
+    "🔒 คีย์เก็บไว้ในเครื่องของคุณเท่านั้น ปลอดภัย 100%": "🔒 Stored locally on your PC only — 100% private",
+    "สลับไปหน้าจอโหมดใช้ง่าย (แยกห้องทำงานชัดเจน ดูสะอาดตาสำหรับมือใหม่)":
+      "Switch to Simple Studio UI (clean room-based layout for beginners)",
+    "สร้างวิดีโอ": "Create Video",
+    "สร้างภาพ": "Create Image",
+    "สลับตัวละคร": "Character Swap",
+    "เครื่องมือ": "Tools",
+    "คลังผลงาน": "Gallery",
+    "พื้นที่ทำงาน": "Workspace Rooms",
+    "ขยายความคมชัด 2×": "Upscale 2×",
+    "ต่อคลิป / พากย์เสียง": "Extend / Dub",
+    "แก้จุด/ใบหน้า": "Inpaint/Face",
+    "ต่อคลิป/พากย์": "Extend/Dub",
+    "อัพสเกล 2×": "Upscale 2×",
+    "🖌️ แก้เฉพาะจุด & ซ่อมใบหน้า": "🖌️ Inpaint & FaceFix",
+    "🎞️ ต่อคลิป & พากย์เสียง": "🎞️ Extend & Dub Audio",
+    "🔍 ขยายความคมชัด 2×": "🔍 Upscale 2×",
+    "🖌️ แก้จุด / ซ่อมใบหน้า": "🖌️ Inpaint / FaceFix",
+    "🧬 RefMod ตัวละคร (ไม่บังคับ)": "🧬 RefMod Character (optional)",
+    "เลือกไฟล์ RefMod": "Select RefMod File",
+    "ไม่ใช้ RefMod": "None (No RefMod)",
+    "ความแรง RefMod": "RefMod Strength",
+    "สร้าง RefMod ใหม่ด่วน": "Quick Create RefMod",
+    "✨ สร้าง RefMod": "✨ Create RefMod",
+    "มาสก์บริเวณที่ต้องการแก้ไข": "Edit Region Mask",
+    "ยังไม่ได้วาดมาสก์": "No mask yet",
+    "🖌️ วาดจุดที่ต้องการแก้": "🖌️ Paint Mask",
+    "📂 อัปโหลดมาสก์": "📂 Upload Mask",
+    "✨ ซ่อมใบหน้าคมชัด (FaceFix)": "✨ FaceFix Sharp Restoration",
+    "🔊 เก็บเสียงต้นฉบับไว้": "🔊 Keep Original Audio",
+    "ความแรงการวาดใหม่ (Denoise)": "Repaint Strength (Denoise)",
+    "🖌️ วาดจุดที่ต้องการแก้ไข (สีขาว = วาดใหม่)": "🖌️ Paint Region Mask (White = Repaint)",
+    "🖌️ ระบายสีขาว": "🖌️ White Brush",
+    "🧽 ยางลบ": "🧽 Eraser",
+    "↺ ล้างทั้งหมด": "↺ Clear All",
+    "💾 บันทึกมาสก์": "💾 Save Mask",
+    "เทียบ A/B": "A/B Compare",
+    "เปรียบเทียบผลงาน A / B": "A / B Split-Screen Compare",
+    "แสดงบันทึกการทำงาน": "Show Activity Log",
+    "ซ่อนบันทึกการทำงาน": "Hide Activity Log",
+    "กำลังสร้างผลงาน...": "Generating...",
+    "เปิดโฟลเดอร์": "Open Folder",
+    "เต็มจอ": "Fullscreen",
+    "ยังไม่มีผลงาน": "No outputs yet",
+    "อัปเดตโมเดล / ตั้งค่า": "Models & Settings",
+    "ดาวน์โหลดโมเดลเพิ่ม": "Download Models",
+    "ตั้งค่า AI & ระบบ": "AI & System Settings",
+    "ทั้งหมด": "All",
+    "วิดีโอ": "Videos",
+    "ภาพนิ่ง": "Images",
+    "ตั้งค่าอัตโนมัติตามเครื่อง": "Auto-configured for your GPU",
+    "สัดส่วนภาพ": "Aspect Ratio",
+    "ความยาวคลิป": "Duration",
+    "กำหนดความยาวคลิปเอง (วินาที)": "Custom clip duration (seconds)",
+    "วิ": "s",
+    "คุณภาพ": "Quality",
+    "เร็ว": "Fast",
+    "สมดุล": "Balanced",
+    "ละเอียด": "High",
+    "ภาพอ้างอิง (ไม่บังคับ)": "Reference Image (optional)",
+    "ภาพต้นฉบับ (เฟิร์สเฟรม)": "First Frame (optional)",
+    "ภาพปลายทาง (ลาสต์เฟรม)": "Last Frame (optional)",
+    "คลิปต้นฉบับ (ท่าทาง / การเคลื่อนไหว)": "Guide Video (motion / pose)",
+    "ภาพตัวละครใหม่": "Target Character Image",
+    "เขียนคำสั่งที่ต้องการได้เลย (ภาษาไทยหรืออังกฤษ)": "Describe what you want (Thai or English)",
+    "เช่น นักบินอวกาศหญิงเดินบนชายหาดทรายสีดำยามพระอาทิตย์ตก แสงทองอบอุ่น กล้องแพนตามช้าๆ...":
+      "e.g. A female astronaut walking along a black sand beach at sunset, warm golden rim light, slow cinematic tracking shot...",
+    "เช่น ภาพถ่ายพอร์ตเทรตคาเฟ่สไตล์ญี่ปุ่น แสงแดดยามเช้าผ่านหน้าต่างไม้ เลนส์ 50mm โบเก้นุ่ม...":
+      "e.g. Portrait in a cozy Japanese cafe, warm morning sunlight through wooden windows, 50mm lens, soft bokeh...",
+    "กด '✨ แปลงพร้อมต์ H3' เพื่อให้ AI ส่องภาพตัวละครและเขียนคำสั่งสลับตัวละคร 6 หัวข้ออัตโนมัติ...":
+      "Click '✨ Compile H3' to let AI inspect your character photo and write the 6-section character swap prompt automatically...",
+    "อธิบายตัวละคร ฉาก และบรรยากาศที่ต้องการให้เคลื่อนไหวตามไกด์...":
+      "Describe the subject, scene, and lighting you want following your motion/camera guide...",
+    "อธิบายรายละเอียดที่ต้องการให้ AI วาดใหม่ในบริเวณที่ระบายสีขาว...":
+      "Describe what you want AI to repaint inside the white-masked region...",
+    "อธิบายฉากที่ต้องการต่อคลิป หรือบทพูดภาษาไทยที่ต้องการพากย์เสียงใหม่...":
+      "Describe the continuation scene to extend, or the dialogue/SFX to dub over the clip...",
+    "ตั้งชื่อ เช่น Hero_Char": "Name e.g. Hero_Char",
+    "พิมพ์สิ่งที่ต้องการเป็นภาษาไทยหรืออังกฤษ แล้วกดสร้างได้เลย ระบบตั้งค่าโมเดลให้เหมาะกับเครื่องอัตโนมัติ":
+      "Describe your scene in any language and click Generate — models and settings are auto-configured for your GPU.",
+    "สร้างภาพนิ่งความละเอียดสูงด้วย Ideogram 4.6 หรือ H3 Image พร้อมปรับสัดส่วนภาพได้ทันที":
+      "Create high-resolution still images with Ideogram 4.6 or H3 Image in any aspect ratio.",
+    "ใส่คลิปท่าทางต้นฉบับและภาพตัวละครใหม่ ระบบจะใช้ Viggle Remake (0.38mp) สลับตัวละครให้อัตโนมัติ":
+      "Add a motion guide video and a target character photo — Viggle Remake (0.38mp) swaps the character automatically.",
+    "วางคลิปหรือภาพไกด์เพื่อควบคุมท่าทาง การเคลื่อนไหว และมุมกล้องตามต้นฉบับอย่างแม่นยำ":
+      "Drop a guide video or image to precisely control pose, motion, and camera framing.",
+    "วาดมาสก์สีขาวทับจุดที่ต้องการแก้ไขหรือซ่อมใบหน้า (FaceFix) โดยคงส่วนอื่นของภาพ/คลิปไว้เหมือนเดิม":
+      "Paint white over regions to repaint or run FaceFix while keeping the rest of your media locked.",
+    "เลือกคลิปต้นฉบับเพื่อต่อความยาวฉากถัดไป หรือพากย์เสียงพูด/เอฟเฟกต์ใหม่ทับคลิปเดิม":
+      "Pick a source clip to extend its timeline or dub fresh voiceover & sound effects.",
+    "เพิ่มความคมชัดให้ภาพหรือวิดีโอเดิมเป็น 2 เท่า ด้วย RelayVSR, TaoMate 2K หรือ SeedVR2":
+      "Double the sharpness and resolution of your video or image with RelayVSR, TaoMate 2K, or SeedVR2.",
+    "คลิกที่ภาพหรือวิดีโอเพื่อดูเต็มจอ เปรียบเทียบ A/B หรือส่งไปขยายความคมชัด":
+      "Click any video or image to inspect full-size, compare A/B, or upscale.",
+    "🎬 สร้างวิดีโอ": "🎬 Create Video",
+    "🖼️ สร้างภาพ": "🖼️ Create Image",
+    "🎭 สลับตัวละคร": "🎭 Character Swap",
+    "🗂️ คลังผลงาน": "🗂️ Gallery",
+    "🖌️ เริ่มแก้เฉพาะจุด": "🖌️ Start Inpaint / FaceFix",
+    "➕ เริ่มต่อคลิป": "➕ Extend Video",
+    "🎙️ เริ่มพากย์เสียงใหม่": "🎙️ Start Audio Dub",
+    "พื้นที่แสดงผลงานของคุณ": "Your Output Stage",
+    "พิมพ์ไอเดียทางซ้าย แล้วกดสร้างได้เลย ผลงานวิดีโอหรือภาพคมชัดจะมาปรากฏที่นี่แบบเต็มตา":
+      "Enter an idea on the left and hit Generate — your crisp video or image will appear right here.",
+    "🎲 สุ่มไอเดีย": "🎲 Surprise Me",
+    "✨ แปลงพร้อมต์ H3": "✨ Compile H3",
+    "✨ แปลงพร้อมต์ Ideogram": "✨ Compile Ideogram",
+    "เปลี่ยน ▾": "Change ▾",
+    "ย่อ ▴": "Hide ▴",
+    "⬇ โหลด": "⬇ Get",
+    "⭐ สูตรสำเร็จ": "⭐ Presets",
+    "เลือกสูตรสำเร็จ (ไม่บังคับ)...": "Choose a preset (optional)...",
+    "ปิดคำแนะนำ": "Dismiss tip",
+    "โหมดสลับตัวละคร: ใส่ 1) คลิปท่าทางต้นฉบับ และ 2) ภาพตัวละครใหม่ แล้วกดแปลงพร้อมต์ได้เลย":
+      "Swap mode: add 1) motion guide video and 2) target character photo, then compile prompt.",
+    "โหมด Viggle Edit: ใส่คลิปต้นฉบับและพิมพ์สิ่งที่ต้องการแก้ไข (ชุด/ฉาก)":
+      "Viggle Edit mode: add source video and describe the outfit/scene edit.",
+    "โหมดแก้เฉพาะจุด: ใส่ภาพ/คลิปต้นฉบับ แล้วกด 'วาดจุดที่ต้องการแก้'":
+      "Inpaint mode: add source media, then click 'Paint Mask' on the area to edit.",
+    "โหมดต่อคลิป/พากย์เสียง: ใส่คลิปต้นฉบับ แล้วพิมพ์ฉากต่อหรือบทพูด":
+      "Extend/Dub mode: add source video, then describe the next scene or dialogue.",
+    "โหมด FL2VA: ใส่เฟรมเริ่มต้น/ปลายทาง (ไม่บังคับ) แล้วพิมพ์คำสั่งได้เลย":
+      "FL2VA mode: optionally add start/end frames, then enter your prompt.",
+    "โหมด Ideogram 4.6: พิมพ์คำสั่งภาพนิ่ง/ข้อความบนภาพที่ต้องการได้เลย":
+      "Ideogram 4.6 mode: enter your still image or typography prompt.",
+    "โหมด Image H3: ใส่ภาพอ้างอิงได้หลายภาพ (ไม่บังคับ) แล้วพิมพ์คำสั่งได้เลย":
+      "Image H3 mode: optionally add multiple reference images, then enter your prompt.",
+    "โหมด Ref2VA: ใส่ภาพอ้างอิงได้หลายภาพ (@pic1, @pic2...) หรือ + คลิป/+ เสียง แล้วพิมพ์คำสั่ง":
+      "Ref2VA mode: add multiple ref images (@pic1, @pic2...) or + video/+ audio, then enter your prompt.",
+    "โหมด Ref2VA: ใส่ภาพอ้างอิงได้หลายภาพ (ไม่บังคับ · @pic1, @pic2...) หรือ + คลิป/+ เสียง แล้วพิมพ์คำสั่งได้เลย":
+      "Ref2VA mode: optionally add ref images (@pic1, @pic2...) or + video/+ audio, then enter your prompt.",
+    "เลือกโมเดลสร้างภาพ": "Image Engine",
+    "โหมดสร้างวิดีโอ": "Video Mode",
+    "✨ อ้างอิงหลายภาพ (Ref2VA)": "✨ Multi-Ref (Ref2VA)",
+    "🎞️ เฟิร์ส–ลาสต์เฟรม (FL2VA)": "🎞️ First–Last (FL2VA)",
+    "ภาพอ้างอิง (ใส่ได้หลายภาพ · ไม่บังคับ)": "Reference Images (multi-upload · optional)",
+    "ภาพอ้างอิงตัวละคร/สไตล์ (ใส่ได้หลายภาพ)": "Character/Style Refs (multi-upload)",
+    "เฟรมเริ่มต้น / เฟรมปลายทาง (FL2VA)": "Start / End Keyframes (FL2VA)",
+    "เฟรมเริ่มต้น": "Start Frame",
+    "+ คลิป": "+ Video",
+    "+ เสียง": "+ Audio",
+    "🎬 + คลิป": "🎬 + Video",
+    "🎵 + เสียง": "🎵 + Audio",
+    "เพิ่มภาพ": "Add Image",
+    "โมเดลหลัก (Checkpoint)": "Main Model (Checkpoint)",
+    "✨ อัตโนมัติ (แนะนำ)": "✨ Auto (Recommended)",
+    "สมองแปลภาษา (Text Encoder)": "Text Encoder",
+    "✨ อัตโนมัติตามเครื่อง": "✨ Auto by GPU/Installed",
+    "🪶 Plato Key (เร็ว / ประหยัดแรม)": "🪶 Plato Key (Fast / Low RAM)",
+    "💎 Qwen3-VL 32B (เน้นพูดไทยชัดสุด)": "💎 Qwen3-VL 32B (Best Thai Speech)",
+    "LoRA เสริม (ไม่บังคับ)": "Optional LoRA",
+    "✨ อัตโนมัติ (ใส่ Speed LoRA เมื่อจำเป็น)": "✨ Auto (Add Speed LoRA if needed)",
+    "🚫 ไม่ใช้ LoRA": "🚫 None (No LoRA)",
+    "ความแรง LoRA": "LoRA Strength",
+    "⏹ หยุด": "⏹ Stop",
+    "⏹ ยกเลิก": "⏹ Cancel",
+    "⏹ ยกเลิกอัพสเกล": "⏹ Cancel Upscale",
+    "⏳ กำลังยกเลิก...": "⏳ Cancelling...",
+    "⚡ สร้างวิดีโอ": "⚡ Generate Video",
+    "⚡ สร้างภาพ": "⚡ Generate Image",
+    "⚡ สลับตัวละคร": "⚡ Swap Character",
+    "⚡ อัพสเกลความคมชัด": "⚡ Upscale Media",
+    "⚡ สร้างคลิปต่อ / พากย์": "⚡ Extend / Dub",
     "วิ/สเต็ป": "s/step",
     "สำหรับปุ่ม": "for button",
     "สำหรับโมเดลตระกูล": "For",
@@ -445,6 +653,7 @@
     "dna — แคชเต็มสปีด (Ref2VA เร็วขึ้น 20–45%)": "dna — Full-speed KV cache (Ref2VA 20–45% faster)",
     "dna:0,2 — แคชสมดุลรีเฟรชกลางทาง (คมชัดพิเศษ)": "dna:0,2 — Balanced mid-step refresh (Extra sharp)",
     "off — ปิดการแคชเรฟ": "off — Disable Ref KV cache",
+    "Seed": "Seed",
     "Seed (-1=สุ่ม)": "Seed (-1=Random)",
     "สุ่มเลข Seed ใหม่": "Roll new random Seed",
     "สุ่มเลข Seed ใหม่ทันที": "Generate a new random Seed immediately",
@@ -998,18 +1207,6 @@
     "🪶 Plato Key ประหยัดแรม & โหลดไว (แนะนำ ★)": "🪶 Plato Key — Saves RAM & 4× Faster (Recommended ★)",
     "💎 Qwen3-VL 32B เต็มพิกัด (เน้นพูดไทย/หน้าเป๊ะ)": "💎 Full Qwen3-VL 32B (Max Speech/Face Fidelity)",
     "⬇ โหลดฟรี": "⬇ Free Download",
-    "🕹️ ControlNet คุมท่าทาง / มุมกล้อง": "🕹️ ControlNet Pose / Depth / Canny",
-    "เปิดบังคับโครงร่างตามคลิป/ภาพไกด์ (Pose · Depth · Canny)": "Enable Structure Control from Guide Video/Image (Pose · Depth · Canny)",
-    "⬇ ดาวน์โหลด ControlNet": "⬇ Download ControlNet",
-    "📌 ใช้คลิป/ภาพบนจอเป็นไกด์": "📌 Use Stage Media as Guide",
-    "🕹️ คลิป/ภาพไกด์โครงร่าง (Pose · Depth · Canny)": "🕹️ Pose · Depth · Canny Guide Media",
-    "ไฟล์โมเดล ControlNet (model_patches/)": "ControlNet Model (model_patches/)",
-    "เลือกโมเดล ControlNet-Union v2...": "Select ControlNet-Union v2...",
-    "ความแรง (0–2)": "Strength (0–2)",
-    "ช่วงเริ่ม (0–1)": "Start (0–1)",
-    "ช่วงจบ (0–1)": "End (0–1)",
-    "หมายเหตุ: ControlNet ทำงานร่วมกับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8 (หากเลือก 4-Bit อยู่ ระบบจะสลับไปใช้ไฟล์ INT8 ในเครื่องให้อัตโนมัติ)":
-      "Note: ControlNet runs on standard INT8 H3 video checkpoints (automatically switches if an INT8 checkpoint is installed).",
     "🪶 แนะนำเริ่มต้น: 4-Bit INT4 + Plato Key 2B (เบาสุด ประหยัดพื้นที่ 10 GB ★)":
       "🪶 Recommended Starter: 4-Bit INT4 + Plato Key 2B (Ultra-Light · Saves 10 GB ★)",
     "⚡ 4-Bit INT4 + Qwen3-VL 32B เต็ม (แม่นยำสูง · ทุกการ์ด RTX)":
@@ -1171,8 +1368,6 @@
       "Talking Character Video · Crisp 2K Upscaled (16:9)",
     "วิดีโอตัวละครพูดได้ · คมชัด 2K ประหยัดแรม (9:16)":
       "Talking Character Video · Low-VRAM 2K RelayVSR (9:16)",
-    "คุมท่าทาง/มุมกล้องตามไกด์ · ControlNet (16:9)":
-      "Pose & Camera Guided Video · ControlNet (16:9)",
     "สลับคนในคลิป Reels/TikTok · Viggle Remake (9:16)":
       "Vertical Reels/TikTok Character Swap · Viggle Remake (9:16)",
     "แก้ชุด/ฉากในคลิปตามคำสั่ง · Viggle Edit (16:9)":
@@ -1296,6 +1491,149 @@
       "Keep only the best matching Speed LoRA (preserving style LoRAs)",
     "✨ แก้ให้อัตโนมัติ + เรนเดอร์เลย": "✨ Auto-Fix & Render Now",
     "✨ ถอดตัวซ้ำ + เรนเดอร์เลย": "✨ Auto-Clean & Render Now",
+    // Simple Studio UI complete English mappings
+    "Tela Studio Pro v1.4.1 — โหมดใช้ง่าย (Simple Studio)": "Tela Studio Pro v1.4.1 — Simple Studio",
+    "🎨 Tela Studio Pro (อัปเดตปรับปรุง & แก้ไขปัญหาต่อเนื่อง)": "🎨 Tela Studio Pro (Continuous Improvements & Bug Fixes)",
+    "✨ รายการอัปเดตล่าสุด:": "✨ Latest Updates:",
+    "⬆ อัปเดตเป็นเวอร์ชันล่าสุด": "⬆ Update to Latest Version",
+    "กำลังตรวจเครื่อง...": "Checking GPU...",
+    "ตั้งค่า": "Settings",
+    "กำลังเลือกโมเดลที่เหมาะกับเครื่อง...": "Selecting best model for your GPU...",
+    "⚠️ ยังไม่มีโมเดลสลับตัวละคร (viggle-remake-swap)": "⚠️ Missing character swap model (viggle-remake-swap)",
+    "โหมดนี้ต้องใช้ไฟล์": "This mode requires",
+    "เท่านั้น เพื่อป้องกันผลลัพธ์คายคลิปเดิมออกมา": "only, to prevent returning the unchanged source video.",
+    "⬇ ไปหน้าดาวน์โหลดโมเดล": "⬇ Go to Model Downloader",
+    "1. คลิปต้นฉบับ": "1. Source Clip",
+    "ท่าทาง / การเคลื่อนไหว": "Motion / Pose",
+    "2. ภาพตัวละครใหม่": "2. New Character Image",
+    "ใบหน้า / ชุดชัดเจน": "Clear Face / Outfit",
+    "ไฟล์ต้นฉบับ (วิดีโอหรือภาพ)": "Source File (Video or Image)",
+    "ใช้ผลงานบนจอ": "Use Stage Media",
+    "ลากไฟล์มาวาง หรือคลิกเลือก": "Drag & drop or click to choose",
+    "รองรับ .mp4, .webm, .png, .jpg": "Supports .mp4, .webm, .png, .jpg",
+    "ตัวช่วยขยายความคมชัด": "Upscaler Engine",
+    "✨ อัตโนมัติ 2× (แนะนำ)": "✨ Auto 2× (Recommended)",
+    "RelayVSR ×2 (วิดีโอ/ภาพ)": "RelayVSR ×2 (Video/Image)",
+    "TaoMate 2K (วิดีโอคมชัดสูง)": "TaoMate 2K (High-Detail Video)",
+    "SeedVR2 ×2 (ภาพ/วิดีโอ)": "SeedVR2 ×2 (Image/Video)",
+    "✕ ล้าง": "✕ Clear",
+    "รูปแบบการทำงาน": "Workflow Mode",
+    "➕ ต่อคลิปยาวขึ้น": "➕ Extend Video Longer",
+    "🎙️ พากย์เสียงใหม่": "🎙️ Redub Audio",
+    "ไม่บังคับ": "Optional",
+    "เฟรมปลายทาง": "End Frame",
+    "⚡ เร็ว": "⚡ Fast",
+    "✨ สมดุล": "✨ Balanced",
+    "💎 ละเอียด": "💎 High",
+    "กำลังเตรียมสร้างผลงาน...": "Preparing to generate...",
+    "⛶ เต็มจอ": "⛶ Fullscreen",
+    "📁 เปิดโฟลเดอร์": "📁 Open Folder",
+    "กรองประเภทผลงาน": "Filter media type",
+    "↻ รีเฟรช": "↻ Refresh",
+    "ซิงก์เวลา": "Sync Time",
+    "ขนาด": "Size",
+    "สลับโหมดสี สว่าง/มืด": "Toggle light / dark theme",
+    "Language / เปลี่ยนภาษา": "Language",
+    "ตั้งค่า AI Key, โฟลเดอร์, รูปแบบหน้าจอ และดาวน์โหลดโมเดล": "Configure AI Key, folders, UI mode, and download models",
+    "อัปโหลดคลิปต้นฉบับสำหรับสลับตัวละคร": "Upload source clip for character swap",
+    "ลบคลิปต้นฉบับ": "Remove source clip",
+    "อัปโหลดภาพตัวละครใหม่": "Upload new character image",
+    "ลบภาพตัวละครใหม่": "Remove new character image",
+    "อัปโหลดไฟล์ต้นฉบับ": "Upload source file",
+    "ลบไฟล์ต้นฉบับ": "Remove source file",
+    "อัปโหลดเฟรมเริ่มต้น": "Upload start frame",
+    "ลบเฟรมเริ่มต้น": "Remove start frame",
+    "อัปโหลดเฟรมปลายทาง": "Upload end frame",
+    "ลบเฟรมปลายทาง": "Remove end frame",
+    "ปิดการแจ้งเตือน": "Dismiss alert",
+    "ผลงานล่าสุด": "Recent outputs",
+    "ปิดหน้าต่างเปรียบเทียบ": "Close compare dialog",
+    "ผลงาน A": "Output A",
+    "ผลงาน B": "Output B",
+    "ปิดกระดานวาดมาสก์": "Close mask painter",
+    "ตั้งค่าระบบและดาวน์โหลดโมเดล": "System settings & model downloads",
+    // Creator Boosters, Director Pitch, Prompt X-Ray & Publish Kit
+    "แจ้งเตือนเมื่อเรนเดอร์เสร็จ": "Notify when render completes",
+    "🎬 แตก 3 มุม": "🎬 3 Angles",
+    "💡 ช่วยคิด / แปล": "💡 Ideas & Check",
+    "สุ่มไอเดียสำเร็จรูป": "Surprise Me",
+    "นึกไม่ออก? สุ่มฉากพร้อมเวลาที่เหมาะกับเครื่องให้ทันที": "Pick a ready-made scene + GPU-safe duration instantly",
+    "ขยายเป็น 3 มุมกล้อง": "Pitch 3 Director Angles",
+    "พิมพ์ไอเดียสั้นๆ แล้วให้ AI แต่งเป็น 3 สไตล์ให้เลือก": "Turn a brief idea into 3 distinct cinematic treatments",
+    "แปลเช็กความหมาย": "Prompt X-Ray Check",
+    "แปลพร้อมต์อังกฤษกลับมาตรวจฉากและบทพูดก่อนเรนเดอร์": "Translate & inspect visuals, camera, and voice before rendering",
+    "🎬 เลือกมุมมองผู้กำกับ (3 สไตล์)": "🎬 Director's Pitch (3 Styles)",
+    "↻ คิดใหม่ 3 มุม": "↻ Regenerate 3",
+    "⏳ ผู้ช่วยผู้กำกับกำลังคิด 3 แนวทาง...": "⏳ Crafting 3 director treatments...",
+    "⏳ กำลังแปลและแยกองค์ประกอบพร้อมต์...": "⏳ Translating & breaking down prompt...",
+    "เลือกแนวทางนี้ →": "Use This Treatment →",
+    "เลือกสไตล์นี้ →": "Use This Style →",
+    "เลือกแนวนี้ →": "Use This Style →",
+    "เลือกแบบนี้ →": "Use This Style →",
+    "💡 จุดประกายไอเดีย": "💡 Spark Idea",
+    "🎲 สุ่มไอเดีย & ผู้ช่วยแปลงพร้อมต์ H3": "🎲 Idea Studio & H3 Prompt Helper",
+    "ปิดหน้าต่างสุ่มไอเดีย": "Close idea studio",
+    "💡 ไอเดียตั้งต้น (แก้ไขเองหรือกดสุ่มใหม่ได้)": "💡 Seed Idea (edit freely or roll another)",
+    "🎲 สุ่มไอเดียใหม่": "🎲 Roll Another",
+    "พิมพ์ไอเดียสั้นๆ หรือกดสุ่มไอเดียใหม่...": "Type a short idea or click Roll Another...",
+    "🎬 ขยายเป็น 3 สไตล์": "🎬 Expand into 3 Styles",
+    "🎬 ขยายเป็น 3 แนว": "🎬 Expand into 3 Styles",
+    "🎬 ขยายไอเดียเป็น 3 แบบ": "🎬 Expand into 3 Styles",
+    "✨ แปลงพร้อมต์ H3 + แปลเช็ก": "✨ Compile H3 + Meaning Check",
+    "✨ แปลงพร้อมต์ H3 + ตรวจทาน": "✨ Compile H3 + Meaning Check",
+    "⏳ กำลังประมวลผล...": "⏳ Processing...",
+    "🎬 เลือกสไตล์ที่ชอบ (คลิกเพื่อนำไปใส่ในช่องไอเดีย)": "🎬 Pick a Style (click to load into your idea)",
+    "🎬 เลือกแนวที่ชอบ (คลิกเพื่อนำไปใส่ในช่องไอเดีย)": "🎬 Pick a Style (click to load into your idea)",
+    "🎬 เลือกแบบที่ชอบ (คลิกเพื่อนำไปใส่ในช่องไอเดีย)": "🎬 Pick a Style (click to load into your idea)",
+    "✨ พร้อมต์ H3 ภาษาอังกฤษ (พร้อมสร้างจริง)": "✨ Compiled H3 Prompt (Ready to Render)",
+    "👁️ แปลเช็กความหมายก่อนเรนเดอร์": "👁️ Verified Meaning Breakdown",
+    "กด \"นำไปใช้\" เพื่อส่งคำสั่งกลับหน้าหลักทันที": "Click \"Use This Prompt\" to send it to the main studio",
+    "✅ นำคำสั่งนี้ไปใช้": "✅ Use This Prompt",
+    "✓ แปลงพร้อมต์ H3 แล้ว": "✓ H3 Prompt Ready",
+    "✓ แปลงพร้อมต์ Ideogram แล้ว": "✓ Ideogram Prompt Ready",
+    "ให้ผู้ช่วยผู้กำกับแตกไอเดียเป็น 3 แนวทางให้เลือก": "Pitch 3 distinct cinematic treatments from your idea",
+    "👁️ แปลเช็ก": "👁️ X-Ray Check",
+    "แปลและแยกองค์ประกอบพร้อมต์เพื่อตรวจเช็กก่อนเรนเดอร์": "Translate & break down the prompt before rendering",
+    "🎬 เลือกมุมมองผู้กำกับ (คลิกเพื่อใช้งาน)": "🎬 Director's Pitch (Click to Apply)",
+    "ปิดกล่องแตกไอเดีย": "Close director pitch tray",
+    "👁️ ตรวจเช็กความหมายพร้อมต์ (Prompt X-Ray)": "👁️ Prompt X-Ray Breakdown",
+    "ปิดหน้าต่างแปลเช็ก": "Close prompt X-Ray",
+    "🖼️ ฉาก/ภาพ": "🖼️ Visuals",
+    "🎥 มุมกล้อง": "🎥 Camera",
+    "🔊 เสียง/บท": "🔊 Audio/Voice",
+    "↪ ใช้ต่อ": "↪ Reuse",
+    "ส่งผลงานบนจอไปใส่เป็นภาพ/คลิปอ้างอิงทันที": "Send stage media directly to reference slot",
+    "♻️ โหลดสูตรเดิม": "♻️ Remix",
+    "♻️ โหลดสูตร": "♻️ Remix",
+    "ดึงคำสั่งและค่าตั้งค่าเดิมจากผลงานนี้กลับมาสร้างซ้ำ": "Restore original prompt & settings from metadata",
+    "📣 ชุดโพสต์": "📣 Publish Kit",
+    "📣 โพสต์": "📣 Post Kit",
+    "สร้างชื่อคลิป แคปชัน และแฮชแท็กสำหรับโพสต์ลงโซเชียล": "Generate hook title, caption & hashtags for social media",
+    "🔍 ค้นหาชื่อไฟล์หรือ Prompt...": "🔍 Search filename or prompt...",
+    "ค้นหาผลงาน": "Search gallery outputs",
+    "ไม่พบผลงานที่ตรงกับคำค้นหา": "No outputs match your search",
+    "📣 ชุดโพสต์พร้อมลงโซเชียล (Creator Publish Kit)": "📣 Creator Publish Kit",
+    "ปิดหน้าต่างชุดโพสต์": "Close publish kit",
+    "เลือกแพลตฟอร์ม": "Choose platform",
+    "ภาษาชุดโพสต์": "Publish kit language",
+    "✨ สร้างชุดโพสต์": "✨ Generate Kit",
+    "🎯 ชื่อคลิป / พาดหัว": "🎯 Hook Title",
+    "ชื่อคลิปชวนคลิกจะปรากฏที่นี่...": "Catchy title will appear here...",
+    "📝 แคปชัน / คำอธิบายคลิป": "📝 Caption / Description",
+    "คำอธิบายคลิปพร้อมโพสต์...": "Ready-to-post description...",
+    "#️⃣ แฮชแท็ก": "#️⃣ Hashtags",
+    "📋 คัดลอก": "📋 Copy",
+    "📋 คัดลอกทั้งหมด": "📋 Copy All",
+    "📋 วางภาพจากคลิปบอร์ดเข้าช่องอ้างอิงแล้ว": "📋 Pasted clipboard image into reference slot",
+    "♻️ โหลดคำสั่งและค่าตั้งค่าเดิมเรียบร้อยแล้ว": "♻️ Restored prompt & settings",
+    "📋 คัดลอกลงคลิปบอร์ดแล้ว": "📋 Copied to clipboard",
+    "📋 คัดลอกชุดโพสต์ทั้งหมดแล้ว": "📋 Copied full publish kit",
+    // In-app Landing Page: New Project Coming Soon Teaser
+    "ประกาศโปรเจกต์ใหม่เร็วๆ นี้": "Upcoming New Project Announcement",
+    "รอพบกับโปรเจกต์ใหม่เร็วๆ นี้!": "New Project Coming Soon!",
+    "สตูดิโอ AI โฉมใหม่จาก Khumsub Reel ที่ออกแบบใหม่หมดให้ใช้งานง่ายและครบเครื่องยิ่งกว่าเดิม":
+      "A brand-new AI creative studio from Khumsub Reel — redesigned from the ground up to be simpler and more powerful.",
+    "📣 ติดตามข่าวเปิดตัว ↗": "📣 Follow Launch News ↗",
   };
 
   // Dynamic pattern rules for counters, resolution presets, dropdowns, tooltips, and server messages
@@ -1588,25 +1926,42 @@
     return out;
   }
 
+  function translateEnglishToLocale(enText, lang) {
+    if (!enText || lang === "en" || lang === "th") return enText;
+    const dict = window.TELA_I18N_LOCALES?.[lang];
+    if (!dict) return enText;
+    if (Object.prototype.hasOwnProperty.call(dict, enText)) return dict[enText];
+    const norm = normalizeKey(enText);
+    if (Object.prototype.hasOwnProperty.call(dict, norm)) return dict[norm];
+    const mIcon = norm.match(LEADING_ICON_RE);
+    if (mIcon) {
+      const [, prefix, core] = mIcon;
+      if (Object.prototype.hasOwnProperty.call(dict, core)) {
+        return prefix + dict[core];
+      }
+    }
+    return enText;
+  }
+
   function translateText(raw, targetLang) {
-    const lang = targetLang || currentLang;
-    if (lang !== "en" || raw == null) return raw;
+    const lang = normalizeLangCode(targetLang || currentLang, currentLang);
+    if (lang === "th" || raw == null) return raw;
     const s = String(raw);
-    if (!TH_RE.test(s)) return s;
     const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
     if (!m) return s;
     const [, lead, body, trail] = m;
     if (!body) return s;
-    const translated = translateCore(body);
-    return lead + translated + trail;
+    const enBody = TH_RE.test(body) ? translateCore(body) : body;
+    const finalBody = lang === "en" ? enBody : translateEnglishToLocale(enBody, lang);
+    return lead + finalBody + trail;
   }
 
   function shouldSkipElement(el) {
     if (!el || el.nodeType !== 1) return false;
     const tag = el.tagName;
     if (tag === "SCRIPT" || tag === "STYLE") return true;
-    // Keep native language names on the language selector pills themselves
-    if (el.classList?.contains("sys-lang-pill")) return true;
+    // Keep native language names on language menu popovers untouched
+    if (el.closest?.(".lang-menu-popover, .s-lang-popover, [data-i18n-skip]")) return true;
     if (el.id === "output-path-text") return true;
     if (el.id === "param-help-popover") return true;
     return false;
@@ -1616,7 +1971,7 @@
     if (!parent || parent.nodeType !== 1) return true;
     const tag = parent.tagName;
     if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA") return true;
-    if (parent.classList?.contains("sys-lang-pill")) return true;
+    if (parent.closest?.(".lang-menu-popover, .s-lang-popover, [data-i18n-skip]")) return true;
     if (parent.id === "output-path-text") return true;
     if (parent.closest?.("#param-help-popover")) return true;
     if (parent.id === "license-text-box") {
@@ -1641,20 +1996,26 @@
     const cur = node.nodeValue;
     if (!cur) return;
 
-    if (TH_RE.test(cur)) {
-      node.__thOrig = cur;
+    if (node.__origSrc == null || (cur !== node.__appliedText && TH_RE.test(cur))) {
+      node.__origSrc = cur;
+    } else if (cur !== node.__appliedText && cur !== node.__origSrc) {
+      node.__origSrc = cur;
     }
 
-    if (lang === "en") {
-      const src = TH_RE.test(cur) ? cur : node.__thOrig;
-      if (!src) return;
-      const en = translateText(src, "en");
-      if (en && en !== cur) {
-        node.__enApplied = en;
-        node.nodeValue = en;
+    if (lang === "th") {
+      if (node.__origSrc != null && cur !== node.__origSrc) {
+        node.__appliedText = node.__origSrc;
+        node.nodeValue = node.__origSrc;
       }
-    } else if (node.__thOrig && cur === node.__enApplied) {
-      node.nodeValue = node.__thOrig;
+      return;
+    }
+
+    const src = node.__origSrc;
+    if (!src) return;
+    const out = translateText(src, lang);
+    if (out != null && out !== cur) {
+      node.__appliedText = out;
+      node.nodeValue = out;
     }
   }
 
@@ -1665,30 +2026,44 @@
       const cur = el.getAttribute(attr);
       if (!cur) continue;
 
-      if (TH_RE.test(cur)) {
-        if (!el.__thAttrs) el.__thAttrs = {};
-        el.__thAttrs[attr] = cur;
+      if (!el.__origAttrs) el.__origAttrs = {};
+      if (!el.__appliedAttrs) el.__appliedAttrs = {};
+      if (el.__origAttrs[attr] == null || (cur !== el.__appliedAttrs[attr] && cur !== el.__origAttrs[attr])) {
+        el.__origAttrs[attr] = cur;
       }
 
-      if (lang === "en") {
-        const src = TH_RE.test(cur) ? cur : el.__thAttrs?.[attr];
-        if (!src) continue;
-        const en = translateText(src, "en");
-        if (en && en !== cur) {
-          if (!el.__enAttrs) el.__enAttrs = {};
-          el.__enAttrs[attr] = en;
-          el.setAttribute(attr, en);
+      if (lang === "th") {
+        const orig = el.__origAttrs[attr];
+        if (orig != null && cur !== orig) {
+          el.__appliedAttrs[attr] = orig;
+          el.setAttribute(attr, orig);
         }
-      } else if (el.__thAttrs?.[attr] && cur === el.__enAttrs?.[attr]) {
-        el.setAttribute(attr, el.__thAttrs[attr]);
+        continue;
+      }
+
+      const src = el.__origAttrs[attr];
+      if (!src) continue;
+      const out = translateText(src, lang);
+      if (out != null && out !== cur) {
+        el.__appliedAttrs[attr] = out;
+        el.setAttribute(attr, out);
       }
     }
   }
 
-  let currentLang = "th";
+  let currentLang = "en";
   try {
-    if (localStorage.getItem(STORAGE_KEY) === "en") currentLang = "en";
-  } catch {}
+    const savedLocal = localStorage.getItem(STORAGE_KEY);
+    if (savedLocal && VALID_LANG_CODES.has(savedLocal)) {
+      currentLang = savedLocal;
+    } else if (document.documentElement.lang && VALID_LANG_CODES.has(document.documentElement.lang)) {
+      currentLang = document.documentElement.lang;
+    }
+  } catch {
+    if (document.documentElement.lang && VALID_LANG_CODES.has(document.documentElement.lang)) {
+      currentLang = document.documentElement.lang;
+    }
+  }
 
   let isApplying = false;
 
@@ -1722,7 +2097,7 @@
   }
 
   function setLang(lang, opts = {}) {
-    const next = lang === "en" ? "en" : "th";
+    const next = normalizeLangCode(lang, "en");
     const changed = next !== currentLang;
     currentLang = next;
     document.documentElement.lang = next;
@@ -1742,35 +2117,44 @@
     return currentLang;
   }
 
+  function getLanguages() {
+    return window.TELA_I18N_LANGUAGES || [
+      { code: "en", short: "EN", name: "English", native: "English" },
+      { code: "th", short: "TH", name: "Thai", native: "ภาษาไทย" },
+    ];
+  }
+
   function t(thStr, enStr) {
-    return currentLang === "en" ? enStr : thStr;
+    if (currentLang === "th") return thStr;
+    if (currentLang === "en") return enStr;
+    return translateEnglishToLocale(enStr, currentLang);
   }
 
   function tr(str) {
-    return currentLang === "en" ? translateText(str, "en") : str;
+    return currentLang === "th" ? str : translateText(str, currentLang);
   }
 
-  // Observe dynamic DOM updates so any newly rendered elements/text translate automatically in English mode
+  // Observe dynamic DOM updates so any newly rendered elements/text translate automatically
   const observer = new MutationObserver((mutations) => {
-    if (isApplying || currentLang !== "en") return;
+    if (isApplying || currentLang === "th") return;
     isApplying = true;
     try {
       for (const m of mutations) {
         if (m.type === "characterData") {
-          processTextNode(m.target, "en");
+          processTextNode(m.target, currentLang);
         } else if (m.type === "attributes" && m.target.nodeType === 1) {
-          processElementAttrs(m.target, "en");
+          processElementAttrs(m.target, currentLang);
         } else if (m.type === "childList") {
           for (const added of m.addedNodes) {
             if (added.nodeType === 3) {
-              processTextNode(added, "en");
+              processTextNode(added, currentLang);
             } else if (added.nodeType === 1) {
-              processElementAttrs(added, "en");
+              processElementAttrs(added, currentLang);
               const w = document.createTreeWalker(added, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
               let sub = w.nextNode();
               while (sub) {
-                if (sub.nodeType === 1) processElementAttrs(sub, "en");
-                else if (sub.nodeType === 3) processTextNode(sub, "en");
+                if (sub.nodeType === 1) processElementAttrs(sub, currentLang);
+                else if (sub.nodeType === 3) processTextNode(sub, currentLang);
                 sub = w.nextNode();
               }
             }
@@ -1805,6 +2189,8 @@
   window.TelaI18n = {
     getLang,
     setLang,
+    getLanguages,
+    normalizeLangCode,
     t,
     tr,
     translateText,

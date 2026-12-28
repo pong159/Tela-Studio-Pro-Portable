@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
   <script>
     try {
       const serverScheme = document.documentElement.dataset.theme || "";
-      const rawSaved = serverScheme || localStorage.getItem("color-scheme") || "";
+      const rawSaved = localStorage.getItem("color-scheme") || serverScheme || "light";
       const savedScheme = rawSaved === "comfort" ? "dark" : rawSaved;
       if (savedScheme === "dark" || savedScheme === "light") {
         document.documentElement.dataset.theme = savedScheme;
@@ -16,23 +16,325 @@
           localStorage.setItem("color-scheme", savedScheme);
         }
       }
-      if ((document.documentElement.lang === "en") || (localStorage.getItem("ui-lang") === "en")) {
+      const savedLangLocal = localStorage.getItem("ui-lang");
+      if (savedLangLocal === "th" || savedLangLocal === "en") {
+        document.documentElement.lang = savedLangLocal;
+      } else if (document.documentElement.lang !== "th") {
         document.documentElement.lang = "en";
       }
       const savedFontScale = parseFloat(localStorage.getItem("ui-font-scale") || "");
       if (!document.documentElement.style.getPropertyValue("--ui-font-scale") && Number.isFinite(savedFontScale) && savedFontScale >= 0.7 && savedFontScale <= 1.65) {
         document.documentElement.style.setProperty("--ui-font-scale", String(savedFontScale));
       }
+      const _bootQs = new URLSearchParams(location.search);
+      if (_bootQs.get("embed") === "settings") {
+        document.documentElement.classList.add("is-embed-settings");
+      }
+      if ((_bootQs.get("open") || "").trim()) {
+        document.documentElement.classList.add("is-skip-landing");
+      }
     } catch {}
   </script>
-  <title>Tela Studio Pro v1.3.8 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
+  <title>Tela Studio Pro v1.4.1 | Minimax H3 &amp; Ideogram 4.6 — Khumsub Reel</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=1.3.8">
+  <link rel="stylesheet" href="/styles.css?v=1.4.13">
 </head>
 <body class="widescreen-fit">
+  <!-- ================= IN-APP LUXURY LANDING PAGE (v1.4.x FREE FOREVER + Q&A) ================= -->
+  <div id="tela-landing-view" class="tlp-overlay" role="region" aria-label="หน้าแรกและข้อมูล Tela Studio Pro v1.4.1">
+    <div class="tlp-aura" aria-hidden="true"></div>
+
+    <header class="tlp-nav-wrap">
+      <div class="tlp-container tlp-nav-bar">
+        <div class="tlp-brand">
+          <img src="/brand-logo-76.png?v=2" alt="Tela Studio Pro" width="34" height="34">
+          <span>Tela Studio Pro</span>
+          <span class="tlp-brand-tag mono">v1.4.1 · FREE</span>
+        </div>
+
+        <nav class="tlp-nav-links" aria-label="นำทางหน้าแรก">
+          <a href="#tlp-features">ความสามารถเด่น</a>
+          <a href="#tlp-lifecycle">การอัปเดต &amp; ดูแล</a>
+          <a href="#tlp-qa">ถาม-ตอบ (Q&amp;A)</a>
+        </nav>
+
+        <div class="tlp-nav-actions">
+          <button type="button" class="tlp-btn tlp-btn-ghost tlp-btn-icon" id="tlp-theme-btn" aria-label="สลับโหมดสี สว่าง/มืด" title="สลับโหมดสี สว่าง/มืด">🌙</button>
+          <button type="button" class="tlp-btn tlp-btn-primary" id="tlp-enter-top-btn">🚀 เข้าสู่สตูดิโอ →</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="tlp-body">
+      <!-- HERO -->
+      <section class="tlp-hero">
+        <div class="tlp-container">
+          <h2 class="tlp-hero-title">
+            สตูดิโอสร้างวิดีโอพร้อมเสียงพูด &amp; ภาพนิ่ง AI<br>
+            <span class="tlp-hero-grad">Tela Studio Pro v1.4.1</span>
+          </h2>
+
+          <p class="tlp-hero-sub">
+            รันบนการ์ดจอ NVIDIA RTX ในเครื่องคุณเองแบบ Stand-alone 100% — ไม่จำกัดรอบ ไม่มีลายน้ำ รองรับทั้งภาษาไทยและอังกฤษ
+          </p>
+
+          <div class="tlp-lts-card" role="note" aria-label="ประกาศสถานะและการอัปเดต Tela Studio Pro">
+            <div class="tlp-lts-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <div>
+              <h3>ใช้งานฟรีตลอดไป · พัฒนาปรับปรุงและอัปเดตต่อเนื่อง</h3>
+              <p>
+                <strong>Tela Studio Pro</strong> เปิดให้ใช้งาน<strong>ฟรีตลอดชีพ ไม่มีค่าใช้จ่ายรายเดือน และไม่ติดลายน้ำ</strong> พร้อม<strong>ค่อยๆ พัฒนาปรับปรุงเสถียรภาพ แก้ไขปัญหา และอัปเดตเวอร์ชันอย่างต่อเนื่อง</strong> (ปัจจุบัน <strong>v1.4.1</strong> และจะขยับอัปเดตไปเรื่อยๆ)
+              </p>
+            </div>
+          </div>
+
+          <div class="tlp-update-alert" role="alert" aria-label="คำแนะนำสำคัญในการอัปเดต">
+            <div class="tlp-update-ico" aria-hidden="true">⚠️</div>
+            <div class="tlp-update-body">
+              <div class="tlp-update-head">
+                <span class="tlp-update-pill">สำคัญ</span>
+                <h3>คำแนะนำการอัปเดตอย่างสมบูรณ์ (สำหรับผู้ใช้เวอร์ชันเดิม)</h3>
+              </div>
+              <p>
+                กรุณา<strong>ดาวน์โหลดไฟล์ <code>.zip</code> เวอร์ชันล่าสุด</strong> แล้ว<strong>แตกไฟล์ไปทับโฟลเดอร์เดิม</strong> เพื่อให้ได้ระบบและไฟล์ที่ครบสมบูรณ์ 100% — โฟลเดอร์ <code>models/</code>, <code>outputs/</code>, API Key และ Preset เดิม<strong>ไม่หายครับ</strong>
+              </p>
+            </div>
+            <a class="tlp-update-cta" href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest" target="_blank" rel="noopener noreferrer">⬇ ดาวน์โหลด .zip ↗</a>
+          </div>
+
+          <div class="tlp-next-teaser" role="note" aria-label="ประกาศโปรเจกต์ใหม่เร็วๆ นี้">
+            <div class="tlp-next-ico" aria-hidden="true">🚀</div>
+            <div class="tlp-next-body">
+              <div class="tlp-next-top">
+                <span class="tlp-next-badge mono">
+                  <span class="tlp-next-badge-dot" aria-hidden="true"></span>
+                  <span>NEW PROJECT · COMING SOON</span>
+                </span>
+              </div>
+              <h3 class="tlp-next-heading">รอพบกับโปรเจกต์ใหม่เร็วๆ นี้!</h3>
+              <p class="tlp-next-text">
+                สตูดิโอ AI โฉมใหม่จาก Khumsub Reel ที่ออกแบบใหม่หมดให้ใช้งานง่ายและครบเครื่องยิ่งกว่าเดิม
+              </p>
+            </div>
+            <a class="tlp-next-cta" href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">📣 ติดตามข่าวเปิดตัว ↗</a>
+          </div>
+
+          <div class="tlp-cta-row">
+            <button type="button" class="tlp-btn tlp-btn-primary tlp-btn-lg" id="tlp-enter-hero-btn">🚀 เข้าสู่สตูดิโอ (เริ่มสร้างงาน) →</button>
+            <a class="tlp-btn tlp-btn-ghost tlp-btn-lg" href="#tlp-qa" id="tlp-jump-qa-btn">❓ อ่านคำถามที่พบบ่อย (Q&amp;A)</a>
+          </div>
+
+          <div class="tlp-ui-showcase" aria-label="ตัวอย่างหน้าจอการใช้งาน Tela Studio Pro">
+            <div class="tlp-ui-bar">
+              <div class="tlp-ui-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="tlp-ui-tabs" role="tablist" aria-label="สลับตัวอย่างธีมหน้าจอ">
+                <button type="button" class="tlp-ui-tab is-active" data-tlp-preview="light" role="tab" aria-selected="true">☀️ โทนสว่าง (Light Mode)</button>
+                <button type="button" class="tlp-ui-tab" data-tlp-preview="dark" role="tab" aria-selected="false">🌙 โทนมืด (Dark Mode)</button>
+              </div>
+              <span class="tlp-ui-ver mono">Tela Studio Pro · v1.4.1</span>
+            </div>
+            <div class="tlp-ui-frame">
+              <img id="tlp-ui-showcase-img" src="/landing/ui-light.webp" alt="ตัวอย่างหน้าจอการใช้งาน Tela Studio Pro v1.4.1" width="1280" height="680" loading="eager">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES -->
+      <section class="tlp-section" id="tlp-features">
+        <div class="tlp-container">
+          <div class="tlp-sec-head">
+            <span class="tlp-sec-eyebrow">COMPLETE CREATIVE SUITE</span>
+            <h3 class="tlp-sec-title">ความสามารถครบจบใน Tela Studio Pro v1.4.1</h3>
+            <p class="tlp-sec-desc">พร้อมใช้งานจริงครบทั้งวิดีโอ เสียงพูด ภาพนิ่ง อัพสเกล 2K และผู้ช่วย AI แปลงพร้อมต์</p>
+          </div>
+
+          <div class="tlp-visual-grid" aria-label="ตัวอย่างผลงานที่สร้างได้ด้วย Tela Studio Pro">
+            <figure class="tlp-visual-card is-warm">
+              <div class="tlp-visual-media">
+                <img src="/landing/showcase-video.webp" alt="ตัวอย่างงานวิดีโอภาพยนตร์พร้อมเสียงพูดภาษาไทย" width="880" height="495" loading="lazy">
+                <span class="tlp-visual-badge">🎬 วิดีโอ + เสียงพูดไทย</span>
+              </div>
+              <figcaption class="tlp-visual-cap">
+                <strong>Ref2VA · FL2VA · ลองเทคสูงสุด 120 วิ</strong>
+                <span>สร้างวิดีโอภาพยนตร์พร้อมเสียงพูดไทยชัดสมจริง ล็อกหน้าและเสียงตัวละครได้</span>
+              </figcaption>
+            </figure>
+            <figure class="tlp-visual-card is-emerald">
+              <div class="tlp-visual-media">
+                <img src="/landing/showcase-image.webp" alt="ตัวอย่างภาพนิ่งโฆษณาความละเอียดสูง 16.8 MP" width="880" height="495" loading="lazy">
+                <span class="tlp-visual-badge">🎨 ภาพนิ่ง 16.8 MP</span>
+              </div>
+              <figcaption class="tlp-visual-cap">
+                <strong>MiniMax H3-Image · Ideogram 4.6</strong>
+                <span>ถ่ายภาพสินค้า งานโฆษณา และวางตัวอักษรคมกริบในระดับสตูดิโอ</span>
+              </figcaption>
+            </figure>
+            <figure class="tlp-visual-card is-indigo">
+              <div class="tlp-visual-media">
+                <img src="/landing/showcase-2k.webp" alt="ตัวอย่างงานอัพสเกล 2K และสลับตัวละคร" width="880" height="495" loading="lazy">
+                <span class="tlp-visual-badge">✨ อัพสเกล 2K · สลับตัวละคร</span>
+              </div>
+              <figcaption class="tlp-visual-cap">
+                <strong>TaoMate 2K · SeedVR2 · Viggle Remake</strong>
+                <span>ขยายความคมชัด 2K แท้ เปลี่ยนตัวละคร/ชุดในคลิปเดิม และซ่อมใบหน้าได้ครบ</span>
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="tlp-bento-grid">
+            <article class="tlp-card">
+              <span class="tlp-card-ico" aria-hidden="true">🎬</span>
+              <h4>วิดีโอพร้อมเสียงพูดสมจริง (สูงสุด 120 วิ)</h4>
+              <p>รองรับ Ref2VA โคลนหน้า/เสียงตัวละคร, FL2VA คีย์เฟรมต้น–จบ, คลิปลูปเนียน, Storyboard หลายช็อต และโหมดปั่นคลิปแบบ Batch</p>
+            </article>
+            <article class="tlp-card">
+              <span class="tlp-card-ico" aria-hidden="true">🔌</span>
+              <h4>AI ช่วยคิดบทและแปลงพร้อมต์หลายค่าย</h4>
+              <p>เลือกสลับได้อิสระระหว่าง Google Gemini, NVIDIA Build (ฟรี), OpenRouter และ Ollama ออฟไลน์บนเครื่อง พร้อม Vision ส่องภาพอ้างอิง</p>
+            </article>
+            <article class="tlp-card">
+              <span class="tlp-card-ico" aria-hidden="true">🎨</span>
+              <h4>ภาพนิ่ง 16.8 MP · Ideogram 4.6 · อัพสเกล 2K</h4>
+              <p>สร้างภาพนิ่งและข้อความบนภาพคมกริบ พร้อมตัวอัพสเกลในตัวครบทั้ง RelayVSR ×2/×4, TaoMate-RefVSR 2K และ SeedVR2</p>
+            </article>
+            <article class="tlp-card">
+              <span class="tlp-card-ico" aria-hidden="true">⏩</span>
+              <h4>ต่อคลิป · พากย์เสียงทับ · สลับตัวละคร</h4>
+              <p>ต่อความยาวไร้รอยต่อ (--extend), พากย์เสียงทับภาพเดิม (--dub), สลับตัวละคร (Viggle Remake) และ FaceFix</p>
+            </article>
+            <article class="tlp-card">
+              <span class="tlp-card-ico" aria-hidden="true">📥</span>
+              <h4>ดึงการตั้งค่าจากคลิปเดิม &amp; ศูนย์ดาวน์โหลดในตัว</h4>
+              <p>ลากไฟล์ผลงานเก่ามาวางเพื่อดึงค่า Prompt / Seed / LoRA กลับทันที พร้อมศูนย์ดาวน์โหลดโมเดลตรงรุ่นการ์ดจอในคลิกเดียว</p>
+            </article>
+            <article class="tlp-card">
+              <span class="tlp-card-ico" aria-hidden="true">🪶</span>
+              <h4>Plato Key 4.3 GB &amp; Error Doctor ภาษาไทย</h4>
+              <p>ประหยัดพื้นที่และ VRAM ให้การ์ดจอ 6–8 GB รันได้ลื่น พร้อมระบบวิเคราะห์ Error เป็นภาษาไทยและปุ่มแก้ในคลิกเดียว</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIFECYCLE POLICY -->
+      <section class="tlp-section" id="tlp-lifecycle">
+        <div class="tlp-container">
+          <div class="tlp-sec-head">
+            <span class="tlp-sec-eyebrow">CONTINUOUS UPDATES &amp; FREE FOREVER</span>
+            <h3 class="tlp-sec-title">แนวทางการพัฒนาและดูแลต่อเนื่อง</h3>
+          </div>
+          <div class="tlp-policy-grid">
+            <div class="tlp-card">
+              <span class="tlp-policy-num mono">01 · FREE FOREVER</span>
+              <h4>ใช้งานฟรีตลอดไป 100%</h4>
+              <p>เปิดให้ใช้งานฟรีตลอดชีพ ไม่มีการบังคับเสียเงิน ไม่มีวันหมดอายุ และไม่มีลายน้ำบนผลงาน</p>
+            </div>
+            <div class="tlp-card">
+              <span class="tlp-policy-num mono">02 · CONTINUOUS IMPROVEMENT</span>
+              <h4>ค่อยๆ พัฒนาและปรับปรุงต่อเนื่อง</h4>
+              <p>ขยับเวอร์ชันอัปเดตไปเรื่อยๆ เพื่อแก้บั๊ก ปรับจูนความเสถียร และดูแลให้ใช้งานได้ลื่นไหลยิ่งขึ้นเสมอ</p>
+            </div>
+            <div class="tlp-card">
+              <span class="tlp-policy-num mono">03 · 1-CLICK UPDATE</span>
+              <h4>กดรับอัปเดตใหม่ได้ในคลิกเดียว</h4>
+              <p>กดปุ่ม <strong>🔄 เช็คเวอร์ชั่น</strong> ในโปรแกรมเพื่อรับอัปเดตล่าสุดได้ทันทีโดยไม่กระทบโมเดล คีย์ API หรือ Preset เดิม</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Q&A SECTION -->
+      <section class="tlp-section" id="tlp-qa">
+        <div class="tlp-container">
+          <div class="tlp-sec-head">
+            <span class="tlp-sec-eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+            <h3 class="tlp-sec-title">คำถามที่พบบ่อย (Q&amp;A)</h3>
+            <p class="tlp-sec-desc">ตอบข้อสงสัยทั่วไปและวิธีแก้ปัญหาทางเทคนิคพื้นฐานที่พบบ่อย</p>
+          </div>
+
+          <div class="tlp-qa-filters" role="group" aria-label="กรองหมวดหมู่คำถาม">
+            <button type="button" class="tlp-qa-pill is-active" data-tlp-qa="all" aria-pressed="true">ทั้งหมด (12)</button>
+            <button type="button" class="tlp-qa-pill" data-tlp-qa="general" aria-pressed="false">คำถามทั่วไป (5)</button>
+            <button type="button" class="tlp-qa-pill" data-tlp-qa="tech" aria-pressed="false">เทคนิค &amp; แก้ปัญหาเบื้องต้น (7)</button>
+          </div>
+
+          <div class="tlp-qa-list" id="tlp-qa-list">
+            <details class="tlp-qa-item" data-cat="general" open>
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-gen">ทั่วไป</span><span>Tela Studio Pro ฟรีจริงไหม จะมีการเก็บเงินย้อนหลังหรือจำกัดเวลาไหม?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans"><strong>ฟรีตลอดไป 100% ครับ</strong> — Tela Studio Pro เปิดให้ใช้งานได้ฟรีตลอดชีพ ไม่มีวันหมดอายุ ไม่มีค่าสมาชิกรายเดือน ไม่ติดลายน้ำ และไม่จำกัดจำนวนรอบในการสร้างงาน</div>
+            </details>
+            <details class="tlp-qa-item" data-cat="general">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-gen">ทั่วไป</span><span>โปรแกรมนี้ยังมีการพัฒนาและอัปเดตต่อไหม หากเจอ Error จะมีคนดูแลแก้ให้หรือเปล่า?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans"><strong>ยังพัฒนาปรับปรุงและดูแลต่อเนื่องครับ</strong> — เราจะค่อยๆ อัปเดตแก้ไขปัญหา ปรับจูนความเสถียร และขยับเวอร์ชันอัปเดต (เช่น <code>v1.4.1</code>, <code>v1.4.2</code>, ...) ไปเรื่อยๆ โดยกดรับอัปเดตล่าสุดได้ทันทีจากเมนู <strong>⚙ → 🔄 เช็คเวอร์ชั่น</strong></div>
+            </details>
+            <details class="tlp-qa-item" data-cat="general">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-gen">ทั่วไป</span><span>ต้องติดตั้ง ComfyUI หรือโปรแกรมเสริมอื่นๆ ก่อนใช้งานหรือไม่?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans"><strong>ไม่จำเป็นครับ</strong> — ตัวโปรแกรมทำงานแบบ <strong>Stand-alone 100%</strong> มีศูนย์ดาวน์โหลดโมเดลในตัว แต่หากมีโฟลเดอร์ <code>models</code> ของ ComfyUI อยู่บนเครื่องแล้วก็เชื่อมใช้ร่วมกันได้ทันทีโดยไม่ต้องโหลดซ้ำ</div>
+            </details>
+            <details class="tlp-qa-item" data-cat="general">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-gen">ทั่วไป</span><span>ใช้กับการ์ดจอ AMD, Intel Arc หรือเครื่อง Mac ได้ไหม?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans"><strong>ยังไม่รองรับครับ</strong> — ต้องใช้การ์ดจอ <strong>NVIDIA RTX (VRAM 6–8 GB ขึ้นไป)</strong> บน Windows 10/11 หรือ Linux (หากไม่มีการ์ดจอ NVIDIA สามารถใช้ Cloud GPU เช่น RunPod / Vast.ai ได้)</div>
+            </details>
+            <details class="tlp-qa-item" data-cat="general">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-gen">ทั่วไป</span><span>ผลงานที่สร้างมีลายน้ำไหม และต้องต่ออินเทอร์เน็ตตลอดเวลาหรือเปล่า?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans"><strong>ไม่มีลายน้ำครับ</strong> ไฟล์ทั้งหมดถูกสร้างบนเครื่องคุณ 100% เมื่อดาวน์โหลดโมเดลครบแล้วสามารถเรนเดอร์แบบออฟไลน์ได้ทันที (หรือใช้ <strong>Ollama</strong> เพื่อแปลงพร้อมต์แบบออฟไลน์ 100% ได้ด้วย)</div>
+            </details>
+
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>ตัวละครพูดไทยไม่ชัด หรือหน้าตาออกมาไม่ใช่คนไทย แก้ไขอย่างไร?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans">แนะนำ 4 ขั้นตอนเพื่อให้พูดไทยชัดและหน้าตาเป็นคนไทยสมจริงที่สุดครับ:<br>(1) เปลี่ยนช่อง <strong>สมองแปลภาษา (Plato Key)</strong> เป็น <strong>💎 Qwen3-VL 32B เต็มพิกัด (<code>full_32b</code>)</strong> (Preset กลุ่ม <strong>ตัวละครพูดได้ · Ref2VA</strong> จะตั้งค่านี้ให้เป็นค่าเริ่มต้นอัตโนมัติ)<br>(2) กดปุ่ม <strong>🗣️ พูดไทยชัดสุด (Base 20 Steps · euler · CFG 1.0 · Spark ON)</strong> ที่แถบแนะนำใต้รายการ LoRA หรือถอด Speed LoRA ออก แล้วตั้งเป็น <code>20 Steps · euler · Shift 12/3 · CFG 1.0</code> พร้อมเปิด <strong>Spark Attention = ON</strong> (Preset เริ่มต้น <strong>สมจริง Reels/TikTok 9:16</strong> ตั้งค่านี้ไว้ให้แล้ว)<br>(3) หากต้องการความชัดระดับสูงสุดของเครื่อง สามารถลองใช้ Checkpoint แบบ <strong><code>INT8</code> ตัวเต็ม</strong> ร่วมด้วยได้ครับ<br>(4) <strong>เทคนิคเขียนคำคาราโอเกะ:</strong> บางคำที่อ่านไม่ชัดหรือเป็นคำอักษรนำ/คำควบกล้ำ สามารถเขียนแยกพยางค์แบบคำอ่านได้เลย เช่น <code>สมัครใจ</code> เขียนเป็น <code>สะ-หมัก-ใจ</code> หรือ <code>จริงๆ</code> เขียนเป็น <code>จิง-จิง</code><br><em>หมายเหตุ: โหมด Base 20 Steps จะใช้เวลาเรนเดอร์นานกว่าโหมด Speed LoRA 4–6 Steps เล็กน้อย (ราว ~4–5 นาที) แต่ได้เสียงพูดไทยชัดขึ้นมาก</em></div>
+            </details>
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>การ์ดจอ VRAM 6–8 GB หรือ RAM 16 GB ควรตั้งค่าอย่างไรไม่ให้ค้างหรือ Error แรมเต็ม (Error 13)?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans">แนะนำ 4 ข้อนี้ครับ: (1) ใช้ชุดโมเดล <strong>4-Bit INT4 + Plato Key 2B</strong> (เบาสุด 4.3 GB) (2) ตั้ง <strong>เพดานการใช้ VRAM</strong> ในหน้าตั้งค่าเป็น <code>6gb</code> หรือ <code>75%</code> (3) วางโฟลเดอร์โปรแกรมบน <strong>SSD / NVMe</strong> เท่านั้น (4) หาก RAM เครื่อง 16 GB ให้ตั้ง Windows Pagefile บน SSD ไว้ <code>32–48 GB</code></div>
+            </details>
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>ตั้งความยาวคลิปลองเทค 30–60 วินาที ทำไมวิดีโอวนลูปฉากแรก 15 วินาทีซ้ำๆ?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans">เกิดจากการใส่ Prompt ชุดเดียวโดยไม่ได้คั่นจังหวะ ให้<strong>ใส่เครื่องหมาย <code>||</code> คั่นแบ่งเหตุการณ์ทุกๆ 12–15 วินาที</strong> (เช่น คลิป 60 วิ แบ่ง 4 ช่วงด้วยปุ่ม <strong>+ คั่นจังหวะ ||</strong>) หรือใช้โหมด <strong>🎬 หลายช็อต (Storyboard)</strong> แทน</div>
+            </details>
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>ไม่มี Google Gemini API Key หรือโควต้าฟรีเต็ม (Error 429) ทำยังไง?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans">เข้าที่ <strong>⚙ ตั้งค่า → ผู้ให้บริการ AI</strong> แล้วสลับไปใช้ <strong>NVIDIA Build API (ฟรี)</strong>, <strong>OpenRouter</strong> หรือ <strong>Ollama (ออฟไลน์ฟรี 100%)</strong> ได้ทันที หรือปล่อยว่างไว้เพื่อใช้ <strong>Offline H3 Builder</strong> ในตัว</div>
+            </details>
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>เปิดโปรแกรมครั้งแรกโดน Windows SmartScreen เตือน หรือหน้าต่างปิดไปเฉยๆ?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans">หากขึ้นเตือน <strong>Windows protected your PC</strong> ให้กด <code>More info → Run anyway</code> และควรแตกไฟล์ไว้ที่พาธสั้นภาษาอังกฤษบน SSD เช่น <code>D:\Tela_studio_pro_portable</code> (หลีกเลี่ยง OneDrive / โฟลเดอร์ชื่อภาษาไทย)</div>
+            </details>
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>เวลาอัปเดตเวอร์ชันใหม่ ไฟล์โมเดล, API Key และ Preset ที่ตั้งไว้จะหายไหม?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans"><strong>ไม่หาย 100% ครับ</strong> — แนะนำให้<strong>ดาวน์โหลดไฟล์ <code>.zip</code> เวอร์ชันล่าสุดแล้วแตกไฟล์ไปทับโฟลเดอร์เดิม</strong>เพื่อเป็นการอัปเดตอย่างสมบูรณ์ โดยจะไม่แตะต้อง <code>models/</code> และ <code>outputs/</code> พร้อมสำรองคีย์ API และ Preset ไว้ใน <code>%APPDATA%\TelaStudioPro</code></div>
+            </details>
+            <details class="tlp-qa-item" data-cat="tech">
+              <summary><span class="tlp-qa-left"><span class="tlp-qa-tag is-tech">เทคนิค</span><span>เจอ Error หรือบั๊กที่ยังแก้ไม่ได้ แจ้งทีมผู้พัฒนาได้ที่ไหน?</span></span><span class="tlp-qa-chev" aria-hidden="true">▾</span></summary>
+              <div class="tlp-qa-ans">กดปุ่ม <strong>📋 คัดลอกรายละเอียดเพื่อแจ้งปัญหา</strong> จากหน้าต่าง <strong>🩺 ตรวจสุขภาพเครื่อง</strong> แล้วส่งมาที่เพจ <a href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">Facebook: Khumsub Reel</a> หรือ <a href="https://github.com/pong159/Tela-Studio-Pro-Portable/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> ได้เลยครับ</div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <footer class="tlp-footer">
+        <div class="tlp-container tlp-footer-inner">
+          <div>
+            <strong>Tela Studio Pro v1.4.1</strong> · Free Forever (Continuous Improvement &amp; Updates)<br>
+            <span>Modified by Khumsub Reel (@khumsubreel) · MIT UI · Sfumato AI BSL 1.1 Engine</span>
+          </div>
+          <div class="tlp-footer-actions">
+            <a href="https://www.facebook.com/KhumsubReel" target="_blank" rel="noopener noreferrer">Facebook</a>
+            <a href="https://www.youtube.com/@khumsubreel" target="_blank" rel="noopener noreferrer">YouTube</a>
+            <a href="https://github.com/pong159/Tela-Studio-Pro-Portable/releases" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <button type="button" class="tlp-btn tlp-btn-primary" id="tlp-enter-foot-btn">🚀 เข้าสู่สตูดิโอ →</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
   <!-- ================= TOP HEADER BAR ================= -->
   <header class="topbar">
     <div class="brand">
@@ -56,10 +358,10 @@
     </div>
 
     <nav class="mode-tabs" aria-label="โหมดการสร้างผลงาน">
-      <button type="button" class="mode-tab is-active" data-tab="ref2va">
+      <button type="button" class="mode-tab" data-tab="ref2va">
         <span aria-hidden="true">✨</span> Ref2VA
       </button>
-      <button type="button" class="mode-tab" data-tab="t2v">
+      <button type="button" class="mode-tab is-active" data-tab="t2v">
         <span aria-hidden="true">🎞️</span> FL2VA,T2V
       </button>
       <button type="button" class="mode-tab" data-tab="image">
@@ -68,6 +370,16 @@
     </nav>
 
     <div class="top-actions">
+      <button
+        type="button"
+        class="ghost-btn tlp-top-home-btn"
+        id="btn-open-landing"
+        title="เปิดหน้าแรก Tela Studio Pro v1.4.1 &amp; คำถามที่พบบ่อย (Q&amp;A)"
+      >
+        <span aria-hidden="true">🏠</span>
+        <span>หน้าแรก &amp; Q&amp;A</span>
+      </button>
+
       <a
         class="ghost-btn yt-tutorial-btn"
         id="btn-yt-tutorial"
@@ -92,10 +404,11 @@
           popovertarget="warm-menu-popover"
           aria-haspopup="dialog"
           aria-expanded="false"
+          aria-label="โหมด Warm Engine (คลิกเพื่อสลับอัตโนมัติ / เปิด / ปิด)"
           data-warm-active="false"
         >
           <span class="warm-led is-auto" id="warm-led" aria-hidden="true"></span>
-          <span id="warm-btn-label">🔥 Warm: อัตโนมัติ</span>
+          <span id="warm-btn-label">🔥 Auto</span>
           <span class="warm-caret" aria-hidden="true">▾</span>
         </button>
         <button
@@ -138,20 +451,28 @@
         </div>
       </div>
 
-      <button type="button" class="ghost-btn theme-toggle-btn" id="btn-theme-toggle">
+      <button type="button" class="ghost-btn theme-toggle-btn" id="btn-theme-toggle" aria-label="สลับโหมดสี สว่าง/มืด">
         <span class="theme-opt theme-opt-dark">
-          <svg class="theme-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+          <svg class="theme-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
             <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="theme-label">มืด</span>
         </span>
         <span class="theme-opt theme-opt-light">
           <svg class="theme-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="4.1" fill="currentColor"/>
             <path d="M12 1.75v2.75M12 19.5v2.75M1.75 12h2.75M19.5 12h2.75M4.75 4.75l1.95 1.95M17.3 17.3l1.95 1.95M19.25 4.75l-1.95 1.95M6.7 17.3l-1.95 1.95" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round"/>
           </svg>
-          <span class="theme-label">สว่าง</span>
         </span>
+      </button>
+      <button
+        type="button"
+        class="ghost-btn lang-toggle-btn"
+        id="btn-lang-toggle"
+        aria-label="สลับภาษา ไทย / English"
+        title="สลับภาษา ไทย / English"
+      >
+        <span aria-hidden="true">🌐</span>
+        <span id="pro-lang-label">EN</span>
       </button>
       <button
         type="button"
@@ -175,10 +496,6 @@
             <span class="sys-menu-label">ตั้งค่าระบบ/โมเดล</span>
             <span class="sys-menu-badge is-warn" id="menu-badge-api-missing" hidden>ใส่คีย์</span>
             <span class="sys-menu-badge is-warn" id="menu-badge-models-missing" hidden>ขาดไฟล์</span>
-          </button>
-          <button type="button" id="menu-item-welcome-wizard" class="sys-menu-item">
-            <span class="sys-menu-icon" aria-hidden="true">👋</span>
-            <span class="sys-menu-label">หน้าต้อนรับเริ่มต้น</span>
           </button>
           <button type="button" id="menu-item-health-doctor" class="sys-menu-item">
             <span class="sys-menu-icon" aria-hidden="true">🩺</span>
@@ -355,11 +672,6 @@
       <article class="card" id="card-refs">
         <div class="card-head">
           <h2 class="card-title"><span class="dot"></span>ไฟล์อ้างอิง (ลากวาง / คลิกเลือก)</h2>
-          <div class="inline-btns">
-            <button type="button" class="btn-add-emerald" id="btn-add-pic">+ ภาพ</button>
-            <button type="button" class="btn-add-emerald" id="btn-add-aud">+ เสียง</button>
-            <button type="button" class="btn-add-emerald" id="btn-add-vid">+ วิดีโอ</button>
-          </div>
         </div>
 
         <!-- FL2VA First/Last Keyframes + Seamless Loop -->
@@ -382,7 +694,10 @@
         <div id="ref-pics-group" class="ref-group">
           <div class="ref-group-head">
             <span>🖼️ ภาพอ้างอิง (&lt;Picture 1..N&gt;)</span>
-            <span class="mini-muted" id="pic-slot-count">2 ช่อง</span>
+            <span class="ref-group-head-right">
+              <span class="mini-muted" id="pic-slot-count">2 ช่อง</span>
+              <button type="button" class="btn-add-emerald ref-group-add-btn" id="btn-add-pic">+ ภาพ</button>
+            </span>
           </div>
           <div id="pic-slots" class="pic-slots-grid"></div>
         </div>
@@ -391,7 +706,10 @@
         <div id="ref-auds-group" class="ref-group">
           <div class="ref-group-head">
             <span>🔊 เสียงอ้างอิง (&lt;Audio 1..N&gt;)</span>
-            <span class="mini-muted" id="aud-slot-count">1 ช่อง</span>
+            <span class="ref-group-head-right">
+              <span class="mini-muted" id="aud-slot-count">1 ช่อง</span>
+              <button type="button" class="btn-add-emerald ref-group-add-btn" id="btn-add-aud">+ เสียง</button>
+            </span>
           </div>
           <div id="aud-slots" class="single-slots-list"></div>
         </div>
@@ -403,6 +721,7 @@
             <span class="collapsible-summary-right">
               <span class="pill-count" id="vid-active-pill" hidden></span>
               <span class="mini-muted" id="vid-slot-count" hidden>1 ช่อง</span>
+              <button type="button" class="btn-add-emerald ref-group-add-btn" id="btn-add-vid">+ วิดีโอ</button>
               <span class="mini-btn expand-toggle-chip">
                 <span class="lbl-expand">▾ ขยาย</span>
                 <span class="lbl-collapse">▴ ย่อเก็บ</span>
@@ -663,68 +982,6 @@
           </details>
         </div>
       </details>
-
-      <!-- 8. ControlNet Structure Control (Pose / Depth / Canny) -->
-      <details class="card collapsible-card" id="card-controlnet">
-        <summary class="collapsible-card-summary">
-          <span class="card-title"><span class="dot"></span>🕹️ ControlNet คุมท่าทาง / มุมกล้อง</span>
-          <span class="collapsible-summary-right">
-            <span class="pill-count" id="controlnet-active-pill" hidden></span>
-            <span class="mini-btn expand-toggle-chip">
-              <span class="lbl-expand">▾ ขยาย</span>
-              <span class="lbl-collapse">▴ ย่อเก็บ</span>
-            </span>
-          </span>
-        </summary>
-        <div class="collapsible-card-body">
-          <div class="sys-check-row compact-check-row">
-            <input type="checkbox" id="chk-controlnet-enabled" name="controlnet_enabled">
-            <label for="chk-controlnet-enabled"><strong>เปิดบังคับโครงร่างตามคลิป/ภาพไกด์ (Pose · Depth · Canny)</strong></label>
-          </div>
-
-          <div id="controlnet-missing-box" class="ideogram-missing-box" hidden>
-            <span>ยังไม่มีโมเดล <strong>ControlNet-Union v2</strong> ในเครื่อง</span>
-            <button type="button" class="btn-add-emerald" id="btn-goto-dl-controlnet">⬇ ดาวน์โหลด ControlNet</button>
-          </div>
-
-          <div class="inline-btns wrap-btns">
-            <button
-              type="button"
-              class="btn-add-emerald"
-              id="btn-use-stage-control-guide"
-              title="นำวิดีโอหรือภาพล่าสุดบนจอ Output Stage มาใช้เป็นไฟล์ไกด์โครงร่างทันที"
-            >📌 ใช้คลิป/ภาพบนจอเป็นไกด์</button>
-          </div>
-
-          <div class="single-slots-list">
-            <div class="drop-slot" id="slot-control-guide"></div>
-          </div>
-
-          <div>
-            <label for="controlnet-model-select" class="mini-label">ไฟล์โมเดล ControlNet (model_patches/)</label>
-            <select id="controlnet-model-select" name="controlnet_model" class="studio-select compact">
-              <option value="">เลือกโมเดล ControlNet-Union v2...</option>
-            </select>
-          </div>
-
-          <div class="builder-row three">
-            <div>
-              <label for="controlnet-strength-input" class="mini-label">ความแรง (0–2)</label>
-              <input type="number" id="controlnet-strength-input" name="controlnet_strength" class="mono" min="0" max="2" step="0.05" value="1.00">
-            </div>
-            <div>
-              <label for="controlnet-start-input" class="mini-label">ช่วงเริ่ม (0–1)</label>
-              <input type="number" id="controlnet-start-input" name="controlnet_start" class="mono" min="0" max="1" step="0.05" value="0.00">
-            </div>
-            <div>
-              <label for="controlnet-end-input" class="mini-label">ช่วงจบ (0–1)</label>
-              <input type="number" id="controlnet-end-input" name="controlnet_end" class="mono" min="0" max="1" step="0.05" value="1.00">
-            </div>
-          </div>
-
-          <span class="mini-muted">หมายเหตุ: ControlNet ทำงานร่วมกับโมเดลวิดีโอ H3 แบบมาตรฐาน INT8 (หากเลือก 4-Bit อยู่ ระบบจะสลับไปใช้ไฟล์ INT8 ในเครื่องให้อัตโนมัติ)</span>
-        </div>
-      </details>
     </section>
 
     <!-- ========== CENTER COLUMN ========== -->
@@ -802,12 +1059,6 @@
               id="btn-upscale-stage"
               hidden
             >⚡ อัพสเกล ×2</button>
-            <button
-              type="button"
-              class="mini-btn stage-fs-btn"
-              id="btn-stage-ab-compare"
-              title="เปรียบเทียบผลงาน 2 ชิ้นแบบแบ่งครึ่งจอพร้อมป้ายค่า Settings"
-            >⚖️ เทียบ A/B</button>
             <button
               type="button"
               class="mini-btn stage-fs-btn"
@@ -914,19 +1165,68 @@
             >
               ➕ คั่นจังหวะ ||
             </button>
-            <button
-              type="button"
-              class="btn-random-prompt"
-              id="btn-random-prompt"
+            <span
+              class="longtake-beat-badge mono"
+              id="longtake-beat-badge"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></span>
+            <div class="random-idea-split" role="group" aria-label="สุ่มไอเดียและเลือกรูปแบบบทพูด">
+              <button
+                type="button"
+                class="btn-random-prompt"
+                id="btn-random-prompt"
+              >
+                🗣️ สุ่มมีบทพูด
+              </button>
+              <button
+                type="button"
+                class="btn-random-prompt btn-random-caret"
+                id="btn-random-mode-caret"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-label="เลือกรูปแบบไอเดียที่สุ่ม (ผสม / มีบทพูด / ไม่มีบทพูด)"
+                title="เลือกรูปแบบไอเดียที่สุ่ม (ผสม / มีบทพูด / ไม่มีบทพูด)"
+              >
+                <svg class="random-caret-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6"/></svg>
+              </button>
+            </div>
+            <div id="random-mode-menu" class="random-mode-menu" role="menu" aria-label="โหมดสุ่มไอเดีย" hidden>
+              <button type="button" class="random-mode-opt" role="menuitemradio" aria-checked="false" data-rand-mode="mixed">
+                <span>🎲 สุ่มผสม</span>
+                <small>คละทั้งฉากมีบทพูดและฉากเน้นภาพ</small>
+              </button>
+              <button type="button" class="random-mode-opt is-active" role="menuitemradio" aria-checked="true" data-rand-mode="dialogue">
+                <span>🗣️ มีบทพูด / คุยกัน</span>
+                <small>เน้นพูดเดี่ยวและบทสนทนาโต้ตอบ 2 คน</small>
+              </button>
+              <button type="button" class="random-mode-opt" role="menuitemradio" aria-checked="false" data-rand-mode="silent">
+                <span>🎬 ไม่มีบทพูด</span>
+                <small>เน้นภาพซีนีมาติก โฆษณา และเสียงบรรยากาศ</small>
+              </button>
+            </div>
+            <select
+              id="h3-shot-count-select"
+              class="h3-shot-select"
+              aria-label="กำหนดจำนวนช็อตในซีนเมื่อแปลงเป็น H3 Prompt"
+              title="กำหนดจำนวนช็อตในซีนเมื่อกด ✨ แปลงไทย → H3 Prompt (อัตโนมัติ หรือ 1–5 ช็อต)"
             >
-              🎲 สุ่มไอเดีย
-            </button>
+              <option value="0" selected>🎬 ช็อต: อัตโนมัติ</option>
+              <option value="1">🎬 1 ช็อต (Single)</option>
+              <option value="2">🎬 2 ช็อต</option>
+              <option value="3">🎬 3 ช็อต</option>
+              <option value="4">🎬 4 ช็อต</option>
+              <option value="5">🎬 5 ช็อต</option>
+            </select>
             <button type="button" class="btn-convert-h3" id="btn-convert-thai">
               ✨ แปลงไทย → H3 Prompt
             </button>
             <button type="button" class="mini-btn" id="btn-clear-prompt">ล้าง</button>
           </div>
         </div>
+
+        <div id="random-need-preset-banner" class="lora-smart-banner is-warn" role="alert" aria-live="assertive" hidden></div>
 
         <!-- Panel 1: Standard Single / Multi-Beat / Multi-Prompt Batch -->
         <div id="single-prompt-panel" class="prompt-panel-body">
@@ -1005,6 +1305,8 @@
               </p>
             </div>
           </div>
+
+          <div id="longtake-smart-banner" class="lora-smart-banner longtake-smart-banner" role="status" aria-live="polite" hidden></div>
 
           <textarea id="prompt-textarea" name="prompt" rows="20" placeholder="พิมพ์บรรยายฉากเป็นภาษาไทย (เช่น หญิงสาวจากรูป 1 นั่งในร้านกาแฟ พูดว่า &quot;สวัสดีค่ะ&quot;) แล้วกดปุ่ม '✨ แปลงไทย → H3 Prompt' ด้านบน... (หากทำคลิปลองเทคยาว 20–120 วิ กดปุ่ม '➕ คั่นจังหวะ ||' เพื่อแบ่งบทพูดแต่ละช่วง)"></textarea>
         </div>
@@ -1198,9 +1500,9 @@
             <input type="number" id="cfg-input" name="cfg" class="mono" step="0.1" min="0" max="15" value="1.0">
           </div>
           <div>
-            <label for="seed-input" class="mini-label">Seed (-1=สุ่ม)</label>
+            <label for="seed-input" class="mini-label">Seed</label>
             <div class="seed-row">
-              <input type="number" id="seed-input" name="seed" class="mono" min="-1" value="-1">
+              <input type="number" id="seed-input" name="seed" class="mono" min="-1" value="1000000000">
               <button type="button" class="mini-btn seed-action-btn seed-dice-btn" id="btn-random-seed" aria-label="สุ่มเลข Seed ใหม่" title="สุ่มเลข Seed ใหม่ทันที">
                 <svg class="dice-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
                   <defs>
@@ -1522,7 +1824,7 @@
     </div>
 
     <div class="hw-right-group">
-      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.3.8</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
+      <span class="hw-right mono"><span class="hw-ui-ver" id="hw-ui-version-txt">UI v1.4.1</span> · <span id="hw-version-txt">Tela 0.5.26</span> · <span class="hw-gpu-name" id="gpu-badge">ตรวจการ์ดจอ...</span></span>
     </div>
   </footer>
 
@@ -1536,48 +1838,36 @@
     </div>
 
     <div class="sys-top-bars">
-      <fieldset class="sys-lang-bar">
-        <legend class="sys-lang-legend">🌐 ภาษาหน้าจอ</legend>
-        <div class="sys-lang-radios">
-          <div class="sys-lang-choice">
-            <input type="radio" id="sys-lang-th" name="ui_language" value="th" class="visually-hidden" checked>
-            <label for="sys-lang-th" class="sys-lang-pill">ภาษาไทย</label>
-          </div>
-          <div class="sys-lang-choice">
-            <input type="radio" id="sys-lang-en" name="ui_language" value="en" class="visually-hidden">
-            <label for="sys-lang-en" class="sys-lang-pill">English</label>
-          </div>
-        </div>
-      </fieldset>
-
       <div class="sys-font-bar">
-        <div class="sys-font-head">
-          <label for="sys-font-scale-range" class="sys-lang-legend">🔠 ขนาดฟอนต์หน้าจอ</label>
-          <div class="inline-btns">
-            <span class="pill-count mono" id="sys-font-scale-badge">100% · 13.0px</span>
-            <button type="button" class="res-help-btn" id="btn-reset-font-scale" title="รีเซ็ตขนาดฟอนต์เป็นค่ามาตรฐาน 100%">↺ รีเซ็ต</button>
-          </div>
-        </div>
-        <div class="sys-font-controls">
+        <label for="sys-font-scale-range" class="sys-lang-legend">🔠 ขนาดฟอนต์</label>
+        <div class="sys-font-spin-wrap">
           <input
-            type="range"
+            type="number"
             id="sys-font-scale-range"
+            class="sys-font-spin mono"
             min="75"
             max="150"
-            step="1"
+            step="5"
             value="100"
-            aria-valuetext="100%"
+            inputmode="numeric"
+            aria-label="ขนาดฟอนต์ (%)"
           >
+          <span class="sys-font-unit mono" aria-hidden="true">%</span>
         </div>
       </div>
 
       <div class="sys-tips-bar">
-        <div class="sys-lang-legend">💡 คำแนะนำบนปุ่ม</div>
+        <div class="sys-lang-legend">💡 คำแนะนำ</div>
         <div class="sys-check-row compact-check-row">
           <input type="checkbox" id="sys-show-hover-tips" checked>
           <label for="sys-show-hover-tips">แสดงเมื่อวางเมาส์</label>
         </div>
       </div>
+
+      <button type="button" class="sys-welcome-bar-btn" id="btn-open-welcome-from-sys" title="เปิดหน้าต่างตั้งค่าเริ่มต้น (เลือก ComfyUI / Stand-alone)">
+        <span aria-hidden="true">👋</span>
+        <span>หน้าต้อนรับเริ่มต้น</span>
+      </button>
     </div>
 
     <div class="sys-tabs" role="tablist" aria-label="หมวดการตั้งค่าระบบ">
@@ -1595,36 +1885,47 @@
         </div>
 
         <fieldset class="sys-field-group ai-provider-fieldset">
-          <legend class="mini-label">ผู้ให้บริการ AI คิดและแปลงพร้อมต์</legend>
+          <legend class="mini-label">ผู้ให้บริการ AI คิดและแปลงพร้อมต์ <span class="ai-prov-legend-hint">(มือใหม่ใช้ Google Gemini ได้เลย)</span></legend>
           <div class="ai-provider-grid">
             <label class="ai-provider-pill" for="sys-ai-prov-gemini">
               <input type="radio" id="sys-ai-prov-gemini" name="ai_provider" value="gemini" checked>
-              <span>✨ Google Gemini ★</span>
+              <span class="ai-prov-copy">
+                <strong class="ai-prov-name">✨ Google Gemini ★</strong>
+                <small class="ai-prov-sub">แนะนำ · สมัครง่าย มีโควต้าฟรี</small>
+              </span>
             </label>
             <label class="ai-provider-pill" for="sys-ai-prov-nvidia">
               <input type="radio" id="sys-ai-prov-nvidia" name="ai_provider" value="nvidia">
-              <span>🟢 NVIDIA Build (ฟรี)</span>
+              <span class="ai-prov-copy">
+                <strong class="ai-prov-name">🟢 NVIDIA Build</strong>
+                <small class="ai-prov-sub">ฟรีสำรอง · ใช้เวลา Gemini เต็ม</small>
+              </span>
             </label>
             <label class="ai-provider-pill" for="sys-ai-prov-openrouter">
               <input type="radio" id="sys-ai-prov-openrouter" name="ai_provider" value="openrouter">
-              <span>🌐 OpenRouter</span>
+              <span class="ai-prov-copy">
+                <strong class="ai-prov-name">🌐 OpenRouter</strong>
+                <small class="ai-prov-sub">รวมทุกค่ายในคีย์เดียว</small>
+              </span>
             </label>
             <label class="ai-provider-pill" for="sys-ai-prov-ollama">
               <input type="radio" id="sys-ai-prov-ollama" name="ai_provider" value="ollama">
-              <span>🦙 Ollama (Local ฟรี)</span>
+              <span class="ai-prov-copy">
+                <strong class="ai-prov-name">🦙 Ollama</strong>
+                <small class="ai-prov-sub">ออฟไลน์ในเครื่อง ฟรี 100%</small>
+              </span>
             </label>
+          </div>
+          <div class="ai-provider-guide" id="ai-provider-guide-bar" role="status" aria-live="polite">
+            <span class="ai-provider-guide-text" id="ai-provider-guide-text">💡 มือใหม่แนะนำตัวนี้เลย: สมัครง่ายสุดด้วยบัญชี Google มีโควต้าฟรี ส่องรูปอ้างอิงและคิดบทภาษาไทยแม่นที่สุด</span>
+            <a class="ai-provider-guide-link" id="ai-provider-guide-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">🔗 รับคีย์ฟรี (Google AI Studio) ↗</a>
           </div>
         </fieldset>
 
         <div id="sys-gemini-fields-wrap">
-        <div class="gemini-why-banner">
-          <span>💡</span>
-          <span><strong>ควรใช้คีย์ Gemini API:</strong> แปลงภาษาไทยเป็น H3 Prompt ได้สมบูรณ์แม่นยำกว่าโหมดออฟไลน์มาก วิเคราะห์ภาพอ้างอิงได้ และรองรับการทำคลิปหลายช็อต (Multi-Shot) เต็มรูปแบบ · 🔒 คีย์ของคุณเก็บไว้ในเครื่องเท่านั้น ไม่ถูกแชร์ให้ใคร ปลอดภัย 100%</span>
-        </div>
-
         <div class="sys-field-group">
           <div class="sys-label-row">
-            <label for="sys-gemini-api-key" class="mini-label gemini-rec-label">Google API Key (<span class="gemini-rec-highlight">แนะนำที่สุด ★</span>)</label>
+            <label for="sys-gemini-api-key" class="mini-label">Google API Key</label>
             <span class="lora-stat-pill mono" id="sys-stat-gemini">📴 โหมด Offline H3 Builder</span>
           </div>
           <div class="sys-path-row gemini-key-row">
@@ -1646,7 +1947,7 @@
           </div>
           <div id="sys-gemini-test-result" class="gemini-test-result" role="status" aria-live="polite" hidden></div>
           <div class="sys-help-text sys-links-inline" id="sys-gemini-key-help">
-            <a class="gemini-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">🔑 รับคีย์ฟรีที่ Google AI Studio ↗</a>
+            <span>🔒 คีย์เก็บไว้ในเครื่องของคุณเท่านั้น ปลอดภัย 100%</span>
             <span>·</span>
             <a class="gemini-key-link" href="https://gemini.google.com/customize/skills/d/1oZUONTITMh7NnEAUHVU3JkakX_WqvHPj?usp=sharing" target="_blank" rel="noopener noreferrer">✨ สกิล H3 Prompt บนเว็บ Gemini ↗</a>
           </div>
@@ -2012,50 +2313,17 @@
     </div>
 
     <div class="version-cards">
-      <!-- 1. Tela Core Engine -->
+      <!-- Tela Studio Pro v1.4.x (Free Forever & Continuous Updates — Tela Engine updates silently in background) -->
       <div class="version-card">
         <div class="version-card-head">
           <div>
-            <div class="version-card-title">⚡ Tela Core Engine (C++/CUDA)</div>
+            <div class="version-card-title">🎨 Tela Studio Pro (อัปเดตปรับปรุง &amp; แก้ไขปัญหาต่อเนื่อง)</div>
           </div>
+          <span class="ver-lts-pill">FREE FOREVER</span>
         </div>
 
-        <div class="version-status-row">
-          <span class="update-status-pill mono" id="ver-tela-status" role="status" aria-live="polite">⏳ กำลังตรวจสอบเวอร์ชันล่าสุดอัตโนมัติ...</span>
-        </div>
-
-        <div id="ver-update-progress-wrap" class="ver-progress-wrap" hidden>
-          <progress id="ver-update-progress" max="100" value="0" aria-labelledby="ver-tela-status"></progress>
-        </div>
-
-        <div id="ver-highlights-wrap" class="ver-highlights-box">
-          <div class="ver-highlights-title" id="ver-highlights-heading">✨ สรุปอัปเดตล่าสุด (v0.5.26):</div>
-          <ul class="ver-highlights-list" id="ver-highlights-list">
-            <li>⚡ เรนเดอร์วิดีโอเร็วขึ้นเกือบเท่าตัว พร้อมภาพและผิวตัวละครคมชัดขึ้น</li>
-            <li>🎨 สร้างภาพนิ่งและตัวหนังสือบนภาพได้สวยคมชัด (รองรับ Ideogram 4.6)</li>
-            <li>🎬 ขยายวิดีโอชัดระดับ 2K ในตัว พร้อมโหมดต่อความยาวคลิปและพากย์เสียงทับ</li>
-            <li>🔊 แก้ปัญหาเสียงซ่า/เสียงรบกวน และใช้แรมการ์ดจอน้อยลง เสถียรขึ้น</li>
-          </ul>
-        </div>
-
-        <div class="version-card-actions">
-          <div class="ver-update-cta" id="ver-engine-cta-wrap" hidden>
-            <span class="ver-twinkle-star" aria-hidden="true" title="มีอัปเดตใหม่">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" focusable="false">
-                <path d="M12 1.75l2.82 6.57 7.13.64-5.4 4.71 1.61 6.98L12 16.95l-6.16 3.7 1.61-6.98-5.4-4.71 7.13-.64L12 1.75z"/>
-              </svg>
-            </span>
-            <button type="button" class="btn-emerald ver-confirm-upd-btn" id="btn-apply-update">⬆ ยืนยันการอัปเดต</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. UI Version -->
-      <div class="version-card">
-        <div class="version-card-head">
-          <div>
-            <div class="version-card-title">🎨 UI Version (Tela Studio Pro)</div>
-          </div>
+        <div class="ver-lts-banner">
+          <span>✨ <strong>ใช้งานฟรีตลอดไป &amp; อัปเดตดูแลต่อเนื่อง</strong> — ค่อยๆ พัฒนาปรับปรุงเสถียรภาพและอัปเดตเวอร์ชันใหม่ (ปัจจุบัน <code>v1.4.1</code>) ให้เรื่อยๆ กดเช็กและอัปเดตได้ในคลิกเดียวครับ</span>
         </div>
 
         <div class="version-status-row">
@@ -2067,19 +2335,19 @@
         </div>
 
         <div id="ver-ui-highlights-wrap" class="ver-highlights-box" hidden>
-          <div class="ver-highlights-title" id="ver-ui-highlights-heading">✨ รายการแก้ไข UI ล่าสุด:</div>
+          <div class="ver-highlights-title" id="ver-ui-highlights-heading">✨ รายการอัปเดตล่าสุด:</div>
           <ul class="ver-highlights-list" id="ver-ui-highlights-list"></ul>
           <div class="sys-help-text mono" id="ver-ui-files-hint"></div>
         </div>
 
         <div class="version-card-actions">
           <div class="ver-update-cta" id="ver-ui-cta-wrap" hidden>
-            <span class="ver-twinkle-star" aria-hidden="true" title="มีอัปเดตใหม่">
+            <span class="ver-twinkle-star" aria-hidden="true" title="มีเวอร์ชันอัปเดตใหม่">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" focusable="false">
                 <path d="M12 1.75l2.82 6.57 7.13.64-5.4 4.71 1.61 6.98L12 16.95l-6.16 3.7 1.61-6.98-5.4-4.71 7.13-.64L12 1.75z"/>
               </svg>
             </span>
-            <button type="button" class="btn-emerald ver-confirm-upd-btn" id="btn-apply-ui-update">⬆ ยืนยันการอัปเดต</button>
+            <button type="button" class="btn-emerald ver-confirm-upd-btn" id="btn-apply-ui-update">⬆ อัปเดตเป็นเวอร์ชันล่าสุด</button>
           </div>
           <button type="button" class="mini-btn version-link-btn" id="btn-open-license">📜 สิทธิ์การใช้งาน (License)</button>
           <button type="button" class="mini-btn btn-coffee-support" id="btn-ver-open-donate">☕ เลี้ยงกาแฟผู้พัฒนา</button>
@@ -2330,6 +2598,43 @@
     </div>
   </dialog>
 
+  <dialog id="longtake-warn-dialog" class="studio-dialog thai-warn-dialog longtake-warn-dialog" closedby="any" aria-labelledby="longtake-warn-title">
+    <div class="dialog-head">
+      <h1 id="longtake-warn-title" class="dialog-title">⚠️ คลิปลองเทคยังไม่ได้แบ่งช่วง (เสี่ยงวนลูปทุก 15 วิ)</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="mini-btn" aria-label="ปิดหน้าต่างแจ้งเตือนคลิปลองเทค">✕</button>
+      </form>
+    </div>
+
+    <div class="upd-safe-callout thai-warn-callout" id="longtake-warn-desc">-</div>
+
+    <div class="ver-highlights-box quant-confirm-summary">
+      <div class="quant-summary-row">
+        <span class="mini-muted">ความยาวที่เลือก:</span>
+        <strong class="mono" id="longtake-warn-dur">-</strong>
+      </div>
+      <div class="quant-summary-row">
+        <span class="mini-muted">สถานะพร้อมต์ตอนนี้:</span>
+        <strong id="longtake-warn-status">-</strong>
+      </div>
+      <div class="quant-summary-row">
+        <span class="mini-muted">วิธีแก้แนะนำ:</span>
+        <strong id="longtake-warn-rec">-</strong>
+      </div>
+    </div>
+
+    <div class="dialog-actions sys-dialog-actions longtake-warn-actions">
+      <button type="button" class="mini-btn" id="btn-longtake-warn-ignore">เรนเดอร์ต่อแบบเดิม</button>
+      <div class="sys-actions-right">
+        <form method="dialog">
+          <button type="submit" value="cancel" class="mini-btn" id="btn-longtake-warn-cancel">แก้ไขเอง</button>
+        </form>
+        <button type="button" class="mini-btn" id="btn-longtake-warn-storyboard">🎬 แยกเป็นหลายช็อต</button>
+        <button type="button" class="btn-emerald" id="btn-longtake-warn-autosplit" autofocus>✨ ให้ AI แตกช่วง || ให้เลย</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- ================= INTERACTIVE CANVAS MASK PAINTER DIALOG ================= -->
   <dialog id="mask-painter-dialog" class="studio-dialog mask-painter-dialog" closedby="any" aria-labelledby="mask-painter-title">
     <div class="dialog-head">
@@ -2566,6 +2871,7 @@
       >
       <span class="pill-count pill-num-orange mono" id="ckpt-picker-match-count" role="status" aria-live="polite">0</span>
     </search>
+    <div class="ckpt-filter-bar" id="ckpt-filter-bar" role="group" aria-label="กรองประเภทโมเดลตามความเร็ว"></div>
     <div class="lora-picker-options" id="ckpt-picker-options"></div>
   </div>
 
@@ -2866,52 +3172,6 @@
     </div>
   </dialog>
 
-  <!-- ================= A/B SPLIT-SCREEN COMPARE DIALOG ================= -->
-  <dialog id="ab-compare-dialog" class="studio-dialog ab-compare-dialog" closedby="any" aria-labelledby="ab-compare-title">
-    <div class="dialog-head">
-      <h1 id="ab-compare-title" class="dialog-title">⚖️ เปรียบเทียบผลงาน A / B</h1>
-      <div class="ab-sync-controls">
-        <button type="button" class="btn-add-emerald" id="btn-ab-play-toggle">▶ เล่นพร้อมกัน</button>
-        <button type="button" class="mini-btn" id="btn-ab-restart">↺ เริ่มต้น 0.0s</button>
-        <label class="ab-sync-check" for="chk-ab-sync-time">
-          <input type="checkbox" id="chk-ab-sync-time" checked>
-          <span>ซิงก์เวลา A↔B</span>
-        </label>
-        <form method="dialog">
-          <button type="submit" value="close" class="mini-btn" id="btn-close-ab-compare" aria-label="ปิดหน้าต่างเปรียบเทียบ">✕</button>
-        </form>
-      </div>
-    </div>
-
-    <div class="ab-compare-grid">
-      <section class="ab-pane" aria-label="ผลงาน A">
-        <div class="ab-pane-bar">
-          <label for="ab-select-a" class="ab-pane-label">Clip A</label>
-          <select id="ab-select-a" class="studio-select compact"></select>
-        </div>
-        <div class="ab-media-box">
-          <div class="ab-media-badge mono" id="ab-badge-a">Clip A</div>
-          <video id="ab-video-a" controls loop playsinline preload="metadata" hidden></video>
-          <img id="ab-image-a" alt="ผลงาน A" hidden>
-        </div>
-        <div class="ab-meta-line mono" id="ab-meta-a">—</div>
-      </section>
-
-      <section class="ab-pane" aria-label="ผลงาน B">
-        <div class="ab-pane-bar">
-          <label for="ab-select-b" class="ab-pane-label">Clip B</label>
-          <select id="ab-select-b" class="studio-select compact"></select>
-        </div>
-        <div class="ab-media-box">
-          <div class="ab-media-badge mono" id="ab-badge-b">Clip B</div>
-          <video id="ab-video-b" controls loop playsinline preload="metadata" hidden></video>
-          <img id="ab-image-b" alt="ผลงาน B" hidden>
-        </div>
-        <div class="ab-meta-line mono" id="ab-meta-b">—</div>
-      </section>
-    </div>
-  </dialog>
-
   <!-- ================= SHARED CONCISE PARAMETER HELP POPOVER ================= -->
   <div id="param-help-popover" popover="auto" role="tooltip" class="param-help-popover">
     <div class="param-help-title" id="param-help-title"></div>
@@ -2919,7 +3179,7 @@
     <div class="param-help-rec" id="param-help-rec"></div>
   </div>
 
-  <script src="/i18n.js?v=1.3.8" defer></script>
-  <script src="/app.js?v=1.3.8" defer></script>
+  <script src="/i18n.js?v=1.4.6" defer></script>
+  <script src="/app.js?v=1.4.40" defer></script>
 </body>
 </html>

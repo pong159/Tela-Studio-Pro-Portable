@@ -1,46 +1,48 @@
 {
-  "version": "1.3.8",
-  "published_at": "2026-12-27 12:49:22",
+  "version": "1.4.1",
+  "published_at": "2026-12-28 19:34:51",
   "notes_th": [
-    "🔌 รองรับ AI คิดและแปลงพร้อมต์หลายค่าย (Multi-Provider): Google Gemini, NVIDIA Build ฟรี, OpenRouter และ Ollama (Local ฟรีไม่ง้อเน็ต)",
-    "⚖️ เพิ่มหน้าต่างเปรียบเทียบผลงานแบบแบ่งครึ่งจอ (เทียบ A/B) เล่นวิดีโอซิงก์พร้อมกันได้ พร้อมป้ายบอกค่า Steps | Sampler | Spark | Seed",
-    "🎭 ป้องกันบั๊กโหมดสลับตัวละคร (Viggle Remake): บล็อกโมเดลผิดรุ่น/ไฟล์ไม่ครบ, ใช้ความละเอียด 0.38mp, ไม่ทับ --knots และสร้าง Prompt 6 หัวข้ออัตโนมัติ (รองรับ Vision ส่องรูป)",
-    "🔄 แก้บั๊กสลับชุดโมเดล (NVFP4 ↔ INT8 ↔ INT4 / INT4 + Plato) ให้แสดงปุ่มโหลดแยกตามฟอร์แมตจริง และซิงก์ช่อง Checkpoint / Quant ให้อัตโนมัติ",
-    "🎙️ ปรับปรุงความชัดเสียงพูดภาษาไทย: ส่งตาราง --knots ให้โมเดลตระกูล PikaFlex ฝังในตัว และล็อกค่า Qwen3-VL 32B ไม่ให้เด้งกลับเมื่อเลือก Preset มาตรฐาน",
-    "🛡️ เพิ่มระบบ Retry อัตโนมัติ + 3 ลิงก์สำรอง (GitHub / Raw / jsDelivr) ป้องกัน Error HTTP 503 ระหว่างกดอัปเดต UI"
+    "🗣️ แก้ต้นตอเสียงพูดภาษาไทยเพี้ยน/ตกคำ 100% ด้วยระบบกรองโทเค็นสระ-วรรณยุกต์ไทย (Qwen2 BPE) พร้อมล้างแคชพร้อมต์เก่าอัตโนมัติ",
+    "🧠 จับคู่ LoRA + พารามิเตอร์อัตโนมัติให้โมเดล INT8 ยอดนิยม (Singularity v1.3/v3, Official Ref2VA, DenoMix, FastH3 8-Step) ที่ค่า CFG 1.0 ปลอดภัยไม่ Error",
+    "⚡ เปิดหน้าแรก Landing Page ทันทีแบบ 0 VRAM เมื่อรันไฟล์ .bat โดยยังไม่สตาร์ตเซิร์ฟเวอร์จนกว่าจะกดเข้าสู่สตูดิโอ",
+    "🎛️ ปรับ UI ให้กระชับใช้งานง่ายขึ้น (ปุ่มแปลง 4-Bit อัตโนมัติตรงรุ่นการ์ดจอ, สุ่ม Seed เริ่มต้น 10 หลัก และตัดเมนูซับซ้อนที่ไม่จำเป็นออก)"
   ],
   "notes_en": [
-    "🔌 Multi-Provider AI prompt & director engine: Google Gemini, free NVIDIA Build API, OpenRouter, and free local Ollama",
-    "⚖️ New A/B Split-Screen Compare dialog with synced video playback and floating metadata badges (Steps | Sampler | Spark | Seed)",
-    "🎭 Hardened Viggle Remake character swap: blocks non-Swap checkpoints, validates guide video & char photo, preserves native 0.38mp & --knots, and generates 6-section Viggle prompts (with Vision)",
-    "🔄 Fixed model profile switching (NVFP4 ↔ INT8 ↔ INT4 / INT4 + Plato) with per-format download checks and automatic Checkpoint/Quant sync",
-    "🎙️ Improved Thai speech clarity: auto-applies PIKA_6STEP_KNOTS to Pika-baked checkpoints and preserves Qwen3-VL 32B across built-in presets",
-    "🛡️ Added automatic HTTP 503 retry + 3-mirror failover (raw.githubusercontent, github raw, jsDelivr) for reliable UI updates"
+    "🗣️ Fixed Thai speech pronunciation & missing words 100% via Qwen2 BPE combining-mark tokenizer filter + automatic prompt-cache cleanup",
+    "🧠 Smart auto-pairing for curated INT8 Ref2VA checkpoints (Singularity v1.3/v3, Official Ref2VA, DenoMix, FastH3 8-Step) with safe CFG 1.0",
+    "⚡ Instant 0-VRAM Web Landing Page launcher — opens Landing Page immediately without loading server/GPU until you click Enter Studio",
+    "🎛️ Streamlined Studio & System Settings UI (1-click GPU-matched 4-Bit auto-quantizer, clean 10-digit default random Seed, clutter removed)"
   ],
   "files": [
     {
       "path": "studio/server.py",
       "remote": "studio/server.py",
-      "sha256": "5678841e0ea68cc2de5183a6243da1c4a62d2ab8295bd7f47c6343c1c49ae571",
-      "size": 451831
+      "sha256": "9c2bb13a041b96c3613fb6585fb6a51ad8ab238629db91d0dfc73666d04c3d5f",
+      "size": 473874
+    },
+    {
+      "path": "studio/landing_bridge.py",
+      "remote": "studio/landing_bridge.py",
+      "sha256": "a9487036afcf0c81292c576d89619d41050ab884e4ea602833ad3d60a0b987eb",
+      "size": 15145
     },
     {
       "path": "studio/h3_compiler.py",
       "remote": "studio/h3_compiler.py",
-      "sha256": "2959b59ca2da549d631d42554fdc76a9b821fb0d4a4c48db6b600a82fa38401d",
-      "size": 157188
+      "sha256": "9b57dc7a486e393ee0b26fb5e9d2446a3df4c21b52d06073ad2e39ab3a189325",
+      "size": 215357
     },
     {
       "path": "studio/metadata_bridge.py",
       "remote": "studio/metadata_bridge.py",
-      "sha256": "9e0075781bee8e551e2d0c9f334ea76ed30c50a4eb34682f54d6a8d8234eba24",
-      "size": 52843
+      "sha256": "1102318a0802fc3885e0229ee5a5690c185765a3ffcb54b357e39e94f81a54c1",
+      "size": 53430
     },
     {
       "path": "studio/model_downloader.py",
       "remote": "studio/model_downloader.py",
-      "sha256": "538532dda772aca3d140c64b87f4f15398c7ec3cd59c68c90010ed79be3a17b5",
-      "size": 73577
+      "sha256": "3dd2ebea86eb916ce5eb6f38a0716c44d8d0901e911aaa1f464d0ecfbdb26767",
+      "size": 71859
     },
     {
       "path": "studio/two_stage_runner.py",
@@ -63,26 +65,26 @@
     {
       "path": "studio/static/index.html",
       "remote": "studio/static/index.html",
-      "sha256": "dac658442afa5790fde17b021b05677d69692e3b310cbbe7a74f01732d9dd2bb",
-      "size": 191268
+      "sha256": "e13adfc76edfef5fb4a4b7c41069f629a919bb540af4468c4b1c1b4211ce563a",
+      "size": 222457
     },
     {
       "path": "studio/static/app.js",
       "remote": "studio/static/app.js",
-      "sha256": "2a0bb790388c0140c455aa0e5a1a4a48c80987666afc427543235eb42942192d",
-      "size": 817926
+      "sha256": "7ce301340c012c4be621a17e53dd3e4a0e48a5fba691f50b5011e6e18177d99e",
+      "size": 896956
     },
     {
       "path": "studio/static/styles.css",
       "remote": "studio/static/styles.css",
-      "sha256": "2a5d591cd7b31bdcdfade3aee74b9ceba1b10fd1f02225901820a9742f1ee33e",
-      "size": 179022
+      "sha256": "94f709b5d22e138ed478874b3e67903b58924eb6b2c970c9e4689a0022bedda1",
+      "size": 214769
     },
     {
       "path": "studio/static/i18n.js",
       "remote": "studio/static/i18n.js",
-      "sha256": "f8b2b7a6b523449c23b17ab7f969a45f93796d236b6fa97d6f9eeb331acba19b",
-      "size": 177907
+      "sha256": "5ab4d126122b100ac43ad68dd0cd03ce46a67333ce52ca580ebbbec7799632a7",
+      "size": 213597
     },
     {
       "path": "studio/static/donation/coffee_cup.png",
@@ -95,6 +97,36 @@
       "remote": "studio/static/donation/promptpay_qr.png",
       "sha256": "ae912d0015abe69145f30e46665b961f78b49998aef0b3aab18acc8a1cdc6c29",
       "size": 168326
+    },
+    {
+      "path": "studio/static/landing/ui-dark.webp",
+      "remote": "studio/static/landing/ui-dark.webp",
+      "sha256": "f0810b9249fbe23cef2ad796b658660221ff95e51a11f35fd853b81214b09dc7",
+      "size": 105840
+    },
+    {
+      "path": "studio/static/landing/ui-light.webp",
+      "remote": "studio/static/landing/ui-light.webp",
+      "sha256": "cc74983793b50fcd2dc3a8f63bfde41e93d6fb834015471621b99f14560f6451",
+      "size": 111404
+    },
+    {
+      "path": "studio/static/landing/showcase-video.webp",
+      "remote": "studio/static/landing/showcase-video.webp",
+      "sha256": "bbd1d6887c49c2f5ea20dce369253e991c8146c222362138d4ccfa021ff98ad1",
+      "size": 75608
+    },
+    {
+      "path": "studio/static/landing/showcase-image.webp",
+      "remote": "studio/static/landing/showcase-image.webp",
+      "sha256": "2bd0b3ffbeeaee3cee172eac1308269ff241a73c999cef3410908444b25e3d98",
+      "size": 56372
+    },
+    {
+      "path": "studio/static/landing/showcase-2k.webp",
+      "remote": "studio/static/landing/showcase-2k.webp",
+      "sha256": "ebe1ec93f1fc8704b05fc4d5dda2b68227e4d44796818f24c8ea61d8a89e8e47",
+      "size": 81968
     }
   ]
 }

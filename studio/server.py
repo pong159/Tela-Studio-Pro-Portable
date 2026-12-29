@@ -3,6 +3,7 @@ import base64
 import ctypes
 import datetime
 import hashlib
+import hmac
 import json
 import math
 import mimetypes
@@ -1965,11 +1966,8 @@ def normalize_font_scale(val: object) -> float:
     return 1.0
 
 
-_PRO_CODE_SALT = "TELA_STUDIO_PRO_UNLOCK_V1::"
-_PRO_CODE_SHA256_SET = {
-    "d2b7f27f4d2bdf83a148222c7ffcee2068ac1cfef4cfa12b8100364a2d7f21cc",
-    "86de17ffdb4cd7f52495560669a5494a5a0aeb9a38fc845cc8345a1ff3a71398",
-}
+_PRO_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_PRO_HMAC_SECRET = b"KhumsubReel::TelaStudioPro::PerMachineUnlock::2026::7f9c4e1a8b3d6052"
 
 
 def _expected_local_pro_token() -> str:
@@ -1977,14 +1975,28 @@ def _expected_local_pro_token() -> str:
     return hashlib.sha256(f"TELA_STUDIO_PRO_MACHINE_V1::{tag}".encode("utf-8")).hexdigest()[:32]
 
 
+def get_pro_machine_id() -> str:
+    """Short 6-char unambiguous Machine ID (XXX-XXX) unique to this PC/user."""
+    raw = hashlib.sha256(f"TELA_MACHINE_ID_V2::{_local_machine_tag()}".encode("utf-8")).digest()
+    chars = "".join(_PRO_CODE_ALPHABET[raw[i] & 31] for i in range(6))
+    return f"{chars[:3]}-{chars[3:]}"
+
+
+def _derive_pro_unlock_code_for_machine(machine_id: str) -> str:
+    """Deterministic 8-char per-machine unlock code (XXXX-XXXX) via HMAC-SHA256."""
+    norm_id = re.sub(r"[^A-Z0-9]", "", str(machine_id or "").upper())
+    mac = hmac.new(_PRO_HMAC_SECRET, norm_id.encode("utf-8"), hashlib.sha256).digest()
+    chars = "".join(_PRO_CODE_ALPHABET[mac[i] & 31] for i in range(8))
+    return f"{chars[:4]}-{chars[4:]}"
+
+
 def verify_pro_unlock_code(raw_code: object) -> bool:
     s = str(raw_code or "").strip().upper()
-    s = re.sub(r"[\s\u200b-\u200d\ufeff]+", "", s)
-    s = s.replace("–", "-").replace("—", "-").replace("_", "-")
-    if not s or len(s) > 64:
+    s = re.sub(r"[^A-Z0-9]", "", s)
+    if not s or len(s) > 32:
         return False
-    digest = hashlib.sha256((_PRO_CODE_SALT + s).encode("utf-8")).hexdigest()
-    return digest in _PRO_CODE_SHA256_SET
+    expected = _derive_pro_unlock_code_for_machine(get_pro_machine_id()).replace("-", "")
+    return hmac.compare_digest(s, expected)
 
 
 def is_pro_unlocked(cfg: dict | None = None) -> bool:
@@ -2092,6 +2104,7 @@ def public_system_settings(cfg: dict | None = None) -> dict:
     s.pop("deleted_presets", None)
     s.pop("pro_unlock_token", None)
     s["pro_unlocked"] = pro_ok
+    s["pro_machine_id"] = get_pro_machine_id()
     eff_key = resolve_effective_gemini_key(s)
     eff_hf = resolve_effective_hf_token(s)
     raw_oa_key = str(s.get("openai_api_key") or "").strip()
@@ -3765,6 +3778,7 @@ def discover_all() -> dict:
         "skills_dir": str(TELA_SKILLS_DIR),
         "skills": h3_compiler.discover_tela_skills(),
         "pro_unlocked": is_pro_unlocked(settings),
+        "pro_machine_id": get_pro_machine_id(),
         "system_settings": public_system_settings(settings),
         "recent_outputs": outputs,
     }
@@ -8846,7 +8860,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self._send_json(
                     {
                         "ok": False,
-                        "error": "รหัสปลดล็อกไม่ถูกต้อง กรุณาคัดลอกรหัสที่ได้จากแชทเพจ Khumsub Reel มาวางอีกครั้งครับ",
+                        "error": f"รหัสปลดล็อกไม่ถูกต้องหรือไม่ตรงกับรหัสเครื่อง {get_pro_machine_id()} กรุณาตรวจสอบอีกครั้งครับ",
                     },
                     status=400,
                 )

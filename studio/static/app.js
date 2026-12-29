@@ -6215,8 +6215,20 @@
     const s1Title = $("#pro-step1-title");
     if (s1Title) {
       s1Title.textContent = isEn
-        ? "Follow Page & Get Code via Chat"
-        : "กดติดตามเพจ & ทักแชทรับรหัสอัตโนมัติ";
+        ? "Copy Machine ID & Send in Chat"
+        : "คัดลอกรหัสเครื่อง & ส่งในแชทเพจรับรหัสปลดล็อก";
+    }
+    const mLbl = $("#pro-machine-id-label");
+    if (mLbl) {
+      mLbl.textContent = isEn ? "Your Machine ID:" : "รหัสเครื่องของคุณ:";
+    }
+    const mVal = $("#pro-machine-id-val");
+    if (mVal && state.proMachineId) {
+      mVal.textContent = state.proMachineId;
+    }
+    const copyBtn = $("#btn-copy-pro-machine-id");
+    if (copyBtn && !copyBtn.dataset.copied) {
+      copyBtn.textContent = isEn ? "📋 Copy Machine ID" : "📋 คัดลอกรหัสเครื่อง";
     }
     const s1Btn = $("#btn-pro-step1-fb");
     if (s1Btn) {
@@ -6224,13 +6236,13 @@
     }
     const s2Btn = $("#btn-pro-step2-chat");
     if (s2Btn) {
-      s2Btn.textContent = isEn ? "💬 Get Code in Chat ↗" : "💬 ทักแชทรับรหัส ↗";
+      s2Btn.textContent = isEn ? "💬 Send ID in Chat ↗" : "💬 ส่งรหัสเครื่องในแชท ↗";
     }
     const s2Desc = $("#pro-step2-desc");
     if (s2Desc) {
       s2Desc.innerHTML = isEn
-        ? 'Tap the FAQ question in chat or send <strong>UNLOCK</strong> for an instant code.'
-        : 'กดปุ่มคำถามในแชท หรือพิมพ์ส่งคำว่า <strong>UNLOCK</strong> ระบบเพจจะส่งรหัสให้ทันที';
+        ? 'Copy your <strong>Machine ID</strong> above and send it to <strong>Khumsub Reel</strong> chat to receive your personal 8-char unlock code.'
+        : 'กดปุ่ม <strong>📋 คัดลอกรหัสเครื่อง</strong> ด้านบน แล้วส่งในแชทเพจ <strong>Khumsub Reel</strong> เพื่อรับรหัสปลดล็อกเฉพาะเครื่อง (ทำครั้งเดียวใช้ได้ถาวร)';
     }
     const s3Title = $("#pro-step3-title");
     if (s3Title) {
@@ -6259,7 +6271,7 @@
     }
     if (codeInp) {
       codeInp.disabled = false;
-      codeInp.placeholder = isEn ? "Paste unlock code here..." : "วางรหัสจากแชทเพจที่นี่...";
+      codeInp.placeholder = isEn ? "Paste 8-char code (e.g. XXXX-XXXX)..." : "วางรหัส 8 หลัก (เช่น XXXX-XXXX)...";
     }
     if (subBtn && !subBtn.dataset.busy) {
       subBtn.disabled = false;
@@ -6305,6 +6317,31 @@
       syncPresetNextStepGuideUI();
     }
   }
+
+  $("#btn-copy-pro-machine-id")?.addEventListener("click", async () => {
+    const mid = state.proMachineId || $("#pro-machine-id-val")?.textContent?.trim() || "";
+    if (!mid || mid === "---") return;
+    const isEn = window.TelaI18n?.getLang() !== "th";
+    const btn = $("#btn-copy-pro-machine-id");
+    try {
+      await navigator.clipboard.writeText(mid);
+    } catch {
+      const tmp = document.createElement("textarea");
+      tmp.value = mid;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+    }
+    if (btn) {
+      btn.dataset.copied = "1";
+      btn.textContent = isEn ? "✓ Copied!" : "✓ คัดลอกแล้ว!";
+      setTimeout(() => {
+        delete btn.dataset.copied;
+        btn.textContent = isEn ? "📋 Copy Machine ID" : "📋 คัดลอกรหัสเครื่อง";
+      }, 1800);
+    }
+  });
 
   function openProUnlockDialog(featureTh = "", featureEn = "", onUnlockedFn = null) {
     pendingProUnlockCallback = typeof onUnlockedFn === "function" ? onUnlockedFn : null;
@@ -13501,6 +13538,7 @@
     state.defaultLoraDirs = data.default_lora_dirs || state.defaultLoraDirs;
     state.refmodsCatalog = data.refmods || [];
     state.proUnlocked = Boolean(data.pro_unlocked || data.system_settings?.pro_unlocked);
+    state.proMachineId = String(data.pro_machine_id || data.system_settings?.pro_machine_id || "").trim();
     syncProLockUI();
     if (data.warm_status) {
       applyWarmStatus(data.warm_status);

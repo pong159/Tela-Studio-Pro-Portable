@@ -1282,7 +1282,7 @@
           <div class="policy-card">
             <span class="policy-num mono">02 · CONTINUOUS IMPROVEMENT</span>
             <h3>ค่อยๆ พัฒนาและปรับปรุงไปเรื่อยๆ</h3>
-            <p>เราทยอยออกเวอร์ชันอัปเดต (เช่น v1.4.1, v1.4.2, ...) อย่างต่อเนื่อง เพื่อแก้บั๊ก ปรับจูนความเสถียร และดูแลให้รองรับโมเดลใหม่ๆ ได้ดีอยู่เสมอ</p>
+            <p>เราทยอยออกเวอร์ชันอัปเดต (เช่น v1.4.1, v1.4.1, ...) อย่างต่อเนื่อง เพื่อแก้บั๊ก ปรับจูนความเสถียร และดูแลให้รองรับโมเดลใหม่ๆ ได้ดีอยู่เสมอ</p>
           </div>
 
           <div class="policy-card">
@@ -1387,9 +1387,9 @@
         </div>
 
         <div class="qa-filters" role="group" aria-label="กรองหมวดหมู่คำถาม">
-          <button type="button" class="qa-pill is-active" data-qa-filter="all" aria-pressed="true">ทั้งหมด (12)</button>
+          <button type="button" class="qa-pill is-active" data-qa-filter="all" aria-pressed="true">ทั้งหมด (13)</button>
           <button type="button" class="qa-pill" data-qa-filter="general" aria-pressed="false">คำถามทั่วไป (5)</button>
-          <button type="button" class="qa-pill" data-qa-filter="tech" aria-pressed="false">เทคนิค &amp; แก้ปัญหาเบื้องต้น (7)</button>
+          <button type="button" class="qa-pill" data-qa-filter="tech" aria-pressed="false">เทคนิค &amp; แก้ปัญหาเบื้องต้น (8)</button>
         </div>
 
         <div class="qa-list" id="qa-list">
@@ -1416,7 +1416,7 @@
               <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </summary>
             <div class="qa-answer">
-              <strong>ยังพัฒนาปรับปรุงและดูแลต่อเนื่องครับ</strong> — เราจะค่อยๆ พัฒนาแก้ไขบั๊ก ปรับจูนความเสถียร และขยับเวอร์ชันอัปเดต (เช่น <code>v1.4.1</code>, <code>v1.4.2</code>, ...) ไปเรื่อยๆ โดยคุณสามารถกดรับอัปเดตล่าสุดได้ทันทีจากหน้าต่าง <strong>⚙ → 🔄 เช็คเวอร์ชั่น</strong> ภายในโปรแกรม
+              <strong>ยังพัฒนาปรับปรุงและดูแลต่อเนื่องครับ</strong> — เราจะค่อยๆ พัฒนาแก้ไขบั๊ก ปรับจูนความเสถียร และขยับเวอร์ชันอัปเดต (เช่น <code>v1.4.1</code>, <code>v1.4.1</code>, ...) ไปเรื่อยๆ โดยคุณสามารถกดรับอัปเดตล่าสุดได้ทันทีจากหน้าต่าง <strong>⚙ → 🔄 เช็คเวอร์ชั่น</strong> ภายในโปรแกรม
             </div>
           </details>
 
@@ -1475,6 +1475,22 @@
               (3) หากต้องการความชัดระดับสูงสุดของเครื่อง สามารถลองใช้ Checkpoint แบบ <strong><code>INT8</code> ตัวเต็ม</strong> ร่วมด้วยได้ครับ<br>
               (4) <strong>เทคนิคเขียนคำคาราโอเกะ:</strong> บางคำที่อ่านไม่ชัดหรือเป็นคำอักษรนำ/คำควบกล้ำ สามารถเขียนแยกพยางค์แบบคำอ่านได้เลย เช่น <code>สมัครใจ</code> เขียนเป็น <code>สะ-หมัก-ใจ</code> หรือ <code>จริงๆ</code> เขียนเป็น <code>จิง-จิง</code><br>
               <em>หมายเหตุ: โหมด Base 20 Steps จะใช้เวลาเรนเดอร์นานกว่าโหมด Speed LoRA 4–6 Steps เล็กน้อย (ราว ~4–5 นาที) แต่ได้เสียงพูดไทยชัดขึ้นมาก</em>
+            </div>
+          </details>
+
+          <details class="qa-item" data-cat="tech">
+            <summary>
+              <span class="qa-q-left">
+                <span class="qa-cat-tag is-tech">เทคนิค</span>
+                <span>อัปเดตเวอร์ชันใหม่แล้วรู้สึกว่ากินแรมมากขึ้น เปิดดูหนัง/เบราว์เซอร์ไปด้วยแล้วกระตุก ต้องตั้งค่าอย่างไร?</span>
+              </span>
+              <svg class="qa-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="qa-answer">
+              ปรับ 3 จุดนี้จะเบาเครื่องกว่าเวอร์ชันเก่าครับ:<br>
+              (1) กดปุ่ม <strong>🔥 Warm</strong> มุมบนขวาเปลี่ยนเป็น <strong>ปิด</strong> — โปรแกรมจะคืน RAM/VRAM 100% ทุกครั้งหลังเรนเดอร์เสร็จ ไม่ค้างโมเดลไว้ในแรม<br>
+              (2) ไปที่ <strong>⚙ ตั้งค่า → เพดานการใช้ VRAM</strong> ตั้งเป็น <code>75%</code> (หรือ <code>6gb</code>–<code>8gb</code>) เพื่อเหลือ VRAM ไว้ให้ดูหนัง/เปิดเบราว์เซอร์ได้ลื่นๆ<br>
+              (3) ฉากทั่วไปที่ไม่เน้นพูดไทย เลือกสมองแปลภาษาเป็น <strong>🪶 Plato Key 2B</strong> (ขนาดเพียง 4.3 GB) ประหยัด RAM กว่า <code>Qwen3-VL 32B</code> หลายเท่า (ส่วนฉากพูดไทยค่อยสลับกลับเป็น 32B เพื่อความชัด)
             </div>
           </details>
 

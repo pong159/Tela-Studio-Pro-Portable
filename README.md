@@ -1,6 +1,6 @@
-# Tela Studio v1.4.3 — AI Video, Thai Speech & Image Studio
+# Tela Studio v1.4.4 — AI Video, Thai Speech & Image Studio
 
-สตูดิโอสร้างวิดีโอพร้อมเสียงพูดภาษาไทยและภาพนิ่ง AI (**MiniMax-H3 & Ideogram 4.6**) รันบนการ์ดจอ NVIDIA RTX ในเครื่องตัวเองแบบ **Stand-alone 100%** ฟรีตลอดชีพ ไม่มีลายน้ำ ไม่จำกัดรอบ
+สตูดิโอสร้างวิดีโอพร้อมเสียงพูดภาษาไทยและภาพนิ่ง AI รันบนการ์ดจอ NVIDIA RTX ในเครื่องตัวเองแบบ **Stand-alone 100%** ฟรีตลอดชีพ ไม่มีลายน้ำ ไม่จำกัดรอบ
 
 - 🌐 **หน้าเว็บไซต์ศูนย์รวม & Q&A:** https://pong159.github.io/
 - 📦 **ดาวน์โหลดเวอร์ชันล่าสุด (Windows / Linux / คู่มือ PDF):** https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest
@@ -39,7 +39,7 @@
 ---
 
 ## วิธีติดตั้งและอัปเดต (Windows)
-1. ดาวน์โหลด **`Tela_Studio_Pro_v1.4.3_Win64.zip`** จากหน้า [Releases ล่าสุด](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
+1. ดาวน์โหลด **`Tela_Studio_Pro_v1.4.4_Win64.zip`** จากหน้า [Releases ล่าสุด](https://github.com/pong159/Tela-Studio-Pro-Portable/releases/latest)
 2. แตกไฟล์ลงไดรฟ์ตรงๆ เช่น `D:\Tela_studio_pro_portable` *(หลีกเลี่ยงโฟลเดอร์ชื่อภาษาไทยหรือ OneDrive)*
    - **กรณีอัปเดตจากเวอร์ชันเดิม:** ปิดโปรแกรมเดิมให้สนิทก่อน แล้วแตกไฟล์ `.zip` **ทับโฟลเดอร์เดิม** ได้เลย (โฟลเดอร์ `models/`, `outputs/`, API Key และ Preset เดิมไม่หาย)
 3. ดับเบิลคลิก **`Start_Tela_Studio_Pro.bat`** เพื่อเปิดใช้งาน (หาก Windows SmartScreen เตือน ให้กด `More info → Run anyway`)
